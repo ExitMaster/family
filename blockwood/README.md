@@ -299,6 +299,17 @@ build on it, fly over it. The world saves in the browser.
   turning at crossings, until "You have arrived" (`/nav stop` cancels). **N** is the **light show** (lights and doors dance to a
   tune), **F** is Emissions Testing Mode (a whoopee cushion), and `/smart summon` makes your car drive itself to you.
 
+- **Korea**: every road is **flat** at one height, so hills get **tunnels**, valleys get embankments and water gets
+  bridges. Roads have Korean markings (a solid yellow centre line and white zebra **crosswalks / 횡단보도** before
+  every crossing). Buildings have **Hangul signs**: 블록우드초등학교 (and other schools) with the **태극기** on the
+  flagpole, 주유소 · 충전소 at gas stations, shops that are 편의점, 치킨, 카페, PC방, 노래방, 분식, 약국 or 빵집,
+  **메이플자이** on the apartment towers with building numbers like **101동**, and 근린공원 at parks. Some houses are
+  **hanok** (한옥): a stone wall round a courtyard, a tiled gate, onggi jars, and a house with wooden pillars, paper
+  doors and a dark tiled roof with turned-up corners. Pedestrians say 안녕하세요! **Highways**: every 512 blocks a raised
+  8-lane expressway crosses the world: east–west ones are **올림픽대로**, north–south ones **경부고속도로**. They have
+  a median barrier, side barriers and lane lines, run on pillars over the town roads (and through tunnels in the
+  hills), have an on-ramp up from every town road crossing, and green overhead signs (잠실 →, ← 김포, 부산 ↓, ↑ 서울).
+
 ## Multiplayer
 
 Play in the same world with your family, like Jetpack Jump. In the pause menu, type **your name**

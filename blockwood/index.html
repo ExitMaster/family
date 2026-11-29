@@ -7458,10 +7458,88 @@ const ROAD_G = 128, ROAD_O = 40, ROAD_W = 3, GSLOT = 48;
 const nearLine = v => ROAD_G * Math.floor((v - ROAD_O + ROAD_G / 2) / ROAD_G) + ROAD_O; // the road line closest to v
 const onLine = v => Math.abs(v - nearLine(v)) <= ROAD_W;
 // the road's height at a point along it: the ground averaged over 17 blocks, so it climbs gently
-function roadH(axis, line, along) {
-  let sum = 0;
-  for (let k = -8; k <= 8; k++) sum += axis === 'x' ? heightAt(along + k, line) : heightAt(line, along + k);
-  return Math.max(WATER + 1, Math.min(LOW - 14, Math.round(sum / 17)));
+// every road is flat, at one height: tunnels through hills, embankments over valleys, bridges over water
+const ROAD_Y = WATER + 4;
+function roadH() { return ROAD_Y; }
+/* ---------- highways: 올림픽대로 and 경부고속도로 ---------- */
+// Every 512 blocks a raised expressway crosses the world: east–west ones are 올림픽대로, north–south ones
+// 경부고속도로. 8 lanes (4 each way) with a median barrier, side barriers and lane lines, on pillars over the town
+// roads (tunnels through hills). At every town road crossing an on-ramp climbs up beside it, and green overhead
+// signs say where you're going.
+const HW_G = 512, HW_O = 104, HW_Y = ROAD_Y + 8, HW_W = 9;
+const nearHwy = v => HW_G * Math.floor((v - HW_O + HW_G / 2) / HW_G) + HW_O;
+const HWY_NAME = {x: ['올림픽대로', '잠실 →', '← 김포'], z: ['경부고속도로', '부산 ↓', '↑ 서울']};
+function buildHighways(cx, cz, inC, set, at, fillUnder) {
+  const ox = cx * CS, oz = cz * CS;
+  for (const axis of ['x', 'z']) {
+    const lo = axis === 'x' ? oz : ox, alo = axis === 'x' ? ox : oz;
+    const L = nearHwy(lo + CS / 2);
+    if (Math.abs(L - (lo + CS / 2)) > CS / 2 + 14) continue;
+    for (let a = alo; a < alo + CS; a++) for (let w = -13; w <= 13; w++) {
+      const x = axis === 'x' ? a : L + w, z = axis === 'x' ? L + w : a;
+      if (!inC(x, z)) continue;
+      const X = nearLine(a), dE = a - (X + 4), dW = (X - 4) - a; // on-ramps start beside each town road
+      if (Math.abs(w) <= HW_W) { // the deck
+        const merge = (w === HW_W && dE >= 16 && dE <= 26) || (w === -HW_W && dW >= 16 && dW <= 26);
+        const lane = (Math.abs(w) === 3 || Math.abs(w) === 6) && ((a % 8) + 8) % 8 < 4;
+        set(x, HW_Y, z, Math.abs(w) === HW_W && !merge ? B2.smooth_stone : Math.abs(w) === 8 ? B2.road_white : Math.abs(w) === 1 ? B2.road_yellow : w === 0 ? B2.smooth_stone : lane ? B2.road_white : B2.asphalt);
+        set(x, HW_Y - 1, z, B2.smooth_stone);
+        for (let y = HW_Y + 1; y <= HW_Y + 6; y++) set(x, y, z, AIR);
+        if ((w === 0 || Math.abs(w) === HW_W) && !merge) set(x, HW_Y + 1, z, B2.smooth_stone); // median and side barriers
+        if (((a % 16) + 16) % 16 === 0 && Math.abs(w) === 5 && Math.abs(a - X) > 5) fillUnder(x, HW_Y - 1, z, H); // pillars, not on the roads below
+        // a green sign gantry every 128 blocks, half way between crossings
+        if (((a - HW_O) % 128 + 128) % 128 === 0) { if (Math.abs(w) === HW_W) for (let y = HW_Y + 1; y <= HW_Y + 6; y++) set(x, y, z, B2.iron_block); set(x, HW_Y + 7, z, B2.iron_block); }
+        continue;
+      }
+      // the on-ramps: three lanes wide, climbing one block every two from the town road up to the deck
+      const ramp = (w >= 10 && w <= 12 && dE >= 0 && dE <= 26) ? dE : (w <= -10 && w >= -12 && dW >= 0 && dW <= 26) ? dW : -1;
+      if (ramp >= 0) {
+        const lv = ROAD_Y + Math.min(8, Math.floor(ramp / 2));
+        set(x, lv, z, B2.asphalt); fillUnder(x, lv, z, H);
+        for (let y = lv + 1; y <= lv + 5; y++) set(x, y, z, AIR);
+      } else if (Math.abs(w) === 13 && ((dE >= 2 && dE <= 26) || (dW >= 2 && dW <= 26))) {
+        const r = dE >= 2 && dE <= 26 ? dE : dW, lv = ROAD_Y + Math.min(8, Math.floor(r / 2));
+        set(x, lv + 1, z, B2.smooth_stone); fillUnder(x, lv + 1, z, H); // the ramp's outer wall
+      }
+    }
+  }
+}
+// near a highway (for keeping buildings and trees off it)
+const onHighway = (x, z, pad) => Math.abs(z - nearHwy(z)) <= HW_W + 4 + pad || Math.abs(x - nearHwy(x)) <= HW_W + 4 + pad;
+// the green overhead signs (a mesh with Hangul on each gantry near you)
+const hwySigns = new Map();
+let hwyT = 0;
+function hwyTex(name, dir) {
+  const key = 'hw' + name + dir;
+  if (signTex[key]) return signTex[key];
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 180;
+  const x = cv.getContext('2d'), F = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic","Nanum Gothic",sans-serif';
+  x.fillStyle = '#0b7a3e'; x.fillRect(0, 0, 512, 180); x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 168);
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `700 64px ${F}`; x.fillText(name, 256, 62); x.font = `700 52px ${F}`; x.fillText(dir, 256, 132);
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 4;
+  return signTex[key] = t;
+}
+function updateHwySigns(dt) {
+  if ((hwyT -= dt) > 0) return;
+  hwyT = 1;
+  const want = new Set();
+  if (dim === 'o') for (const axis of ['x', 'z']) {
+    const across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z, L = nearHwy(across);
+    if (Math.abs(L - across) > 150) continue;
+    for (let a = Math.ceil((along - 150 - HW_O) / 128) * 128 + HW_O; a <= along + 150; a += 128) {
+      const k = axis + L + '_' + a; want.add(k);
+      if (hwySigns.has(k)) continue;
+      const grp = new THREE.Group(), [nm, d1, d2] = HWY_NAME[axis];
+      for (const [w, dirTxt, rot] of [[4.5, d1, axis === 'x' ? -Math.PI / 2 : Math.PI], [-4.5, d2, axis === 'x' ? Math.PI / 2 : 0]]) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 2.6), new THREE.MeshBasicMaterial({map: hwyTex(nm, dirTxt)}));
+        const x = axis === 'x' ? a + .5 + (rot < 0 ? -.6 : .6) : L + w + .5, z = axis === 'x' ? L + w + .5 : a + .5 + (rot === Math.PI ? -.6 : .6);
+        m.position.set(x, HW_Y + 5.6, z); m.rotation.y = rot; grp.add(m);
+      }
+      scene.add(grp); hwySigns.set(k, grp);
+    }
+  }
+  for (const [k, g] of hwySigns) if (!want.has(k)) { scene.remove(g); hwySigns.delete(k); }
 }
 // is there a garage in slot j along this road? where, which side, and how high
 function garageSpec(axis, line, j) {
@@ -7469,7 +7547,7 @@ function garageSpec(axis, line, j) {
   if (Math.abs(along - nearLine(along)) < 16) return null; // not right at a crossing
   if (hash2(j * 7 + (axis === 'x' ? 1 : 2), line, 777) > .8) return null;
   const s = hash2(j, line * 3 + (axis === 'x' ? 5 : 9), 778) < .5 ? -1 : 1, F = roadH(axis, line, along);
-  if (F <= WATER + 2) return null; // not on bridges or beaches
+  { const [hx, hz] = axis === 'x' ? [along, line + s * 12] : [line + s * 12, along], hg = heightAt(hx, hz); if (hg <= WATER + 1 || hg > F + 8 || onHighway(hx, hz, 12)) return null; } // not on the sea, and not inside a mountain
   const kr = hash2(j, line * 11 + (axis === 'x' ? 3 : 7), 781);
   let kind = kr < .1 ? 'gas' : kr < .45 ? 'house' : kr < .6 ? 'apt' : kr < .65 ? 'cave' : kr < .72 ? 'garage' : kr < .79 ? 'school' : kr < .9 ? 'store' : 'park';
   if (kind === 'apt' && aptFloors(F) < 3) kind = 'house'; // up in the hills there's no room for a tower
@@ -7477,6 +7555,7 @@ function garageSpec(axis, line, j) {
 }
 // no trees on or right beside a road, or where a garage or gas station stands
 function roadside(x, z) {
+  if (onHighway(x, z, 2)) return true;
   for (const [axis, across, along] of [['x', z, x], ['z', x, z]]) {
     const line = nearLine(across), d = Math.abs(across - line);
     if (d <= ROAD_W + 3) return true;
@@ -7501,11 +7580,14 @@ function buildRoads(cx, cz, d) {
   const inC = (x, z) => x >= ox && x < ox + CS && z >= oz && z < oz + CS;
   const at = (x, y, z) => d[idxOf(x - ox, y, z - oz)];
   const set = (x, y, z, b) => { if (y >= 1 && y < H && inC(x, z)) d[idxOf(x - ox, y, z - oz)] = b; };
-  const fillUnder = (x, y, z, n) => { for (let k = 1; k <= n && y - k >= 1; k++) { const b = at(x, y - k, z); if (b === AIR || IS_WATER[b] || LEAFY[b]) set(x, y - k, z, STONE); else break; } };
+  const fillUnder = (x, y, z, n) => { for (let k = 1; k <= Math.max(n, 40) && y - k >= 1; k++) { const b = at(x, y - k, z); if (b === AIR || IS_WATER[b] || LEAFY[b]) set(x, y - k, z, STONE); else break; } };
+  // a road block: clear the space above it; over water it's a bridge deck (with pillars now and then), elsewhere an
+  // embankment down to the ground
   const lay = (x, z, h, b, pillar) => {
     set(x, h, z, b);
     for (let y = h + 1; y <= Math.min(H - 1, h + 6); y++) set(x, y, z, AIR);
-    fillUnder(x, h, z, pillar ? H : 3);
+    if (heightAt(x, z) <= WATER && !pillar) { for (let k = 1; k <= 2; k++) set(x, h - k, z, STONE); }
+    else fillUnder(x, h, z, H);
   };
   // roads along x (at z = line) and along z (at x = line); crossings belong to the x roads
   for (const axis of ['x', 'z']) {
@@ -7519,12 +7601,15 @@ function buildRoads(cx, cz, d) {
           const x = axis === 'x' ? a : line + w, z = axis === 'x' ? line + w : a;
           const cross = axis === 'x' ? onLine(x) : onLine(z);
           if (axis === 'z' && cross) continue;
-          const paint = cross ? B2.asphalt : Math.abs(w) === ROAD_W ? B2.road_white : w === 0 && ((a % 8) + 8) % 8 < 4 ? B2.road_yellow : B2.asphalt;
-          lay(x, z, h, paint, h <= WATER + 1 && Math.abs(w) === ROAD_W && ((a % 10) + 10) % 10 === 0);
+          // Korean markings: a solid yellow centre line, white edges, and zebra crosswalks (횡단보도) before every crossing
+          const dc = Math.abs(a - nearLine(a)) - .5, zebra = dc >= 4 && dc <= 6;
+          const paint = cross ? B2.asphalt : zebra ? (((w % 2) + 2) % 2 ? B2.asphalt : B2.road_white) : Math.abs(w) === ROAD_W ? B2.road_white : w === 0 ? B2.road_yellow : B2.asphalt;
+          lay(x, z, h, paint, Math.abs(w) === ROAD_W && ((a % 10) + 10) % 10 === 0);
         }
       }
     }
   }
+  buildHighways(cx, cz, inC, set, at, fillUnder);
   // streetlights: a pole on the roadside with a lamp hanging over the edge of the road, every 16 blocks, sides taking
   // turns; not at crossings (the traffic lights are there) or in front of buildings
   for (const axis of ['x', 'z']) {
@@ -7550,7 +7635,7 @@ function buildRoads(cx, cz, d) {
         if (!g) continue;
         const F = g.F;
         if (g.kind === 'gas') { buildGas(g, inC, lay, set, at, fillUnder); continue; }
-        if (g.kind === 'house') { buildHouse(g, inC, lay, set, at, fillUnder); continue; }
+        if (g.kind === 'house') { if (isHanok(g)) buildHanok(g, inC, lay, set, at, fillUnder); else buildHouse(g, inC, lay, set, at, fillUnder); continue; }
         if (g.kind === 'cave') { buildCave(g, inC, lay, set, at, fillUnder); continue; }
         if (g.kind === 'school') { buildSchool(g, inC, lay, set, at, fillUnder); continue; }
         if (g.kind === 'store') { buildStore(g, inC, lay, set, at, fillUnder); continue; }
@@ -8376,7 +8461,7 @@ function buildSchool(g, inC, lay, set, at, fillUnder) {
   const rl = readsLeft(g);
   put(-rl, O0, F + 4, B2.school_sign_a); put(0, O0, F + 4, B2.school_sign_b); put(rl, O0, F + 4, B2.school_sign_c);
   for (let y = F + 1; y <= F + 9; y++) put(7, 8, y, B2.smooth_stone);
-  put(8, 8, F + 8, B2.flag); put(8, 8, F + 9, B2.flag); put(9, 8, F + 8, B2.flag); put(9, 8, F + 9, B2.flag);
+  // (the flag on the pole is the Korean flag, drawn by the town signs)
   for (let y = F + 1; y <= F + 3; y++) put(11, 8, y, B2.quartz); put(11, 7, F + 2, B2.red_wool); put(11, 6, F + 1, B2.red_wool); // a slide
   for (let y = F + 1; y <= F + 4; y++) { put(3, 6, y, LOG); put(3, 8, y, LOG); } put(3, 7, F + 4, LOG); put(3, 7, F + 2, B2.yellow_wool); // a swing
   // stairs up the right, an elevator on the left, desks and lights in every classroom
@@ -8499,7 +8584,7 @@ function updatePeds(dt) {
     const dx = p.g.position.x - you.x, dz = p.g.position.z - you.z;
     if (driving && Math.abs(driving.speed) > 3 && dx * dx + dz * dz < 9 && p.hop <= 0) {
       p.hop = .01; p.push = 1.6;
-      if ((pedHelloT -= 0) <= 0) { pedHelloT = 4; toast(['Hey! Watch where you\'re going!', 'Whoa! Careful!', 'Slow down!'][Math.floor(Math.random() * 3)], 1600); }
+      if ((pedHelloT -= 0) <= 0) { pedHelloT = 4; toast(['조심하세요!', '천천히 가세요!', 'Whoa! Careful!'][Math.floor(Math.random() * 3)], 1600); }
     }
     if (p.hop > 0) p.hop = Math.min(1.01, p.hop + dt * 2.2); if (p.hop >= 1) p.hop = 0;
     if (p.push > 0 && p.hop === 0) p.push = Math.max(0, p.push - dt * .6);
@@ -8544,7 +8629,7 @@ function pedHit(maxD) {
   return peds.find(p => { let o = hit.object; while (o) { if (o === p.g) return true; o = o.parent; } return false; });
 }
 function greetPed(p) {
-  const lines = ['Hi there!', 'Nice day for a walk!', 'Have you seen the new mansions?', 'I love this town!', 'Is that your car? Cool!', 'Hello! Watch out for traffic!', 'The school is just down the road.', 'Woof!'];
+  const lines = ['안녕하세요!', '반가워요!', '좋은 하루 보내세요!', '차 멋지네요!', '학교는 저쪽이에요.', '편의점 다녀왔어요!', '치킨 먹으러 가요!', 'Hi there!', 'I love this town!', '멍멍!'];
   const said = p.dog && Math.random() < .3 ? 'Woof! Woof!' : lines[Math.floor(Math.random() * (lines.length - 1))];
   showChat(null, '“' + said + '”'); toast(said, 2000); tone(620 + Math.random() * 200, 700, .12, .07, 'sine', [p.g.position.x, p.y + 1.5, p.g.position.z]);
   p.hop = .01;
@@ -8893,6 +8978,125 @@ function navLeg(c, ap) {
 CMDS.nav = a => setNav(a);
 CMDS.navigate = CMDS.nav;
 
+/* ---------- Korea: hanok, Hangul signs and the Korean flag ---------- */
+// A hanok (traditional Korean house): a stone wall round a courtyard, a gate with a little tiled roof, onggi jars, and
+// the house on a stone base with wooden pillars, white walls and paper doors under a dark tiled roof whose corners
+// turn up.
+function buildHanok(g, inC, lay, set, at, fillUnder) {
+  const F = g.F, put = (du, off, y, b) => { const [x, z] = gCell(g, du, off); if (inC(x, z)) set(x, y, z, b); };
+  for (let du = -10; du <= 10; du++) for (let off = 4; off <= 21; off++) {
+    const [x, z] = gCell(g, du, off);
+    if (!inC(x, z)) continue;
+    for (let y = F + 1; y <= Math.min(H - 1, F + 14); y++) set(x, y, z, AIR);
+    const inside = Math.abs(du) <= 9 && off >= 6 && off <= 20, wall = inside && (Math.abs(du) === 9 || off === 6 || off === 20);
+    set(x, F, z, off <= 5 && Math.abs(du) <= 1 ? B2.smooth_stone : inside ? SAND : GRASS); fillUnder(x, F, z, 40);
+    if (wall && !(off === 6 && Math.abs(du) <= 1)) { set(x, F + 1, z, COBBLE); set(x, F + 2, z, COBBLE); set(x, F + 3, z, B2.slate); } // the stone wall, tiled on top
+  }
+  // the gate: two posts and a little roof
+  for (const du of [-2, 2]) for (let y = F + 1; y <= F + 3; y++) put(du, 6, y, LOG);
+  for (let du = -3; du <= 3; du++) { put(du, 6, F + 4, B2.slate); put(du, 5, F + 4, du === -3 || du === 3 ? AIR : B2.slate); put(du, 7, F + 4, du === -3 || du === 3 ? AIR : B2.slate); }
+  put(-3, 6, F + 5, B2.slate); put(3, 6, F + 5, B2.slate);
+  // onggi jars on a stone stand
+  for (const [du, off] of [[-7, 8], [-6, 8], [-7, 9], [-5, 8], [-6, 9]]) { put(du, off, F + 1, B2.smooth_stone); put(du, off, F + 2, B2.terracotta); }
+  // the house: stone base, wooden pillars, white walls and paper doors
+  for (let du = -7; du <= 7; du++) for (let off = 12; off <= 18; off++) put(du, off, F + 1, Math.abs(du) <= 5 && off >= 13 && off <= 17 ? PLANKS : B2.smooth_stone);
+  for (let du = -5; du <= 5; du++) for (let off = 13; off <= 17; off++) {
+    const edge = Math.abs(du) === 5 || off === 13 || off === 17, pillar = edge && (Math.abs(du) % 2 === 1 || Math.abs(du) === 5) && (off === 13 || off === 17 || Math.abs(du) === 5);
+    for (let y = F + 2; y <= F + 4; y++) put(du, off, y, !edge ? AIR : pillar || y === F + 4 ? LOG : off === 13 && y === F + 2 && Math.abs(du) <= 1 ? AIR : off === 13 ? B2.white_wool || WOOL : B2.quartz);
+  }
+  put(0, 13, F + 3, AIR); // the door
+  // the roof: eaves reaching out past the walls, rising to a ridge, corners turned up
+  for (let k = 0; k <= 3; k++) for (let du = -7 + k; du <= 7 - k; du++) for (let off = 11 + k; off <= 19 - k; off++) {
+    const edge = du === -7 + k || du === 7 - k || off === 11 + k || off === 19 - k;
+    if (edge || k === 3) put(du, off, F + 5 + k, B2.slate);
+  }
+  for (const du of [-7, 7]) for (const off of [11, 19]) put(du, off, F + 6, B2.slate); // the upturned corners
+  for (const du of [-4, 4]) put(du, 15, F + 9, B2.slate); // the ridge's raised ends
+  // inside: a bedding roll, a chest, a lamp
+  put(-3, 16, F + 2, B2.red_wool); put(-2, 16, F + 2, B2.red_wool); put(3, 16, F + 2, CHEST); put(0, 15, F + 4, B2.lamp);
+}
+// Hangul signs on the buildings near you, and the Korean flag (태극기) at every school
+const TOWN_SHOPS = [['편의점', '#1f9d55'], ['치킨', '#e0571f'], ['카페', '#6b4a2b'], ['PC방', '#3557c9'], ['노래방', '#b0309a'], ['분식', '#e0a21f'], ['약국', '#1d8f6a'], ['빵집', '#b5651d']];
+const SCHOOLS = ['블록우드초등학교', '메이플중학교', '한빛고등학교'];
+const signTex = {};
+function hangulTex(text, bg, w = 512, h = 128) {
+  const key = text + bg + w;
+  if (signTex[key]) return signTex[key];
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const x = cv.getContext('2d');
+  x.fillStyle = bg; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(255,255,255,.6)'; x.lineWidth = 6; x.strokeRect(4, 4, w - 8, h - 8);
+  x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  let size = h * .62; x.font = `700 ${size}px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic","Nanum Gothic",sans-serif`;
+  while (x.measureText(text).width > w * .9 && size > 10) { size -= 4; x.font = `700 ${size}px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic","Nanum Gothic",sans-serif`; }
+  x.fillText(text, w / 2, h / 2 + 2);
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 4;
+  return signTex[key] = t;
+}
+function taegukgi() {
+  if (signTex.flag) return signTex.flag;
+  const W = 300, Hh = 200, cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
+  const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, Hh);
+  const cx = W / 2, cy = Hh / 2, r = 50, a = Math.atan2(2, 3);
+  x.save(); x.translate(cx, cy); x.rotate(a);
+  x.fillStyle = '#cd2e3a'; x.beginPath(); x.arc(0, 0, r, Math.PI, 0); x.fill();
+  x.fillStyle = '#0047a0'; x.beginPath(); x.arc(0, 0, r, 0, Math.PI); x.fill();
+  x.fillStyle = '#cd2e3a'; x.beginPath(); x.arc(-r / 2, 0, r / 2, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#0047a0'; x.beginPath(); x.arc(r / 2, 0, r / 2, 0, Math.PI * 2); x.fill();
+  x.restore();
+  // the four trigrams: ☰ top left, ☵ top right, ☲ bottom left, ☷ bottom right (1 = solid bar, 0 = broken)
+  const tri = [[-1, -1, [1, 1, 1]], [1, -1, [0, 1, 0]], [-1, 1, [1, 0, 1]], [1, 1, [0, 0, 0]]];
+  x.fillStyle = '#000';
+  for (const [sx, sy, bars] of tri) {
+    x.save(); x.translate(cx + sx * 92, cy + sy * 62); x.rotate(Math.atan2(sy * 2, sx * 3) + Math.PI / 2);
+    bars.forEach((b, i) => { const y = (i - 1) * 11; if (b) x.fillRect(-25, y - 4, 50, 8); else { x.fillRect(-25, y - 4, 22, 8); x.fillRect(3, y - 4, 22, 8); } });
+    x.restore();
+  }
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 4;
+  return signTex.flag = t;
+}
+const townSigns = new Map();
+let townT = 0;
+const facingYaw = g => g.axis === 'x' ? (g.s > 0 ? Math.PI : 0) : (g.s > 0 ? -Math.PI / 2 : Math.PI / 2); // the way a building's front faces (towards the road)
+function addSign(grp, g, du, off, y, w, h, tex, double) {
+  const [x, z] = gCell(g, du, off), ox = g.axis === 'x' ? 0 : g.s, oz = g.axis === 'x' ? g.s : 0;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: tex, side: double ? THREE.DoubleSide : THREE.FrontSide}));
+  m.position.set(x + .5 - ox * .53, y, z + .5 - oz * .53); m.rotation.y = facingYaw(g); grp.add(m);
+  return m;
+}
+function makeTownSigns(g, j) {
+  const grp = new THREE.Group(), F = g.F, pick = (a, seed) => a[Math.floor(hash2(j, g.line, seed) * a.length)];
+  if (g.kind === 'school') {
+    addSign(grp, g, 0, 10, F + 5.5, 9, 1, hangulTex(pick(SCHOOLS, 791), '#1e4fa3'));
+    const fl = addSign(grp, g, 8.7, 8, F + 8.3, 2.4, 1.6, taegukgi(), true); fl.position.y = F + 8.4; // the flag beside the pole
+  } else if (g.kind === 'store') { const [t, c] = pick(TOWN_SHOPS, 792); addSign(grp, g, 0, 8, F + 5.7, 7, 1.2, hangulTex(t, c)); }
+  else if (g.kind === 'gas') addSign(grp, g, -3.5, 13, F + 5.6, 5.5, 1, hangulTex('주유소 · 충전소', '#c8202a'));
+  else if (g.kind === 'apt') {
+    const N = aptFloors(F), top = F + 4 * N;
+    addSign(grp, g, 0, 8, top + 4, 12, 2, hangulTex('메이플자이', '#5a2d1a'));
+    addSign(grp, g, 0, 8, F + 4 * Math.floor(N / 2) + 2.5, 4.5, 1.6, hangulTex(`${101 + Math.floor(hash2(j, g.line, 793) * 20)}동`, '#5a2d1a', 256, 96));
+  } else if (g.kind === 'park') addSign(grp, g, 3, 4, F + 1.6, 3.2, .9, hangulTex('근린공원', '#2f7a3a'), true);
+  else if (g.kind === 'house' && isHanok(g)) addSign(grp, g, 2, 6, F + 3.4, 1.6, .5, hangulTex('한옥', '#3a2a1a', 256, 80));
+  else return null;
+  scene.add(grp);
+  return grp;
+}
+const isHanok = g => hash2(g.along, g.line, 790) < .35;
+function updateTownSigns(dt) {
+  if ((townT -= dt) > 0) return;
+  townT = 1;
+  const want = new Set();
+  if (dim === 'o') for (const axis of ['x', 'z']) {
+    const across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z;
+    for (let line = nearLine(across - 110); line <= across + 110; line += ROAD_G) for (let j = Math.floor((along - 110) / GSLOT); j <= Math.floor((along + 110) / GSLOT); j++) {
+      const k = `${axis}${line}_${j}`; want.add(k);
+      if (townSigns.has(k)) continue;
+      const g = garageSpec(axis, line, j);
+      townSigns.set(k, g ? makeTownSigns(g, j) : null);
+    }
+  }
+  for (const [k, grp] of townSigns) if (!want.has(k)) { if (grp) scene.remove(grp); townSigns.delete(k); }
+}
+
 /* ---------- main loop ---------- */
 let last = performance.now(), frame = 0;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -8906,7 +9110,7 @@ function loop(now) {
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();
-    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); teslaScreen(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
+    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); teslaScreen(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b); held.t = .22; } }
     updateMobs(dt); updatePets(dt); updateClones(dt); secretLife(dt); updateTNT(dt); updatePlanes(dt); updateCars(dt); updateEnd(dt); updateArrows(dt); updateBow(dt); mpTick(dt);
     if (dim === 'b' && frame % 30 === 0 && getBlock(0, OB_Y, 0) === AIR) nextOneBlock();
