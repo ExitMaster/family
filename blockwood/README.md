@@ -290,6 +290,15 @@ build on it, fly over it. The world saves in the browser.
   `/tp car` takes you to your car (the one you drove last), and `/tp tesla model s` (any car name) takes you to your
   car of that model, or the nearest one around if you don't have one.
 
+- **Tesla features** (in any car): a **screen** in the corner shows the gear (P R N D), speed, battery and a
+  live **view from above** the car; when you go slowly or reverse it grows into the **parking view**, with green,
+  yellow and red lines and centimetres for anything close (walls or other cars) and a beep that speeds up.
+  **U** turns on **Autopilot** on a road: it keeps to its lane at the set speed (W/S change it), slows for cars
+  ahead and stops at red lights; steering takes over. **Navigation**: in a car, `/nav gas station` (or school, mart, park,
+  apartment, mansion, garage, home, or `/nav X Z`) plans a route along the roads and Autopilot drives you there,
+  turning at crossings, until "You have arrived" (`/nav stop` cancels). **N** is the **light show** (lights and doors dance to a
+  tune), **F** is Emissions Testing Mode (a whoopee cushion), and `/smart summon` makes your car drive itself to you.
+
 ## Multiplayer
 
 Play in the same world with your family, like Jetpack Jump. In the pause menu, type **your name**

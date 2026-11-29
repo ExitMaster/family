@@ -74,6 +74,17 @@ body{
 #signEd{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;display:flex;flex-direction:column;gap:10px;align-items:center;
   background:rgba(20,16,10,.86);color:#fff;padding:16px;border-radius:12px;max-width:calc(100vw - 32px)}
 #signEd[hidden]{display:none}
+#teslaHud{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));width:min(190px,40vw);z-index:3;pointer-events:none;
+  border:2px solid rgba(255,255,255,.25);border-radius:12px;overflow:hidden;background:transparent;font:600 12px "Pixelify Sans",monospace;color:#fff}
+#teslaHud.big{width:min(300px,62vw)}
+#teslaHud[hidden]{display:none}
+#teslaHud .view{position:relative;aspect-ratio:1/1}
+#parkCv{position:absolute;inset:0;width:100%;height:100%}
+#teslaHud .bar{display:flex;gap:8px;align-items:center;justify-content:space-between;background:rgba(18,20,24,.85);padding:5px 8px}
+#hudGear{color:#888;letter-spacing:2px}#hudGear b{color:#fff}
+#teslaHud .sp b{font-size:18px}
+#teslaHud .bat{flex:1;height:7px;border:1px solid #aaa;border-radius:3px;overflow:hidden;max-width:46px}#teslaHud .bat i{display:block;height:100%;background:#5fd068}
+#hudAp{position:absolute;top:6px;left:0;right:0;text-align:center;color:#5aa9ff;text-shadow:0 1px 2px #000}
 #elevPick{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;display:flex;flex-direction:column;gap:8px;align-items:center;background:rgba(20,22,28,.9);color:#fff;padding:14px;border-radius:12px;width:min(340px,calc(100vw - 32px))}
 #elevPick[hidden]{display:none}
 #elevBtns{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;max-height:44vh;overflow-y:auto;width:100%}
@@ -245,6 +256,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <div id="friendMarks" aria-hidden="true"></div>
 <input id="chatIn" type="text" maxlength="80" autocomplete="off" placeholder="Say something, or /help · Enter sends · Esc cancels" hidden>
 <div id="toast" role="status"></div>
+<div id="teslaHud" hidden><div class="view"><canvas id="parkCv"></canvas></div><div class="bar"><span id="hudGear"></span><span class="sp"><b id="hudSpeed">0</b> km/h</span><span class="bat"><i id="hudBatBar"></i></span><span id="hudBat"></span></div><div id="hudAp"></div></div>
 <div id="elevPick" hidden><b>Which floor?</b><span id="elevNow"></span><div id="elevBtns"></div><div class="row2"><input id="elevIn" type="text" maxlength="3" autocomplete="off" placeholder="Floor"><button id="elevClose" class="btn small" type="button">Close</button></div><small>Type a floor and press Enter (B1 is the car park), or click one</small></div>
 <div id="signEd" hidden><b>Write on your sign</b><textarea id="signTxt" rows="4" maxlength="67" spellcheck="false" placeholder="Up to 4 lines"></textarea><small>Enter = done · Shift+Enter = new line</small><button id="signDone" class="btn primary small" type="button">Done</button></div>
 <div id="tradeAsk" role="alert" hidden><span></span><button id="tradeYes" class="btn primary small" type="button">Trade (Y)</button><button id="tradeNo" class="btn small" type="button">No (N)</button></div>
@@ -1691,6 +1703,9 @@ addEventListener('keydown', e => {
     if (!e.repeat && PAINT_KEYS[e.code] !== undefined) paintCar(driving, PAINT_KEYS[e.code]);
     if (e.code === 'KeyG' && !e.repeat) startAutoPark();
     if (e.code === 'KeyO' && !e.repeat) toggleDoors(driving);
+    if (e.code === 'KeyU' && !e.repeat) toggleAutopilot(driving);
+    if (e.code === 'KeyN' && !e.repeat) lightShow(driving);
+    if (e.code === 'KeyF' && !e.repeat) fart(driving);
     if (e.code === 'KeyK' && !e.repeat && driving.m.spacex) thrusters(driving);
     if (e.code === 'KeyL' && !e.repeat) { driving.lightsOff = !driving.lightsOff; toast(driving.lightsOff ? 'Lights off' : 'Lights on', 1000); tone(500, 500, .05, .05, 'square'); }
     if (e.code === 'KeyP' && !e.repeat) paintCar(driving, SWAP_COLORS[(SWAP_COLORS.indexOf(driving.color) + 1) % SWAP_COLORS.length]);
@@ -4039,7 +4054,7 @@ function openChat(prefix = '') {
 function closeChat() { chatIn.hidden = true; chatLog.classList.remove('open'); chatIn.blur(); }
 const myName = () => mp.on ? mp.name : (mpName.value.trim() || 'You').slice(0, 12);
 const CMDS = {
-  help: () => 'Admin commands: type /admin. Hold the knife and right-click a block to cut it open. Commands: /find  /tp NAME  /tp X Y Z  /tp CAR MODEL  /summon garage  /spawn  /set room spawn point  /trade NAME  /pvp on|off  /kick NAME  /kill  /life NAME  /clone  /unclone  /summon 10 NAME  /unsummon  /no more NAME  /mobs  /day  /night  /weather rain|storm|clear  /seed  /fly  /clear',
+  help: () => 'Admin commands: type /admin. Hold the knife and right-click a block to cut it open. Commands: /find  /tp NAME  /tp X Y Z  /tp CAR MODEL  /nav PLACE or X Z  /smart summon  /summon garage  /spawn  /set room spawn point  /trade NAME  /pvp on|off  /kick NAME  /kill  /life NAME  /clone  /unclone  /summon 10 NAME  /unsummon  /no more NAME  /mobs  /day  /night  /weather rain|storm|clear  /seed  /fly  /clear',
   day: () => { setTod(.1); return 'The sun comes up'; },
   night: () => { setTod(.6); return 'Night falls… watch out for monsters'; },
   seed: () => 'World seed: ' + SEED,
@@ -7096,13 +7111,13 @@ function enterCar(c) {
   c.lightsOn = true;
   openDoor(c, 0);
   $('#bExit').hidden = false;
-  toast(TOUCH ? 'Push the stick up to drive, left and right to steer' : 'W drive · S brake/reverse · A/D steer · G autopark · O doors · L lights · C view · H horn · 1–9 or P paint · Shift get out', 6000);
+  toast(TOUCH ? 'Push the stick up to drive, left and right to steer' : 'W drive · S brake/reverse · A/D steer · U autopilot · G autopark · O doors · L lights · N light show · C view · H horn · 1–9/P paint · Shift out', 6500);
   tone(660, 660, .08, .08, 'sine'); tone(990, 990, .1, .08, 'sine', null, .1); // the welcome chime
 }
 function exitCar() {
   const c = driving;
   if (!c) return;
-  driving = null; autoPark = null; c.brake = false; c.lightsOn = false; $('#bExit').hidden = true; humOff();
+  driving = null; autoPark = null; autopilot = null; c.brake = false; c.lightsOn = false; c.show = 0; c.lightsOff = false; c.allOpen = false; $('#teslaHud').hidden = true; $('#bExit').hidden = true; humOff();
   openDoor(c, 0);
   const sw = c.m.W / 2 + .75, sl = c.m.L / 2 + .8, side = [[-sw, c.m.seats[0][1]], [sw, c.m.seats[0][1]], [0, -sl], [0, sl]], co = Math.cos(c.yaw), si = Math.sin(c.yaw);
   for (const [lx, lz] of side) {
@@ -7148,6 +7163,11 @@ function driveCar(dt) {
     syncCar(c, dt);
     return;
   }
+  if (autopilot && Math.abs(turn) > .2) { autopilot = null; toast('Autopilot off: you took over', 1500); tone(700, 500, .15, .06, 'sine'); }
+  if (autopilot) { // W / S nudge the set speed
+    if (thr > .2) autopilot.set = Math.min(c.m.vmax, autopilot.set + 6 * dt); else if (thr < -.2) autopilot.set = Math.max(4, autopilot.set - 8 * dt);
+    autopilotStep(c, dt); carBattery(c, dt);
+  } else {
   // electric: quick off the line, strong regenerative braking, gently coasts down when you let go
   c.brake = thr < -.2 && c.speed > .5;
   if (thr > .2) c.speed += (c.speed < 0 ? 16 : 8.5 - Math.max(0, c.speed - 20) * .3) * dt;
@@ -7157,6 +7177,8 @@ function driveCar(dt) {
   carBattery(c, dt);
   const want = Math.max(-1, Math.min(1, turn)) * (.55 - Math.min(.35, Math.abs(c.speed) / 60)); // less steering at speed
   c.steer += (want - c.steer) * Math.min(1, 6 * dt);
+  }
+  if (c.show > 0) showStep(c, dt);
   const inW = IS_WATER[getBlock(fl(c.x), fl(c.y + .4), fl(c.z))];
   if (inW) c.speed *= Math.exp(-2 * dt);
   // turn, then move; one-block bumps are climbed, anything taller stops the car
@@ -7222,8 +7244,9 @@ function updateCars(dt) {
   const night = 1 - Math.max(0, Math.min(1, dayAmt)); // the beams show up much more at night
   HL.beam.opacity = .05 + .2 * night; HL.pool.opacity = .04 + .32 * night; HL.glow.opacity = .55 + .45 * night;
   for (const c of cars) if (c !== driving) {
+    if (c.summon) summonStep(c, dt);
     c.g.visible = !c.borrowedBy && Math.abs(c.x - P.x) + Math.abs(c.z - P.z) < RD * CS * 1.6;
-    c.speed -= Math.sign(c.speed) * Math.min(Math.abs(c.speed), 6 * dt);
+    if (!c.summon) c.speed -= Math.sign(c.speed) * Math.min(Math.abs(c.speed), 6 * dt);
     if (chunks.has(ck(Math.floor(c.x / CS), Math.floor(c.z / CS)))) carFall(c, dt);
     syncCar(c, dt);
   }
@@ -8650,6 +8673,226 @@ elevIn.addEventListener('keydown', e => {
 elevIn.addEventListener('keyup', e => e.stopPropagation());
 $('#elevClose').addEventListener('click', closeElevPick);
 
+/* ---------- the Tesla screen: view from above, park assist, Autopilot, Summon, light show ---------- */
+// While you drive, a screen in the corner shows the gear, speed, battery and a live view from above the car. It
+// grows when you go slowly or reverse (the parking view), with coloured lines and beeps for anything close.
+const topCam = new THREE.OrthographicCamera(-6, 6, 6, -6, 1, 80), hudEl = $('#teslaHud'), parkCv = $('#parkCv'), parkG = parkCv.getContext('2d');
+let autopilot = null, parkT = 0, parkNear = [9, 9, 9, 9], beepT = 0, hudBig = false;
+// how close things are on each side of a car: front, right, back, left (metres)
+function carGaps(c) {
+  const m = c.m, co = Math.cos(c.yaw), si = Math.sin(c.yaw), out = [9, 9, 9, 9], fl = Math.floor;
+  const others = [...cars, ...traffic.map(t => t.c), ...(mp.on ? friendCarList() : [])].filter(o => o !== c && o.g.visible !== false && Math.hypot(o.x - c.x, o.z - c.z) < 12);
+  const blocked = (wx, wz) => {
+    if (SOLID[getBlock(fl(wx), fl(c.y + .4), fl(wz))] || SOLID[getBlock(fl(wx), fl(c.y + 1.1), fl(wz))]) return true;
+    for (const o of others) { const dx = wx - o.x, dz = wz - o.z, oc = Math.cos(o.yaw), os = Math.sin(o.yaw); if (Math.abs(dx * oc - dz * os) < o.m.W / 2 && Math.abs(dx * os + dz * oc) < o.m.L / 2 && Math.abs(o.y - c.y) < 2) return true; }
+    return false;
+  };
+  const sides = [[0, -1, m.W / 2, m.L / 2], [1, 0, m.L / 2, m.W / 2], [0, 1, m.W / 2, m.L / 2], [-1, 0, m.L / 2, m.W / 2]]; // direction (local), half-width along the side, distance out
+  sides.forEach(([nx, nz, half, out0], i) => {
+    for (const f of [-.8, 0, .8]) {
+      const tx = nz !== 0 ? f * half : 0, tz = nx !== 0 ? f * half : 0; // spread along the side
+      for (let d = 0; d <= 2; d += .1) {
+        const lx = nx * (out0 + d) + tx, lz = nz * (out0 + d) + tz;
+        if (blocked(c.x + lx * co + lz * si, c.z - lx * si + lz * co)) { out[i] = Math.min(out[i], d); break; }
+      }
+    }
+  });
+  return out;
+}
+function drawHud(c) {
+  const slow = Math.abs(c.speed) < 2.8 || c.speed < -.2 || autoPark;
+  if (slow !== hudBig) { hudBig = slow; hudEl.classList.toggle('big', slow); }
+  const gear = c.speed < -.3 ? 'R' : Math.abs(c.speed) < .3 && !keys.KeyW ? 'P' : 'D';
+  $('#hudGear').innerHTML = ['P', 'R', 'N', 'D'].map(g => g === gear ? `<b>${g}</b>` : g).join(' ');
+  $('#hudSpeed').textContent = Math.round(Math.abs(c.speed) * 3.6);
+  $('#hudBat').textContent = `${Math.ceil(c.bat ?? 100)}%`; $('#hudBatBar').style.width = `${Math.ceil(c.bat ?? 100)}%`;
+  $('#hudAp').textContent = autopilot ? (autopilot.dest ? `NAV ${Math.round(Math.abs(autopilot.dest.x - c.x) + Math.abs(autopilot.dest.z - c.z))} m · ${autopilot.dest.name}` : `AUTOPILOT ${Math.round(autopilot.set * 3.6)}`) : autoPark ? 'AUTOPARK' : c.show > 0 ? 'LIGHT SHOW' : '';
+  // park assist lines
+  const w = parkCv.width = parkCv.clientWidth, h = parkCv.height = parkCv.clientHeight, s = w / 12, cx = w / 2, cy = h / 2;
+  parkG.clearRect(0, 0, w, h);
+  if (!slow) return;
+  const hl = c.m.L / 2 * s, hw = c.m.W / 2 * s;
+  [[cx, cy - hl, 1, 0], [cx + hw, cy, 0, 1], [cx, cy + hl, 1, 0], [cx - hw, cy, 0, 1]].forEach(([x, y, ax, ay], i) => {
+    const d = parkNear[i]; if (d > 1.5) return;
+    const off = (d + .15) * s * (i === 0 ? -1 : i === 2 ? 1 : 0), offx = (d + .15) * s * (i === 1 ? 1 : i === 3 ? -1 : 0);
+    parkG.strokeStyle = d < .4 ? '#ff3030' : d < .9 ? '#ffb020' : '#40d060'; parkG.lineWidth = 4; parkG.beginPath();
+    const len = (ax ? hw : hl) * 1.1; parkG.moveTo(x + offx - ax * len, y + off - ay * len); parkG.lineTo(x + offx + ax * len, y + off + ay * len); parkG.stroke();
+    parkG.fillStyle = '#fff'; parkG.font = '600 12px "Pixelify Sans", monospace'; parkG.textAlign = 'center';
+    parkG.fillText(d < .05 ? 'STOP' : `${Math.round(d * 100)} cm`, x + offx * 1.6 + (i === 1 ? 26 : i === 3 ? -26 : 0), y + off * 1.4 + (i === 0 ? -6 : i === 2 ? 14 : 4));
+  });
+}
+function teslaScreen(dt) {
+  const c = driving;
+  hudEl.hidden = !c;
+  if (!c) return;
+  if ((parkT -= dt) <= 0) { parkT = .1; parkNear = carGaps(c); }
+  const slow = Math.abs(c.speed) < 2.8 || c.speed < -.2;
+  const near = Math.min(...(c.speed < -.1 ? [parkNear[2], parkNear[1], parkNear[3]] : [parkNear[0], parkNear[1], parkNear[3]]));
+  if (slow && near < 1.2 && (beepT -= dt) <= 0) { beepT = near < .3 ? .12 : .15 + near * .5; tone(1500, 1500, .07, .05, 'sine'); }
+  drawHud(c);
+}
+// draw the view from above into the screen's corner of the canvas
+function renderTopView() {
+  const c = driving;
+  if (!c || hudEl.hidden) return;
+  const r = hudEl.querySelector('.view').getBoundingClientRect(), H0 = innerHeight;
+  if (r.width < 10) return;
+  const span = hudBig ? 12 : 22;
+  topCam.left = -span / 2; topCam.right = span / 2; topCam.top = span / 2 * r.height / r.width; topCam.bottom = -topCam.top; topCam.updateProjectionMatrix();
+  topCam.position.set(c.x, c.vis + 40, c.z); topCam.up.set(-Math.sin(c.yaw), 0, -Math.cos(c.yaw)); topCam.lookAt(c.x, c.vis, c.z);
+  const fog = scene.fog; scene.fog = null;
+  renderer.setScissorTest(true); renderer.setScissor(r.left, H0 - r.bottom, r.width, r.height); renderer.setViewport(r.left, H0 - r.bottom, r.width, r.height);
+  renderer.render(scene, topCam);
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
+  scene.fog = fog;
+}
+// Autopilot (U): keeps to your lane on the road at the set speed, slows for cars ahead and stops at red lights.
+// W/S change the set speed; steering (A/D) or getting out turns it off.
+function toggleAutopilot(c) {
+  if (autopilot) { autopilot = null; toast('Autopilot off', 1200); tone(700, 500, .15, .06, 'sine'); return; }
+  const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), axis = Math.abs(fx) > Math.abs(fz) ? 'x' : 'z', dir = Math.sign(axis === 'x' ? fx : fz) || 1;
+  const across = axis === 'x' ? c.z : c.x, line = nearLine(across);
+  if (dim !== 'o' || Math.abs(across - line) > 5) { toast('Autopilot needs a road: drive onto one first', 2000); return; }
+  autopilot = {axis, dir, line, set: Math.max(12, Math.min(25, Math.abs(c.speed) || 18))};
+  toast('Autopilot on: W/S change the speed, steer to take over', 2500); tone(500, 800, .15, .06, 'sine'); tone(800, 1100, .15, .06, 'sine', null, .15);
+}
+function autopilotStep(c, dt) {
+  const ap = autopilot;
+  if (ap.legs) navLeg(c, ap);
+  if (!autopilot) return;
+  const along = ap.axis === 'x' ? c.x : c.z, target = ap.line + LANE[ap.axis][ap.dir > 0 ? 0 : 1];
+  // aim at a point in the middle of the lane 8 metres ahead
+  const ax = ap.axis === 'x' ? along + ap.dir * 8 : target, az = ap.axis === 'x' ? target : along + ap.dir * 8;
+  let d = Math.atan2(-(ax - c.x), -(az - c.z)) - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+  c.steer += (Math.max(-.5, Math.min(.5, -d * 1.6)) - c.steer) * Math.min(1, 6 * dt);
+  // speed: the set speed, less if there's a car ahead or a red light, slower for turns on a route, stopping at its end
+  const navCap = ap.legs ? navLeg(c, ap) : Infinity;
+  if (!autopilot) return;
+  const room = trafficRoom({axis: ap.axis, line: ap.line, dir: ap.dir, a: along, c, honkT: 99});
+  const want = Math.min(ap.set, room * 1.1, navCap);
+  c.speed += Math.max(-14 * dt, Math.min(5 * dt, want - c.speed));
+  if (room < .05) c.speed = Math.min(c.speed, 0);
+  c.speed = Math.max(0, c.speed); c.brake = want < c.speed - .5;
+}
+// Smart Summon: /smart summon brings your car to you, driving itself
+function smartSummon() {
+  const c = cars.find(o => o.id === lastCarId) || cars.slice().sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
+  if (!c) return "You don't have a car to summon";
+  if (driving) return "You're already in a car";
+  const d = Math.hypot(c.x - P.x, c.z - P.z);
+  if (d > 120) return `Your ${c.m.name} is too far away (${Math.round(d)} blocks). Smart Summon works within 120 blocks`;
+  c.summon = {t: 0}; c.lightsOn = true;
+  return `Smart Summon: your ${c.m.name} is coming to you…`;
+}
+function summonStep(c, dt) {
+  const dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz), sm = c.summon;
+  if (d < c.m.L / 2 + 2) { c.summon = null; c.speed = 0; c.lightsOn = false; openDoor(c, 0, 3); toast(`Your ${c.m.name} has arrived!`, 2500); tone(880, 880, .1, .07, 'sine'); tone(1320, 1320, .12, .07, 'sine', null, .12); return; }
+  let a = Math.atan2(-dx, -dz) - c.yaw; a = Math.atan2(Math.sin(a), Math.cos(a));
+  c.yaw += Math.max(-1.6 * dt, Math.min(1.6 * dt, a)); c.steer = Math.max(-.5, Math.min(.5, -a));
+  c.speed = Math.abs(a) > .6 ? 1 : Math.min(4, d * .8); // turn round first, slowly
+  const nx = c.x - Math.sin(c.yaw) * c.speed * dt, nz = c.z - Math.cos(c.yaw) * c.speed * dt;
+  const hi = carFront(nx, c.y + 1.3, nz, c.yaw, c.m, 1), lo = carFront(nx, c.y + .3, nz, c.yaw, c.m, 1);
+  if (hi || (lo && carFront(nx, c.y + 2.3, nz, c.yaw, c.m, 1))) {
+    sm.stuck = (sm.stuck || 0) + dt;
+    if (sm.stuck > 4) { c.summon = null; c.speed = 0; c.lightsOn = false; toast('Smart Summon stopped: something is in the way', 2500); }
+    return;
+  }
+  sm.stuck = 0;
+  if (lo) c.y = Math.floor(c.y + .3) + 1;
+  c.x = nx; c.z = nz;
+}
+// the light show (N): lights flash and doors dance to a little tune; Emissions Testing Mode (F) is a whoopee cushion
+const SHOW_TUNE = [523, 659, 784, 1047, 784, 659, 523, 392, 440, 523, 659, 523, 784, 659, 523, 0];
+function lightShow(c) { c.show = 8; c.showStep = 0; toast('Light show!', 1500); }
+function showStep(c, dt) {
+  c.show -= dt; c.showT = (c.showT || 0) - dt;
+  if (c.showT <= 0) {
+    c.showT = .25; const k = c.showStep++ % SHOW_TUNE.length, f = SHOW_TUNE[k];
+    if (f) { tone(f, f, .2, .07, 'triangle', [c.x, c.y + 1, c.z]); tone(f / 2, f / 2, .2, .05, 'sine', [c.x, c.y + 1, c.z]); }
+    c.lightsOff = k % 2 === 1; c.allOpen = Math.floor(k / 4) % 2 === 1;
+  }
+  if (c.show <= 0) { c.show = 0; c.lightsOff = false; c.allOpen = false; }
+}
+function fart(c) {
+  const at = [c.x, c.y + .6, c.z];
+  tone(110 + Math.random() * 40, 55, .7, .2, 'sawtooth', at); tone(95, 48, .6, .14, 'square', at, .05); noise(.6, 'lowpass', 260, 4, .5, at, 90);
+  toast(['Emissions Testing Mode 💨', 'Pfffrrrt!', 'Excuse me!'][Math.floor(Math.random() * 3)], 1300);
+}
+CMDS.smart = a => /summon/i.test(a || '') ? smartSummon() : 'Did you mean /smart summon?';
+
+/* ---------- navigation: Autopilot drives you to a destination ---------- */
+// /nav gas station (or school, mart, park, apartment, mansion, garage, charger, home) or /nav X Z plans a route along
+// the roads (straight, then turning at crossings) and Autopilot drives it, stopping at red lights and keeping its
+// distance, until "You have arrived". /nav stop cancels.
+const laneOff = (axis, dir) => LANE[axis][dir > 0 ? 0 : 1];
+const NAV_KINDS = {gas: ['gas', 'gas station', 'charger', 'supercharger', 'station', 'fuel'], school: ['school'], store: ['mart', 'store', 'shop'], park: ['park'],
+  apt: ['apartment', 'apt', 'maple', 'maple xe', 'tower'], house: ['mansion', 'house', 'home house'], garage: ['garage'], cave: ['cave', 'cave house']};
+function navTarget(q) {
+  q = (q || '').trim().toLowerCase();
+  const nums = q.split(/[\s,]+/).filter(Boolean).map(Number);
+  if (nums.length === 2 && nums.every(Number.isFinite)) { const [x, z] = nums; return roadPointNear(x, z, `X ${Math.round(x)} Z ${Math.round(z)}`); }
+  if (/^(home|spawn)$/.test(q)) { const sp = spawnPt || [8, 0, 8]; return roadPointNear(sp[0], sp[2], 'home'); }
+  const kind = Object.keys(NAV_KINDS).find(k => NAV_KINDS[k].some(w => q === w || q === 'nearest ' + w || q === 'the ' + w));
+  if (!kind) return null;
+  let best = null, bd = 1e9;
+  for (const axis of ['x', 'z']) {
+    const across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z;
+    for (let line = nearLine(across - 512); line <= across + 512; line += ROAD_G) for (let j = Math.floor((along - 512) / GSLOT); j <= Math.floor((along + 512) / GSLOT); j++) {
+      const g = garageSpec(axis, line, j);
+      if (!g || g.kind !== kind) continue;
+      const x = axis === 'x' ? g.along : line, z = axis === 'x' ? line : g.along, d = Math.abs(x - P.x) + Math.abs(z - P.z);
+      if (d < bd && d > 12) { bd = d; best = {axis, line, b: g.along, x, z, name: {gas: 'the gas station', school: 'the school', store: 'the mart', park: 'the park', apt: 'Maple Xe Apt', house: 'the mansion', garage: 'the garage', cave: 'the cave house'}[kind]}; }
+    }
+  }
+  return best;
+}
+// the closest point on any road to (x, z)
+function roadPointNear(x, z, name) {
+  const zl = nearLine(z), xl = nearLine(x);
+  return Math.abs(z - zl) <= Math.abs(x - xl) ? {axis: 'x', line: zl, b: x, x, z: zl, name} : {axis: 'z', line: xl, b: z, x: xl, z, name};
+}
+function planRoute(c, dst) {
+  const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
+  let A = Math.abs(fx) > Math.abs(fz) ? 'x' : 'z';
+  const onRoad = ax => Math.abs((ax === 'x' ? c.z : c.x) - nearLine(ax === 'x' ? c.z : c.x)) <= 5;
+  if (!onRoad(A)) A = A === 'x' ? 'z' : 'x';
+  if (!onRoad(A)) return null;
+  const L = nearLine(A === 'x' ? c.z : c.x), a0 = A === 'x' ? c.x : c.z, sg = v => v >= 0 ? 1 : -1, P2 = A === 'x' ? 'z' : 'x';
+  if (dst.axis === A && dst.line === L) return [{axis: A, line: L, dir: sg(dst.b - a0), end: dst.b}];
+  if (dst.axis !== A) { const d2 = sg(dst.b - L); return [{axis: A, line: L, dir: sg(dst.line - a0), turnAt: dst.line + laneOff(dst.axis, d2)}, {axis: dst.axis, line: dst.line, dir: d2, end: dst.b}]; }
+  const X = nearLine(dst.b), dP = sg(dst.line - L), d3 = sg(dst.b - X);
+  return [{axis: A, line: L, dir: sg(X - a0), turnAt: X + laneOff(P2, dP)}, {axis: P2, line: X, dir: dP, turnAt: dst.line + laneOff(A, d3)}, {axis: A, line: dst.line, dir: d3, end: dst.b}];
+}
+function setNav(q) {
+  if (!driving) return 'Get in a car first, then type /nav and where to go';
+  if (/^\s*(stop|off|cancel)\s*$/i.test(q || '')) { if (autopilot) autopilot = null; return 'Navigation stopped'; }
+  if (!(q || '').trim()) return 'Type /nav and a place: gas station, school, mart, park, apartment, mansion, garage, home, or X Z';
+  if (dim !== 'o') return 'Navigation works on the roads of the big world';
+  const dst = navTarget(q);
+  if (!dst) return `I don't know where "${q}" is. Try gas station, school, mart, park, apartment, mansion, garage, home, or X Z`;
+  const legs = planRoute(driving, dst);
+  if (!legs) return 'Drive onto a road first, then set the destination';
+  autopilot = {axis: legs[0].axis, line: legs[0].line, dir: legs[0].dir, set: Math.max(14, autopilot ? autopilot.set : 18), legs, dest: dst};
+  tone(500, 800, .15, .06, 'sine'); tone(800, 1100, .15, .06, 'sine', null, .15);
+  return `Navigating to ${dst.name} (${Math.round(Math.abs(dst.x - driving.x) + Math.abs(dst.z - driving.z))} m). Autopilot is driving: steer to take over`;
+}
+// one step of the route: switch to the next road at a turn, slow down for turns and stop at the end
+function navLeg(c, ap) {
+  const leg = ap.legs[0], along = leg.axis === 'x' ? c.x : c.z;
+  if (leg.turnAt !== undefined && (leg.turnAt - along) * leg.dir <= 4.5 && ap.legs.length > 1) {
+    ap.legs.shift(); const n = ap.legs[0]; ap.axis = n.axis; ap.line = n.line; ap.dir = n.dir;
+    tone(660, 660, .06, .04, 'square'); tone(660, 660, .06, .04, 'square', null, .25); // the indicator ticking
+    return Infinity;
+  }
+  ap.axis = leg.axis; ap.line = leg.line; ap.dir = leg.dir;
+  if (leg.turnAt !== undefined) { const d = (leg.turnAt - along) * leg.dir; return d < 30 ? 5 + Math.max(0, d) * .5 : Infinity; }
+  const left = (leg.end - along) * leg.dir;
+  if (left < 1.2 && Math.abs(c.speed) < 1) { autopilot = null; c.speed = 0; toast(`You have arrived at ${ap.dest.name}!`, 3500); [523, 659, 784].forEach((f, i) => tone(f, f, .2, .07, 'triangle', null, i * .14)); return 0; }
+  return Math.max(0, left) * 1.1;
+}
+CMDS.nav = a => setNav(a);
+CMDS.navigate = CMDS.nav;
+
 /* ---------- main loop ---------- */
 let last = performance.now(), frame = 0;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -8663,7 +8906,7 @@ function loop(now) {
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();
-    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
+    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); teslaScreen(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b); held.t = .22; } }
     updateMobs(dt); updatePets(dt); updateClones(dt); secretLife(dt); updateTNT(dt); updatePlanes(dt); updateCars(dt); updateEnd(dt); updateArrows(dt); updateBow(dt); mpTick(dt);
     if (dim === 'b' && frame % 30 === 0 && getBlock(0, OB_Y, 0) === AIR) nextOneBlock();
@@ -8703,6 +8946,7 @@ function loop(now) {
   drawStats();
   if (saveDirty && now - lastSave > 4000) persist();
   renderer.render(scene, cam);
+  if (playing && driving) renderTopView();
 }
 
 function start(data) {
