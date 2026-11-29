@@ -293,7 +293,8 @@ build on it, fly over it. The world saves in the browser.
   live **view from above** the car; when you go slowly or reverse it grows into the **parking view**, with green,
   yellow and red lines and centimetres for anything close (walls or other cars) and a beep that speeds up.
   **U** turns on **Autopilot** on a road: it keeps to its lane at the set speed (W/S change it), slows for cars
-  ahead and stops at red lights; steering takes over. **Navigation**: in a car, `/nav gas station` (or school, mart, park,
+  ahead and stops at red lights; steering takes over. It works up on the highways too (올림픽대로 and 경부고속도로):
+  it keeps to the lane you're in, goes faster (from 100 km/h) and has no traffic lights to stop for. **Navigation**: in a car, `/nav gas station` (or school, mart, park,
   apartment, mansion, garage, home, or `/nav X Z`) plans a route along the roads and Autopilot drives you there,
   turning at crossings, until "You have arrived" (`/nav stop` cancels). **N** is the **light show** (lights and doors dance to a
   tune), **F** is Emissions Testing Mode (a whoopee cushion), and `/smart summon` makes your car drive itself to you.

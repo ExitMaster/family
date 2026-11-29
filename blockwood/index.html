@@ -7453,6 +7453,11 @@ function buildHighways(cx, cz, inC, set, at, fillUnder) {
       if (!inC(x, z)) continue;
       const X = nearLine(a), dE = a - (X + 4), dW = (X - 4) - a; // on-ramps start beside each town road
       if (Math.abs(w) <= HW_W) { // the deck
+        if (Math.abs(a - nearHwy(a)) <= HW_W) { // where the two highways cross: one big open junction
+          set(x, HW_Y, z, B2.asphalt); set(x, HW_Y - 1, z, B2.smooth_stone);
+          for (let y = HW_Y + 1; y <= HW_Y + 6; y++) set(x, y, z, AIR);
+          continue;
+        }
         const merge = (w === HW_W && dE >= 16 && dE <= 26) || (w === -HW_W && dW >= 16 && dW <= 26);
         const lane = (Math.abs(w) === 3 || Math.abs(w) === 6) && ((a % 8) + 8) % 8 < 4;
         set(x, HW_Y, z, Math.abs(w) === HW_W && !merge ? B2.smooth_stone : Math.abs(w) === 8 ? B2.road_white : Math.abs(w) === 1 ? B2.road_yellow : w === 0 ? B2.smooth_stone : lane ? B2.road_white : B2.asphalt);
@@ -7477,6 +7482,8 @@ function buildHighways(cx, cz, inC, set, at, fillUnder) {
     }
   }
 }
+// the middle of each highway lane, across from the median, for going + and going - (right-hand traffic like Korea)
+const HW_LANES = {x: [[2.5, 5, 7.5], [-1.5, -4, -6.5]], z: [[-1.5, -4, -6.5], [2.5, 5, 7.5]]};
 // near a highway (for keeping buildings and trees off it)
 const onHighway = (x, z, pad) => Math.abs(z - nearHwy(z)) <= HW_W + 4 + pad || Math.abs(x - nearHwy(x)) <= HW_W + 4 + pad;
 // the green overhead signs (a mesh with Hangul on each gantry near you)
@@ -7828,14 +7835,14 @@ function trafficRoom(t) {
   // the next crossing's stop line, if its light isn't green for us
   const L = t.dir > 0 ? ROAD_O + ROAD_G * Math.ceil((t.a + 5.3 - ROAD_O) / ROAD_G) : ROAD_O + ROAD_G * Math.floor((t.a - 6.3 - ROAD_O) / ROAD_G);
   const stopAt = t.dir > 0 ? L - 5.8 : L + 6.8, toStop = (stopAt - t.a) * t.dir, light = tlState(t.axis);
-  if (toStop > -.5 && toStop < 30 && (light === 'r' || (light === 'y' && toStop > 3))) room = Math.max(0, toStop);
+  if (!t.hwy && toStop > -.5 && toStop < 30 && (light === 'r' || (light === 'y' && toStop > 3))) room = Math.max(0, toStop);
   // cars in front in the same lane (yours and friends')
   for (const o of traffic) if (o !== t && o.axis === t.axis && o.line === t.line && o.dir === t.dir) {
     const gap = (o.a - t.a) * t.dir;
     if (gap > 0 && gap < 30) room = Math.min(room, Math.max(0, gap - (t.c.m.L + o.c.m.L) / 2 - 1.5));
   }
   // people in the lane ahead, on foot or in a car: you and your friends
-  const across = t.line + LANE[t.axis][t.dir > 0 ? 0 : 1], people = [driving ? {x: driving.x, y: driving.y, z: driving.z, car: true} : {x: P.x, y: P.y, z: P.z}];
+  const across = t.line + (t.hwy ? t.off : LANE[t.axis][t.dir > 0 ? 0 : 1]), people = [driving ? {x: driving.x, y: driving.y, z: driving.z, car: true} : {x: P.x, y: P.y, z: P.z}];
   for (const a of avatars.values()) if (a.g.visible && a.p) people.push(a.car ? {x: a.car.x, y: a.car.y, z: a.car.z, car: true} : {x: a.x, y: a.y, z: a.z});
   if (passenger && passenger.t === t) people.shift(); // you're inside this one
   for (const who of people) {
@@ -8804,13 +8811,19 @@ function renderTopView() {
   renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
   scene.fog = fog;
 }
-// Autopilot (U): keeps to your lane on the road at the set speed, slows for cars ahead and stops at red lights.
+// Autopilot (U): keeps to your lane on the road or highway at the set speed, slows for cars ahead and stops at red lights.
 // W/S change the set speed; steering (A/D) or getting out turns it off.
 function toggleAutopilot(c) {
   if (autopilot) { autopilot = null; toast('Autopilot off', 1200); tone(700, 500, .15, .06, 'sine'); return; }
   const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), axis = Math.abs(fx) > Math.abs(fz) ? 'x' : 'z', dir = Math.sign(axis === 'x' ? fx : fz) || 1;
-  const across = axis === 'x' ? c.z : c.x, line = nearLine(across);
-  if (dim !== 'o' || Math.abs(across - line) > 5) { toast('Autopilot needs a road: drive onto one first', 2000); return; }
+  const across = axis === 'x' ? c.z : c.x, line = nearLine(across), hl = nearHwy(across);
+  if (dim === 'o' && Math.abs(across - hl) < HW_W && c.y > HW_Y + .5) { // up on the highway: keep to the lane you're nearest
+    const lanes = HW_LANES[axis][dir > 0 ? 0 : 1], off = lanes.reduce((b, o) => Math.abs(hl + o - across) < Math.abs(hl + b - across) ? o : b);
+    autopilot = {axis, dir, line: hl, hwy: true, off, set: Math.max(20, Math.min(33, Math.abs(c.speed) || 28))};
+    toast(`Autopilot on ${HWY_NAME[axis][0]}: W/S change the speed, steer to take over`, 2500); tone(500, 800, .15, .06, 'sine'); tone(800, 1100, .15, .06, 'sine', null, .15);
+    return;
+  }
+  if (dim !== 'o' || Math.abs(across - line) > 5) { toast('Autopilot needs a road or a highway: drive onto one first', 2000); return; }
   autopilot = {axis, dir, line, set: Math.max(12, Math.min(25, Math.abs(c.speed) || 18))};
   toast('Autopilot on: W/S change the speed, steer to take over', 2500); tone(500, 800, .15, .06, 'sine'); tone(800, 1100, .15, .06, 'sine', null, .15);
 }
@@ -8818,7 +8831,7 @@ function autopilotStep(c, dt) {
   const ap = autopilot;
   if (ap.legs) navLeg(c, ap);
   if (!autopilot) return;
-  const along = ap.axis === 'x' ? c.x : c.z, target = ap.line + LANE[ap.axis][ap.dir > 0 ? 0 : 1];
+  const along = ap.axis === 'x' ? c.x : c.z, target = ap.line + (ap.hwy ? ap.off : LANE[ap.axis][ap.dir > 0 ? 0 : 1]);
   // aim at a point in the middle of the lane 8 metres ahead
   const ax = ap.axis === 'x' ? along + ap.dir * 8 : target, az = ap.axis === 'x' ? target : along + ap.dir * 8;
   let d = Math.atan2(-(ax - c.x), -(az - c.z)) - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -8826,7 +8839,7 @@ function autopilotStep(c, dt) {
   // speed: the set speed, less if there's a car ahead or a red light, slower for turns on a route, stopping at its end
   const navCap = ap.legs ? navLeg(c, ap) : Infinity;
   if (!autopilot) return;
-  const room = trafficRoom({axis: ap.axis, line: ap.line, dir: ap.dir, a: along, c, honkT: 99});
+  const room = trafficRoom({axis: ap.axis, line: ap.line, dir: ap.dir, a: along, c, honkT: 99, hwy: ap.hwy, off: ap.off});
   const want = Math.min(ap.set, room * 1.1, navCap);
   c.speed += Math.max(-14 * dt, Math.min(5 * dt, want - c.speed));
   if (room < .05) c.speed = Math.min(c.speed, 0);
@@ -8928,6 +8941,7 @@ function setNav(q) {
   if (dim !== 'o') return 'Navigation works on the roads of the big world';
   const dst = navTarget(q);
   if (!dst) return `I don't know where "${q}" is. Try gas station, school, mart, park, apartment, mansion, garage, home, or X Z`;
+  { const c = driving; if (c.y > HW_Y + .5 && (Math.abs(c.x - nearHwy(c.x)) < HW_W || Math.abs(c.z - nearHwy(c.z)) < HW_W)) return 'Navigation starts from a town road. On the highway, press U for Autopilot'; }
   const legs = planRoute(driving, dst);
   if (!legs) return 'Drive onto a road first, then set the destination';
   autopilot = {axis: legs[0].axis, line: legs[0].line, dir: legs[0].dir, set: Math.max(14, autopilot ? autopilot.set : 18), legs, dest: dst};
