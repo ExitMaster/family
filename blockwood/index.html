@@ -2737,12 +2737,7 @@ function village(rx, rz) {
       houses.push({x, z, h, side: Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 0 : 1) : (dz > 0 ? 2 : 3)});
     }
     const h = heightAt(cx, cz);
-    // a 7-wide, 44-long runway just outside the ring of houses
-    const side = hash2(rx, rz, 931) < .5 ? 26 : -26, ry = Math.max(WATER + 2, Math.min(WATER + 14, heightAt(cx + side, cz + side)));
-    const runway = hash2(rx, rz, 930) < .5
-      ? {x0: cx - 22, x1: cx + 21, z0: cz + side - 3, z1: cz + side + 3, y: ry, along: 'x'}
-      : {x0: cx + side - 3, x1: cx + side + 3, z0: cz - 22, z1: cz + 21, y: ry, along: 'z'};
-    v = {key, x: cx, z: cz, h, houses, runway, well: h > WATER + 1 && h <= WATER + 16};
+    v = {key, x: cx, z: cz, h, houses, well: h > WATER + 1 && h <= WATER + 16};
   }
   villageCache.set(key, v);
   return v;
@@ -2755,8 +2750,6 @@ function buildVillages(ccx, ccz, put) {
     for (let rz = Math.floor((oz - 40) / VR); rz <= Math.floor((oz + CS + 40) / VR); rz++) {
       const v = village(rx, rz);
       if (!v) continue;
-      const rw = v.runway;
-      if (rw.x1 + 2 >= ox && rw.x0 - 2 < ox + CS && rw.z1 + 2 >= oz && rw.z0 - 2 < oz + CS) buildRunway(rw, set, soft, ox, oz);
       for (const hh of v.houses) if (hits(hh.x, hh.z, 3)) buildHouse(hh, set, soft);
       if (v.well && hits(v.x, v.z, 1)) buildWell(v, set);
     }
@@ -2781,26 +2774,6 @@ function buildHouse({x, z, h, side}, set, soft) {
   });
   set(x - 1, h + 1, z - 1, TORCH);
   set(x + 1, h + 1, z + 1, BED);
-}
-function buildRunway({x0, x1, z0, z1, y, along}, set, soft, ox, oz) {
-  const lx = along === 'x', mid = lx ? (z0 + z1) >> 1 : (x0 + x1) >> 1;
-  for (let wz = Math.max(z0 - 2, oz); wz <= Math.min(z1 + 2, oz + CS - 1); wz++)
-    for (let wx = Math.max(x0 - 2, ox); wx <= Math.min(x1 + 2, ox + CS - 1); wx++) {
-      const a = lx ? wx - x0 : wz - z0, len = lx ? x1 - x0 : z1 - z0, c = lx ? wz : wx;
-      const core = wx >= x0 && wx <= x1 && wz >= z0 && wz <= z1, end = a >= 0 && a <= len;
-      for (let yy = y + 1; yy <= y + 14; yy++) set(wx, yy, wz, AIR); // clear trees and hills off the approach
-      if (!core) {
-        set(wx, y, wz, GRASS);
-        for (let yy = y - 6; yy < y; yy++) soft(wx, yy, wz, DIRT);
-        if (Math.abs(c - mid) === 4 && end && a % 6 === 0) set(wx, y + 1, wz, TORCH); // runway lights
-        continue;
-      }
-      for (let yy = y - 3; yy < y; yy++) set(wx, yy, wz, COBBLE);
-      for (let yy = y - 12; yy < y - 3; yy++) soft(wx, yy, wz, COBBLE);
-      const dash = c === mid && a % 6 < 3 && a > 4 && a < len - 4;          // dashed centre line
-      const thresh = (a < 3 || a > len - 3) && Math.abs(c - mid) % 2 === 1; // stripes at both ends
-      set(wx, y, wz, dash || thresh ? WOOL : Math.abs(c - mid) === 3 ? STONE : SBRICK);
-    }
 }
 function buildWell({x, z, h}, set) {
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
