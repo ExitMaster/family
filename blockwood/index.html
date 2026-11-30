@@ -358,6 +358,10 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <button id="asmrBtn" class="btn small" type="button">ASMR mode</button>
     </div>
     <div class="row">
+      <span class="meta">Signs in town and on the highways</span>
+      <button id="langBtn" class="btn small" type="button">한국어</button>
+    </div>
+    <div class="row">
       <label for="rd">View distance</label>
       <select id="rd">
         <option value="3">3 chunks (fastest)</option>
@@ -7136,7 +7140,11 @@ function driveCar(dt) {
     syncCar(c, dt);
     return;
   }
-  if (autopilot && Math.abs(turn) > .2) { autopilot = null; toast('Autopilot off: you took over', 1500); tone(700, 500, .15, .06, 'sine'); }
+  if (autopilot && autopilot.hwy) { // on the highway a tap of A/D is the indicator: change lanes; holding it takes over
+    if (Math.abs(turn) > .2) { if (!autopilot.held) { autopilot.held = true; autopilot.hold = 0; hwyApLane(c, turn > 0 ? 1 : -1, true); } autopilot.hold += dt; }
+    else autopilot.held = false;
+  }
+  if (autopilot && Math.abs(turn) > .2 && (!autopilot.hwy || autopilot.hold > .7)) { autopilot = null; toast('Autopilot off: you took over', 1500); tone(700, 500, .15, .06, 'sine'); }
   if (autopilot) { // W / S nudge the set speed
     if (thr > .2) autopilot.set = Math.min(c.m.vmax, autopilot.set + 6 * dt); else if (thr < -.2) autopilot.set = Math.max(4, autopilot.set - 8 * dt);
     autopilotStep(c, dt); carBattery(c, dt);
@@ -7451,14 +7459,15 @@ function buildHighways(cx, cz, inC, set, at, fillUnder) {
     for (let a = alo; a < alo + CS; a++) for (let w = -13; w <= 13; w++) {
       const x = axis === 'x' ? a : L + w, z = axis === 'x' ? L + w : a;
       if (!inC(x, z)) continue;
-      const X = nearLine(a), dE = a - (X + 4), dW = (X - 4) - a; // on-ramps start beside each town road
+      // beside each town road: an on-ramp climbing away from it and an off-ramp coming down to it, on both sides
+      const X = nearLine(a), dE = a - (X + 4), dW = (X - 4) - a;
       if (Math.abs(w) <= HW_W) { // the deck
         if (Math.abs(a - nearHwy(a)) <= HW_W) { // where the two highways cross: one big open junction
           set(x, HW_Y, z, B2.asphalt); set(x, HW_Y - 1, z, B2.smooth_stone);
           for (let y = HW_Y + 1; y <= HW_Y + 6; y++) set(x, y, z, AIR);
           continue;
         }
-        const merge = (w === HW_W && dE >= 16 && dE <= 26) || (w === -HW_W && dW >= 16 && dW <= 26);
+        const merge = Math.abs(w) === HW_W && ((dE >= 16 && dE <= 26) || (dW >= 16 && dW <= 26)); // gaps for the ramps
         const lane = (Math.abs(w) === 3 || Math.abs(w) === 6) && ((a % 8) + 8) % 8 < 4;
         set(x, HW_Y, z, Math.abs(w) === HW_W && !merge ? B2.smooth_stone : Math.abs(w) === 8 ? B2.road_white : Math.abs(w) === 1 ? B2.road_yellow : w === 0 ? B2.smooth_stone : lane ? B2.road_white : B2.asphalt);
         set(x, HW_Y - 1, z, B2.smooth_stone);
@@ -7469,8 +7478,10 @@ function buildHighways(cx, cz, inC, set, at, fillUnder) {
         if (((a - HW_O) % 128 + 128) % 128 === 0) { if (Math.abs(w) === HW_W) for (let y = HW_Y + 1; y <= HW_Y + 6; y++) set(x, y, z, B2.iron_block); set(x, HW_Y + 7, z, B2.iron_block); }
         continue;
       }
-      // the on-ramps: three lanes wide, climbing one block every two from the town road up to the deck
-      const ramp = (w >= 10 && w <= 12 && dE >= 0 && dE <= 26) ? dE : (w <= -10 && w >= -12 && dW >= 0 && dW <= 26) ? dW : -1;
+      // the ramps: three lanes wide, one block up or down every two, between the town road and the deck. Going +
+      // (on the + side) you come down the off-ramp before a town road and go up the on-ramp after it; going -, the same
+      // the other way round
+      const ramp = Math.abs(w) >= 10 && Math.abs(w) <= 12 ? (dE >= 0 && dE <= 26 ? dE : dW >= 0 && dW <= 26 ? dW : -1) : -1;
       if (ramp >= 0) {
         const lv = ROAD_Y + Math.min(8, Math.floor(ramp / 2));
         set(x, lv, z, B2.asphalt); fillUnder(x, lv, z, H);
@@ -7490,6 +7501,7 @@ const onHighway = (x, z, pad) => Math.abs(z - nearHwy(z)) <= HW_W + 4 + pad || M
 const hwySigns = new Map();
 let hwyT = 0;
 function hwyTex(name, dir) {
+  name = tr(name); dir = tr(dir);
   const key = 'hw' + name + dir;
   if (signTex[key]) return signTex[key];
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 180;
@@ -7804,13 +7816,17 @@ function dropGarageCars() {
 // at red (and late yellow) lights, keep their distance from the car in front, and stop and honk if you're in the way.
 // Each player sees their own traffic; they're just for show (you can't get in), but you can bump into them.
 const traffic = [], TRAFFIC_MAX = 7;
+// 출퇴근 시간 (rush hours), 7:00–9:30 in the morning and 17:30–20:00 in the evening: twice the cars, crawling along
+const rushHour = () => { const h = (6 + tod * 24) % 24; return (h >= 7 && h < 9.5) || (h >= 17.5 && h < 20); };
+let wasRush = null;
 let trafficT = 0;
 const LANE = {x: [2, -1], z: [-1, 2]}; // lane centre across the road (from the line) for going + and going -
 const laneYaw = (axis, dir) => axis === 'x' ? (dir > 0 ? -Math.PI / 2 : Math.PI / 2) : (dir > 0 ? Math.PI : 0);
 function placeTraffic(t) {
   const fa = Math.floor(t.a);
-  if (t.hA !== fa) { t.hA = fa; t.c.y = roadH(t.axis, t.line, fa) + 1; }
-  const across = t.line + LANE[t.axis][t.dir > 0 ? 0 : 1];
+  if (t.hwy) t.c.y = HW_Y + 1;
+  else if (t.hA !== fa) { t.hA = fa; t.c.y = roadH(t.axis, t.line, fa) + 1; }
+  const across = t.line + (t.hwy ? t.offV : LANE[t.axis][t.dir > 0 ? 0 : 1]);
   if (t.axis === 'x') { t.c.x = t.a; t.c.z = across; } else { t.c.x = across; t.c.z = t.a; }
 }
 function spawnTraffic() {
@@ -7824,9 +7840,49 @@ function spawnTraffic() {
   const mi = Math.random() < .08 ? MODELS.findIndex(m => m.key === 'semi') : Math.floor(Math.random() * MODELS.length), mm = MODELS[mi];
   const c = addCar(0, 0, 0, laneYaw(axis, dir), mm.color !== undefined && Math.random() < .6 ? mm.color : Math.floor(Math.random() * 14), true, 0, mi);
   c.lightsOn = true;
-  const t = {c, axis, line, dir, a, v: 8 + Math.random() * 6, cruise: 9 + Math.random() * 6, honkT: 0, id: ++trafficSeq};
+  const slow = rushHour() ? .6 : 1, t = {c, axis, line, dir, a, v: (8 + Math.random() * 6) * slow, cruise: (9 + Math.random() * 6) * slow, honkT: 0, id: ++trafficSeq};
   placeTraffic(t); c.vis = c.y;
   traffic.push(t);
+}
+// highway traffic: faster cars in all three lanes of 올림픽대로 and 경부고속도로, overtaking slower ones
+const HWY_TRAFFIC_MAX = 9;
+function spawnHwyTraffic() {
+  const axis = Math.random() < .5 ? 'x' : 'z', across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z, line = nearHwy(across);
+  if (Math.abs(line - across) > 100) return;
+  const a = along + (Math.random() < .5 ? -1 : 1) * (40 + Math.random() * 60), dir = Math.random() < .5 ? -1 : 1;
+  if (Math.abs(a - nearHwy(a)) < 16) return; // not in the junction
+  const d = Math.hypot((axis === 'x' ? a : line) - P.x, (axis === 'x' ? line : a) - P.z);
+  if (d < 35 || d > 120) return;
+  const lanes = HW_LANES[axis][dir > 0 ? 0 : 1], off = lanes[Math.floor(Math.random() * 3)];
+  if (traffic.some(o => o.hwy && o.axis === axis && o.line === line && o.dir === dir && o.off === off && Math.abs(o.a - a) < 18)) return;
+  const mi = Math.random() < .12 ? MODELS.findIndex(m => m.key === 'semi') : Math.floor(Math.random() * MODELS.length), mm = MODELS[mi];
+  const c = addCar(0, 0, 0, laneYaw(axis, dir), mm.color !== undefined && Math.random() < .6 ? mm.color : Math.floor(Math.random() * 14), true, 0, mi);
+  c.lightsOn = true;
+  // the outside lane is the slow one, the one by the median the fast one
+  const k = lanes.indexOf(off), cruise = Math.min(mm.vmax || 30, 20 + (2 - k) * 2 + Math.random() * 6) * (rushHour() ? .5 : 1); // a jam at rush hour
+  const t = {c, axis, line, dir, a, hwy: true, off, offV: off, v: cruise * .8, cruise, honkT: 0, lcT: 2 + Math.random() * 2, id: ++trafficSeq};
+  placeTraffic(t); c.vis = c.y;
+  traffic.push(t);
+}
+// is o in lane `off` (or moving into it)?
+const inLane = (o, off) => Math.abs((o.offV ?? o.off) - off) < 1.6 || o.off === off;
+// a highway car stuck behind a slower one moves over to a free lane next to it
+function hwyLaneChange(t, dt) {
+  if ((t.lcT -= dt) > 0 || t.offV !== t.off) return;
+  t.lcT = .6;
+  let ahead = null;
+  for (const o of traffic) if (o !== t && o.hwy && o.axis === t.axis && o.line === t.line && o.dir === t.dir && inLane(o, t.off) && (o.a - t.a) * t.dir > 0 && (o.a - t.a) * t.dir < 26 && (!ahead || (o.a - ahead.a) * t.dir < 0)) ahead = o;
+  if (!ahead || ahead.v > t.cruise - 1.5) return;
+  const lanes = HW_LANES[t.axis][t.dir > 0 ? 0 : 1], k = lanes.indexOf(t.off);
+  for (const n of [k - 1, k + 1]) { // pass on the median side first, like in Korea
+    if (n < 0 || n > 2) continue;
+    const off = lanes[n];
+    if (traffic.some(o => o !== t && o.hwy && o.axis === t.axis && o.line === t.line && o.dir === t.dir && inLane(o, off) && (o.a - t.a) * t.dir > -12 && (o.a - t.a) * t.dir < 22)) continue;
+    const me = driving || {x: P.x, y: P.y, z: P.z}, mA = t.axis === 'x' ? me.x : me.z, mC = t.axis === 'x' ? me.z : me.x;
+    if (Math.abs(me.y - t.c.y) < 3 && Math.abs(mC - (t.line + off)) < 2 && (mA - t.a) * t.dir > -12 && (mA - t.a) * t.dir < 22) continue; // you're there
+    t.off = off; t.lcT = 4 + Math.random() * 3;
+    return;
+  }
 }
 function removeTraffic(t) { scene.remove(t.c.g); traffic.splice(traffic.indexOf(t), 1); }
 // how far t can go before it must stop (Infinity if nothing's in the way)
@@ -7837,12 +7893,12 @@ function trafficRoom(t) {
   const stopAt = t.dir > 0 ? L - 5.8 : L + 6.8, toStop = (stopAt - t.a) * t.dir, light = tlState(t.axis);
   if (!t.hwy && toStop > -.5 && toStop < 30 && (light === 'r' || (light === 'y' && toStop > 3))) room = Math.max(0, toStop);
   // cars in front in the same lane (yours and friends')
-  for (const o of traffic) if (o !== t && o.axis === t.axis && o.line === t.line && o.dir === t.dir) {
+  for (const o of traffic) if (o !== t && o.axis === t.axis && o.line === t.line && o.dir === t.dir && (!t.hwy || inLane(o, t.off))) {
     const gap = (o.a - t.a) * t.dir;
     if (gap > 0 && gap < 30) room = Math.min(room, Math.max(0, gap - (t.c.m.L + o.c.m.L) / 2 - 1.5));
   }
   // people in the lane ahead, on foot or in a car: you and your friends
-  const across = t.line + (t.hwy ? t.off : LANE[t.axis][t.dir > 0 ? 0 : 1]), people = [driving ? {x: driving.x, y: driving.y, z: driving.z, car: true} : {x: P.x, y: P.y, z: P.z}];
+  const across = t.line + (t.hwy ? t.offV ?? t.off : LANE[t.axis][t.dir > 0 ? 0 : 1]), people = [driving ? {x: driving.x, y: driving.y, z: driving.z, car: true} : {x: P.x, y: P.y, z: P.z}];
   for (const a of avatars.values()) if (a.g.visible && a.p) people.push(a.car ? {x: a.car.x, y: a.car.y, z: a.car.z, car: true} : {x: a.x, y: a.y, z: a.z});
   if (passenger && passenger.t === t) people.shift(); // you're inside this one
   for (const who of people) {
@@ -7862,7 +7918,13 @@ function updateTraffic(dt) {
   if ((trafficT -= dt) <= 0) {
     trafficT = 1;
     for (const t of traffic.slice()) if (!t.remote && Math.hypot(t.c.x - P.x, t.c.z - P.z) > 140) removeTraffic(t);
-    if (lead && traffic.filter(t => !t.remote).length < TRAFFIC_MAX) spawnTraffic();
+    const rush = rushHour(), more = rush ? 2 : 1;
+    if (dim === 'o' && wasRush !== null && rush !== wasRush) toast(rush ? (lang === 'en' ? `${(6 + tod * 24) % 24 < 12 ? 'Morning' : 'Evening'} rush hour! The roads are busy` : `${(6 + tod * 24) % 24 < 12 ? '출근' : '퇴근'} 시간! Rush hour: the roads are busy`) : 'Rush hour is over', 3000);
+    wasRush = rush;
+    for (let k = 0; k < (rush ? 3 : 1); k++) { // more tries a second at rush hour, so the roads fill up quickly
+      if (lead && traffic.filter(t => !t.remote && !t.hwy).length < TRAFFIC_MAX * more) spawnTraffic();
+      if (lead && traffic.filter(t => !t.remote && t.hwy).length < HWY_TRAFFIC_MAX * more) spawnHwyTraffic();
+    }
   }
   for (const t of traffic) {
     if (t.remote) { // a friend's traffic: keep moving at its speed, and ease towards where they say it is
@@ -7870,6 +7932,7 @@ function updateTraffic(dt) {
       t.a += (t.ta + t.v * t.dir * (Date.now() - t.at) / 1000 - t.a) * Math.min(1, 3 * dt);
       t.c.g.visible = t.d === here();
     } else {
+      if (t.hwy) hwyLaneChange(t, dt);
       const room = trafficRoom(t), want = Math.min(t.cruise, room * 1.1);
       t.v += Math.max(-14 * dt, Math.min(4 * dt, want - t.v));
       if (room < .05) t.v = Math.min(t.v, 0);
@@ -7877,13 +7940,19 @@ function updateTraffic(dt) {
       t.a += t.v * t.dir * dt;
       t.c.brake = want < t.v - .5 || (t.v < .3 && room < 1);
     }
+    if (t.hwy) { // slide across into the new lane, turned a little towards it
+      const d = t.off - t.offV, r = Math.sign(d) * Math.min(Math.abs(d), 2.2 * dt);
+      t.offV += r;
+      const va = t.v * t.dir, vc = dt > 0 ? r / dt : 0;
+      t.c.yaw = Math.abs(d) > .01 && t.v > 1 ? (t.axis === 'x' ? Math.atan2(-va, -vc) : Math.atan2(-vc, -va)) : laneYaw(t.axis, t.dir);
+    }
     placeTraffic(t);
     t.c.speed = t.v;
     syncCar(t.c, dt);
   }
   if (mp.on && (trafficPubT -= dt) <= 0) { // share yours
     trafficPubT = .25;
-    const l = traffic.filter(t => !t.remote).map(t => [t.axis === 'x' ? 0 : 1, t.line, t.dir, Math.round(t.a * 10) / 10, Math.round(t.v * 10) / 10, t.c.color, t.id, t.c.brake ? 1 : 0, t.c.mi]);
+    const l = traffic.filter(t => !t.remote).map(t => [t.axis === 'x' ? 0 : 1, t.line, t.dir, Math.round(t.a * 10) / 10, Math.round(t.v * 10) / 10, t.c.color, t.id, t.c.brake ? 1 : 0, t.c.mi, ...(t.hwy ? [t.off * 2] : [])]);
     const sig = JSON.stringify(l);
     if (sig !== trafficSig) { trafficSig = sig; quiet(l.length ? mp.fb.set(R('/traffic/' + mp.uid), {d: here(), l}) : mp.fb.remove(R('/traffic/' + mp.uid))); }
   }
@@ -7892,17 +7961,19 @@ function mpTraffic(all) {
   const seen = new Set();
   for (const [uid, v] of Object.entries(all)) {
     if (uid === mp.uid || !v || !Array.isArray(v.l)) continue;
-    for (const e of v.l.slice(0, 12)) {
-      if (!Array.isArray(e) || e.length < 8 || e.length > 9 || !e.every(Number.isFinite)) continue;
+    for (const e of v.l.slice(0, 40)) {
+      if (!Array.isArray(e) || e.length < 8 || e.length > 10 || !e.every(Number.isFinite)) continue;
       const [ax, line, dir, a, sp, color, id, brake] = e, key = uid + '_' + id, axis = ax ? 'z' : 'x';
       seen.add(key);
       let t = traffic.find(o => o.key === key);
       if (!t) {
         t = {key, remote: true, axis, line, dir: dir > 0 ? 1 : -1, a, v: sp, c: addCar(0, 0, 0, laneYaw(axis, dir > 0 ? 1 : -1), color, true, 0, e[8] | 0)};
+        if (e.length > 9) { t.hwy = true; t.off = t.offV = Math.max(-9, Math.min(9, e[9] / 2)); }
         t.c.lightsOn = true;
         placeTraffic(t); t.c.vis = t.c.y; traffic.push(t);
       }
       if (Math.abs(a - t.a) > 10) t.a = a;
+      if (t.hwy && e.length > 9) t.off = Math.max(-9, Math.min(9, e[9] / 2));
       t.ta = a; t.at = Date.now(); t.v = sp; t.d = v.d; t.c.brake = !!brake;
     }
   }
@@ -8564,7 +8635,7 @@ function updatePeds(dt) {
     const dx = p.g.position.x - you.x, dz = p.g.position.z - you.z;
     if (driving && Math.abs(driving.speed) > 3 && dx * dx + dz * dz < 9 && p.hop <= 0) {
       p.hop = .01; p.push = 1.6;
-      if ((pedHelloT -= 0) <= 0) { pedHelloT = 4; toast(['조심하세요!', '천천히 가세요!', 'Whoa! Careful!'][Math.floor(Math.random() * 3)], 1600); }
+      if ((pedHelloT -= 0) <= 0) { pedHelloT = 4; toast(tr(['조심하세요!', '천천히 가세요!', 'Whoa! Careful!'][Math.floor(Math.random() * 3)]), 1600); }
     }
     if (p.hop > 0) p.hop = Math.min(1.01, p.hop + dt * 2.2); if (p.hop >= 1) p.hop = 0;
     if (p.push > 0 && p.hop === 0) p.push = Math.max(0, p.push - dt * .6);
@@ -8610,7 +8681,7 @@ function pedHit(maxD) {
 }
 function greetPed(p) {
   const lines = ['안녕하세요!', '반가워요!', '좋은 하루 보내세요!', '차 멋지네요!', '학교는 저쪽이에요.', '편의점 다녀왔어요!', '치킨 먹으러 가요!', 'Hi there!', 'I love this town!', '멍멍!'];
-  const said = p.dog && Math.random() < .3 ? 'Woof! Woof!' : lines[Math.floor(Math.random() * (lines.length - 1))];
+  const said = p.dog && Math.random() < .3 ? 'Woof! Woof!' : tr(lines[Math.floor(Math.random() * (lines.length - 1))]);
   showChat(null, '“' + said + '”'); toast(said, 2000); tone(620 + Math.random() * 200, 700, .12, .07, 'sine', [p.g.position.x, p.y + 1.5, p.g.position.z]);
   p.hop = .01;
 }
@@ -8820,15 +8891,36 @@ function toggleAutopilot(c) {
   if (dim === 'o' && Math.abs(across - hl) < HW_W && c.y > HW_Y + .5) { // up on the highway: keep to the lane you're nearest
     const lanes = HW_LANES[axis][dir > 0 ? 0 : 1], off = lanes.reduce((b, o) => Math.abs(hl + o - across) < Math.abs(hl + b - across) ? o : b);
     autopilot = {axis, dir, line: hl, hwy: true, off, set: Math.max(20, Math.min(33, Math.abs(c.speed) || 28))};
-    toast(`Autopilot on ${HWY_NAME[axis][0]}: W/S change the speed, steer to take over`, 2500); tone(500, 800, .15, .06, 'sine'); tone(800, 1100, .15, .06, 'sine', null, .15);
+    toast(`Autopilot on ${tr(HWY_NAME[axis][0])}: W/S change the speed, steer to take over`, 2500); tone(500, 800, .15, .06, 'sine'); tone(800, 1100, .15, .06, 'sine', null, .15);
     return;
   }
   if (dim !== 'o' || Math.abs(across - line) > 5) { toast('Autopilot needs a road or a highway: drive onto one first', 2000); return; }
   autopilot = {axis, dir, line, set: Math.max(12, Math.min(25, Math.abs(c.speed) || 18))};
   toast('Autopilot on: W/S change the speed, steer to take over', 2500); tone(500, 800, .15, .06, 'sine'); tone(800, 1100, .15, .06, 'sine', null, .15);
 }
+// move one lane left (-1, towards the median) or right (+1) on the highway, if that lane is there and free
+function hwyApLane(c, side, asked) {
+  const ap = autopilot, lanes = HW_LANES[ap.axis][ap.dir > 0 ? 0 : 1], n = lanes.indexOf(ap.off) + side, along = ap.axis === 'x' ? c.x : c.z;
+  if (n < 0 || n > 2) { if (asked) toast(side < 0 ? 'Already in the fast lane' : 'Already in the outside lane', 1200); return false; }
+  const busy = traffic.some(o => o.hwy && o.axis === ap.axis && o.line === ap.line && o.dir === ap.dir && inLane(o, lanes[n]) && (o.a - along) * ap.dir > -10 && (o.a - along) * ap.dir < 18);
+  if (busy) { if (asked) toast('Lane change cancelled: a car is in that lane', 1500); return false; }
+  ap.off = lanes[n]; ap.lcT = 3; ap.idle = 0;
+  if (asked) toast(side < 0 ? '← Changing lanes' : 'Changing lanes →', 1200);
+  for (let i = 0; i < 3; i++) tone(660, 660, .06, .04, 'square', null, i * .35); // the indicator ticking
+  return true;
+}
 function autopilotStep(c, dt) {
   const ap = autopilot;
+  if (ap.hwy) { // like Navigate on Autopilot: pass slower cars, then move back out of the fast lane
+    const along = ap.axis === 'x' ? c.x : c.z, lanes = HW_LANES[ap.axis][ap.dir > 0 ? 0 : 1], k = lanes.indexOf(ap.off);
+    if ((ap.lcT = (ap.lcT || 0) - dt) <= 0 && Math.abs((ap.axis === 'x' ? c.z : c.x) - (ap.line + ap.off)) < .5) {
+      ap.lcT = .5;
+      let ahead = null;
+      for (const o of traffic) if (o.hwy && o.axis === ap.axis && o.line === ap.line && o.dir === ap.dir && inLane(o, ap.off) && (o.a - along) * ap.dir > 0 && (o.a - along) * ap.dir < 40 && (!ahead || (o.a - ahead.a) * ap.dir < 0)) ahead = o;
+      if (ahead && ahead.v < ap.set - 3) { ap.idle = 0; if (hwyApLane(c, -1, false) || hwyApLane(c, 1, false)) toast('Autopilot: passing a slower car', 1500); }
+      else if (!ahead && k === 0 && (ap.idle = (ap.idle || 0) + .5) > 5 && hwyApLane(c, 1, false)) toast('Autopilot: moving out of the fast lane', 1500);
+    }
+  }
   if (ap.legs) navLeg(c, ap);
   if (!autopilot) return;
   const along = ap.axis === 'x' ? c.x : c.z, target = ap.line + (ap.hwy ? ap.off : LANE[ap.axis][ap.dir > 0 ? 0 : 1]);
@@ -9002,11 +9094,40 @@ function buildHanok(g, inC, lay, set, at, fillUnder) {
   // inside: a bedding roll, a chest, a lamp
   put(-3, 16, F + 2, B2.red_wool); put(-2, 16, F + 2, B2.red_wool); put(3, 16, F + 2, CHEST); put(0, 15, F + 4, B2.lamp);
 }
+// English mode: every sign (shops, schools, apartments, the highways) and what people say turns into English.
+// The button in the menu, /english or /korean switch it; it's remembered on this computer.
+const LANG_KEY = 'blockwood.lang.v1';
+let lang = 'ko';
+try { if (localStorage.getItem(LANG_KEY) === 'en') lang = 'en'; } catch (e) {}
+const EN = {'편의점': 'Convenience Store', '치킨': 'Fried Chicken', '카페': 'Cafe', 'PC방': 'PC Cafe', '노래방': 'Karaoke', '분식': 'Snack Bar', '약국': 'Pharmacy', '빵집': 'Bakery',
+  '블록우드초등학교': 'Blockwood Elementary School', '메이플중학교': 'Maple Middle School', '한빛고등학교': 'Hanbit High School',
+  '주유소 · 충전소': 'Gas · EV Charging', '메이플자이': 'MAPLE XE', '근린공원': 'Neighborhood Park', '한옥': 'Hanok',
+  '올림픽대로': 'Olympic Expressway', '잠실 →': 'Jamsil →', '← 김포': '← Gimpo', '경부고속도로': 'Gyeongbu Expressway', '부산 ↓': 'Busan ↓', '↑ 서울': '↑ Seoul',
+  '조심하세요!': 'Watch out!', '천천히 가세요!': 'Slow down!', '안녕하세요!': 'Hello!', '반가워요!': 'Nice to meet you!', '좋은 하루 보내세요!': 'Have a nice day!', '차 멋지네요!': 'Cool car!',
+  '학교는 저쪽이에요.': 'The school is that way.', '편의점 다녀왔어요!': 'Just went to the store!', '치킨 먹으러 가요!': "I'm going for fried chicken!", '멍멍!': 'Woof woof!'};
+const tr = s => lang === 'en' ? EN[s] || s : s;
+function setLang(l) {
+  lang = l;
+  try { localStorage.setItem(LANG_KEY, l); } catch (e) {}
+  $('#langBtn').textContent = l === 'en' ? 'English' : '한국어';
+  for (const g of townSigns.values()) if (g) scene.remove(g);
+  townSigns.clear(); townT = 0; // put the signs back up in the new language
+  for (const g of hwySigns.values()) scene.remove(g);
+  hwySigns.clear(); hwyT = 0;
+  return l === 'en' ? 'English mode: all the signs are in English now' : '한국어 모드: 모든 간판이 한국어예요';
+}
+$('#langBtn').addEventListener('click', () => toast(setLang(lang === 'en' ? 'ko' : 'en'), 2200));
+$('#langBtn').textContent = lang === 'en' ? 'English' : '한국어';
+CMDS.english = () => setLang('en');
+CMDS.korean = () => setLang('ko');
+CMDS.language = a => /^(en|english|영어)/i.test((a || '').trim()) ? setLang('en') : /^(ko|kr|korean|한국어|한글)/i.test((a || '').trim()) ? setLang('ko') : 'Type /language english or /language korean';
+CMDS.lang = CMDS.language;
 // Hangul signs on the buildings near you, and the Korean flag (태극기) at every school
 const TOWN_SHOPS = [['편의점', '#1f9d55'], ['치킨', '#e0571f'], ['카페', '#6b4a2b'], ['PC방', '#3557c9'], ['노래방', '#b0309a'], ['분식', '#e0a21f'], ['약국', '#1d8f6a'], ['빵집', '#b5651d']];
 const SCHOOLS = ['블록우드초등학교', '메이플중학교', '한빛고등학교'];
 const signTex = {};
 function hangulTex(text, bg, w = 512, h = 128) {
+  text = tr(text);
   const key = text + bg + w;
   if (signTex[key]) return signTex[key];
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
@@ -9060,7 +9181,7 @@ function makeTownSigns(g, j) {
   else if (g.kind === 'apt') {
     const N = aptFloors(F), top = F + 4 * N;
     addSign(grp, g, 0, 8, top + 4, 12, 2, hangulTex('메이플자이', '#5a2d1a'));
-    addSign(grp, g, 0, 8, F + 4 * Math.floor(N / 2) + 2.5, 4.5, 1.6, hangulTex(`${101 + Math.floor(hash2(j, g.line, 793) * 20)}동`, '#5a2d1a', 256, 96));
+    addSign(grp, g, 0, 8, F + 4 * Math.floor(N / 2) + 2.5, 4.5, 1.6, hangulTex(lang === 'en' ? `Bldg ${101 + Math.floor(hash2(j, g.line, 793) * 20)}` : `${101 + Math.floor(hash2(j, g.line, 793) * 20)}동`, '#5a2d1a', 256, 96));
   } else if (g.kind === 'park') addSign(grp, g, 3, 4, F + 1.6, 3.2, .9, hangulTex('근린공원', '#2f7a3a'), true);
   else if (g.kind === 'house' && isHanok(g)) addSign(grp, g, 2, 6, F + 3.4, 1.6, .5, hangulTex('한옥', '#3a2a1a', 256, 80));
   else return null;

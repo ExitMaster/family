@@ -294,7 +294,13 @@ build on it, fly over it. The world saves in the browser.
   yellow and red lines and centimetres for anything close (walls or other cars) and a beep that speeds up.
   **U** turns on **Autopilot** on a road: it keeps to its lane at the set speed (W/S change it), slows for cars
   ahead and stops at red lights; steering takes over. It works up on the highways too (올림픽대로 and 경부고속도로):
-  it keeps to the lane you're in, goes faster (from 100 km/h) and has no traffic lights to stop for. **Navigation**: in a car, `/nav gas station` (or school, mart, park,
+  it keeps to the lane you're in, goes faster (from 100 km/h) and has no traffic lights to stop for. Tap A or D to
+  change lanes (holding it takes over), and it passes slower cars by itself and then moves back out of the fast lane.
+  **Highway traffic** drives in all three lanes each way and overtakes slow trucks. Every town road has an on-ramp up
+  and an off-ramp down on both sides. At **출퇴근 시간 (rush hour)**, 7:00–9:30 and 17:30–20:00, there are twice as
+  many cars and they crawl along.
+- **English mode**: the button in the menu (or `/english`, `/korean`) turns every sign — shops, schools, Maple Xe,
+  the parks and the highway signs — and what people say into English. **Navigation**: in a car, `/nav gas station` (or school, mart, park,
   apartment, mansion, garage, home, or `/nav X Z`) plans a route along the roads and Autopilot drives you there,
   turning at crossings, until "You have arrived" (`/nav stop` cancels). **N** is the **light show** (lights and doors dance to a
   tune), **F** is Emissions Testing Mode (a whoopee cushion), and `/smart summon` makes your car drive itself to you.
