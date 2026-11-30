@@ -299,8 +299,9 @@ build on it, fly over it. The world saves in the browser.
   **Highway traffic** drives in all three lanes each way and overtakes slow trucks. Every town road has an on-ramp up
   and an off-ramp down on both sides. At **출퇴근 시간 (rush hour)**, 7:00–9:30 and 17:30–20:00, there are twice as
   many cars and they crawl along.
-- **Subway**: 2호선 (green) runs under the roads along x every 512 blocks, 3호선 (orange) deeper under the roads along
-  z. Every 256 blocks there's a station (강남, 역삼, 선릉… / 교대, 고속터미널, 신사…) with two platforms, a yellow safety
+- **Subway**: every other road has a subway line under it. Under the roads along x, 2호선 (green), 9호선 (gold) and
+  7호선 (olive) take turns; deeper, under the roads along z, 3호선 (orange), 신분당선 (red) and 1호선 (blue). Every 256
+  blocks there's a station with its real name (강남, 마곡나루, 청담… / 교대, 판교, 서울역…) with two platforms, a yellow safety
   line, white tiled walls, station-name signs and stairs down from the street. Four-car trains run on a timetable from
   the clock (8 s at each station, 20 s between), so everyone in a room sees the same trains. Right-click a train to
   get on, W/S walk inside, Shift gets off at a station; you hear "이번 역은 … 입니다" and "다음 역은 … 입니다".

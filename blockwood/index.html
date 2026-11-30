@@ -7552,14 +7552,31 @@ function updateHwySigns(dt) {
 // Every 512 blocks a road has a subway line under it: 2호선 (green) under the roads along x, and 3호선 (orange), deeper,
 // under the roads along z. Every 256 blocks there's a station under a crossing: two tracks, a platform on each side
 // with a yellow safety line, white tiled walls, lamps and pillars, and stairs from the street down to each platform.
-const SUB_G = 512, SUB_O = 40, SUB_ST = 256;
-const SUB = {
-  x: {no: 2, color: '#00a84d', hex: 0x00a84d, y: ROAD_Y - 16,
+const SUB_G = 256, SUB_O = 40, SUB_ST = 256;
+const SUB = {x: {y: ROAD_Y - 16}, z: {y: ROAD_Y - 25}}; // how deep the lines under each kind of road run
+// the lines, taking turns along the roads: 2호선, 9호선, 7호선 under the roads along x; 3호선, 신분당선, 1호선 under
+// the roads along z
+const SUB_LINES = {
+  x: [{n: '2호선', ne: 'Line 2', color: '#00a84d', hex: 0x00a84d,
     ko: ['강남', '역삼', '선릉', '삼성', '종합운동장', '잠실', '성수', '건대입구', '왕십리', '동대문역사문화공원', '을지로입구', '시청', '충정로', '신촌', '홍대입구', '합정', '당산', '신도림', '사당', '서울대입구'],
     en: ['Gangnam', 'Yeoksam', 'Seolleung', 'Samseong', 'Sports Complex', 'Jamsil', 'Seongsu', 'Konkuk Univ.', 'Wangsimni', 'Dongdaemun History & Culture Park', 'Euljiro 1-ga', 'City Hall', 'Chungjeongno', 'Sinchon', 'Hongik Univ.', 'Hapjeong', 'Dangsan', 'Sindorim', 'Sadang', 'Seoul Nat\'l Univ.']},
-  z: {no: 3, color: '#ef7c1c', hex: 0xef7c1c, y: ROAD_Y - 25,
+  {n: '9호선', ne: 'Line 9', color: '#bdb092', hex: 0xbdb092,
+    ko: ['김포공항', '마곡나루', '가양', '염창', '당산', '여의도', '노량진', '동작', '고속터미널', '신논현', '선정릉', '봉은사', '종합운동장', '석촌', '올림픽공원', '중앙보훈병원'],
+    en: ['Gimpo Int\'l Airport', 'Magongnaru', 'Gayang', 'Yeomchang', 'Dangsan', 'Yeouido', 'Noryangjin', 'Dongjak', 'Express Bus Terminal', 'Sinnonhyeon', 'Seonjeongneung', 'Bongeunsa', 'Sports Complex', 'Seokchon', 'Olympic Park', 'VHS Medical Center']},
+  {n: '7호선', ne: 'Line 7', color: '#747f00', hex: 0x747f00,
+    ko: ['장암', '노원', '태릉입구', '상봉', '군자', '건대입구', '청담', '강남구청', '학동', '논현', '반포', '고속터미널', '내방', '이수', '대림', '가산디지털단지', '철산', '부평구청'],
+    en: ['Jangam', 'Nowon', 'Taereung', 'Sangbong', 'Gunja', 'Konkuk Univ.', 'Cheongdam', 'Gangnam-gu Office', 'Hakdong', 'Nonhyeon', 'Banpo', 'Express Bus Terminal', 'Naebang', 'Isu', 'Daerim', 'Gasan Digital Complex', 'Cheolsan', 'Bupyeong-gu Office']}],
+  z: [{n: '3호선', ne: 'Line 3', color: '#ef7c1c', hex: 0xef7c1c,
     ko: ['교대', '고속터미널', '잠원', '신사', '압구정', '옥수', '약수', '동대입구', '충무로', '을지로3가', '종로3가', '안국', '경복궁', '독립문', '불광', '연신내', '양재', '도곡', '대치', '수서'],
-    en: ['Seoul Nat\'l Univ. of Education', 'Express Bus Terminal', 'Jamwon', 'Sinsa', 'Apgujeong', 'Oksu', 'Yaksu', 'Dongguk Univ.', 'Chungmuro', 'Euljiro 3-ga', 'Jongno 3-ga', 'Anguk', 'Gyeongbokgung', 'Dongnimmun', 'Bulgwang', 'Yeonsinnae', 'Yangjae', 'Dogok', 'Daechi', 'Suseo']}};
+    en: ['Seoul Nat\'l Univ. of Education', 'Express Bus Terminal', 'Jamwon', 'Sinsa', 'Apgujeong', 'Oksu', 'Yaksu', 'Dongguk Univ.', 'Chungmuro', 'Euljiro 3-ga', 'Jongno 3-ga', 'Anguk', 'Gyeongbokgung', 'Dongnimmun', 'Bulgwang', 'Yeonsinnae', 'Yangjae', 'Dogok', 'Daechi', 'Suseo']},
+  {n: '신분당선', ne: 'Shinbundang Line', color: '#d4003b', hex: 0xd4003b,
+    ko: ['신사', '논현', '신논현', '강남', '양재', '양재시민의숲', '청계산입구', '판교', '정자', '미금', '동천', '수지구청', '성복', '상현', '광교중앙', '광교'],
+    en: ['Sinsa', 'Nonhyeon', 'Sinnonhyeon', 'Gangnam', 'Yangjae', 'Yangjae Citizen\'s Forest', 'Cheonggyesan', 'Pangyo', 'Jeongja', 'Migeum', 'Dongcheon', 'Suji-gu Office', 'Seongbok', 'Sanghyeon', 'Gwanggyo Jungang', 'Gwanggyo']},
+  {n: '1호선', ne: 'Line 1', color: '#0052a4', hex: 0x0052a4,
+    ko: ['소요산', '의정부', '창동', '청량리', '동대문', '종로3가', '종각', '시청', '서울역', '용산', '노량진', '영등포', '신도림', '구로', '부천', '인천'],
+    en: ['Soyosan', 'Uijeongbu', 'Chang-dong', 'Cheongnyangni', 'Dongdaemun', 'Jongno 3-ga', 'Jonggak', 'City Hall', 'Seoul Station', 'Yongsan', 'Noryangjin', 'Yeongdeungpo', 'Sindorim', 'Guro', 'Bucheon', 'Incheon']}]};
+const subL = (axis, line) => { const l = SUB_LINES[axis], i = ((Math.round((line - SUB_O) / SUB_G) % l.length) + l.length) % l.length; return l[i]; };
+const subLabel = (axis, line) => lang === 'en' ? subL(axis, line).ne : subL(axis, line).n;
 const subLine = v => SUB_G * Math.round((v - SUB_O) / SUB_G) + SUB_O;     // the nearest subway road
 const subStation = v => SUB_ST * Math.round((v - SUB_O) / SUB_ST) + SUB_O; // the nearest station along it
 const subIs = line => ((line - SUB_O) % SUB_G + SUB_G) % SUB_G === 0;
@@ -7567,7 +7584,7 @@ const subSide = (axis, dir) => axis === 'x' ? dir : -dir; // trains keep right: 
 const subTrack = (axis, dir) => subSide(axis, dir) > 0 ? 2.5 : -1.5; // the middle of the track, across from the line
 const subPlat = (axis, dir) => subSide(axis, dir) > 0 ? 5.5 : -4.5;  // the middle of that track's platform
 const subStairs = axis => ROAD_Y - SUB[axis].y - 1;
-function subName(axis, idx) { const L = SUB[axis], i = ((idx % L.ko.length) + L.ko.length) % L.ko.length; return lang === 'en' ? L.en[i] : L.ko[i] + '역'; }
+function subName(axis, line, idx) { const L = subL(axis, line), i = ((idx % L.ko.length) + L.ko.length) % L.ko.length; return lang === 'en' ? L.en[i] : L.ko[i] + '역'; }
 function buildSubway(cx, cz, inC, set) {
   const ox = cx * CS, oz = cz * CS;
   for (const axis of ['x', 'z']) {
@@ -9290,9 +9307,9 @@ function trainAt(axis, line, dir, j, t) {
   return {a: SUB_O + dir * (SUB_ST * m + s), st: dir * m, dwell: p < SUB_DW, p, v: p < SUB_DW ? 0 : SUB_ST * Math.PI / 2 / SUB_TR * Math.sin(Math.PI * u)};
 }
 const subCyc = (axis, line, dir, t) => Math.floor((t + (dir > 0 ? 0 : SUB_T / 2) + hash2(line, axis === 'x' ? 1 : 2, 801) * SUB_T) / SUB_T);
-function makeTrain(axis, dir) {
-  const L = SUB[axis], g = new THREE.Group(), M = (k, c, basic) => cMat(k, () => basic ? new THREE.MeshBasicMaterial({color: c}) : new THREE.MeshLambertMaterial({color: c}));
-  const body = M('subBody', 0xdfe3e8), stripe = M('subL' + L.no, L.hex), win = M('subWin', 0x1d2630), door = M('subDoor', 0xc3c9d0);
+function makeTrain(axis, line, dir) {
+  const L = subL(axis, line), g = new THREE.Group(), M = (k, c, basic) => cMat(k, () => basic ? new THREE.MeshBasicMaterial({color: c}) : new THREE.MeshLambertMaterial({color: c}));
+  const body = M('subBody', 0xdfe3e8), stripe = M('subL' + L.n, L.hex), win = M('subWin', 0x1d2630), door = M('subDoor', 0xc3c9d0);
   const fl = M('subFloor', 0x8a8f96), seat = M('subSeat', 0x2f9e5f), head = M('subHead', 0xfff6d8, true), tail = M('subTail', 0xff3030, true);
   const b = (m, sx, sy, sz, x, y, z) => { const o = new THREE.Mesh(boxG, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); g.add(o); return o; };
   // the platform side, in the train's own frame (x along it, z across it)
@@ -9334,7 +9351,7 @@ function updateSubway(dt) {
         if (Math.abs(tr.a - along) > 230) continue;
         want.add(k);
         let o = subTrains.get(k);
-        if (!o) { o = {k, axis, line, dir, j, ...makeTrain(axis, dir)}; scene.add(o.g); subTrains.set(k, o); }
+        if (!o) { o = {k, axis, line, dir, j, ...makeTrain(axis, line, dir)}; scene.add(o.g); subTrains.set(k, o); }
         trainPlace(o, tr);
         // sounds near you: the rumble of a moving train, the chime when it pulls in
         const d = Math.hypot(o.g.position.x - P.x, o.g.position.z - P.z);
@@ -9366,11 +9383,11 @@ function boardTrain() {
   const n = trainNear();
   if (!n) return false;
   if (!n.tr.dwell) { toast('Wait for the train to stop and open its doors', 1600); return true; }
-  const {o, tr} = n, along = o.axis === 'x' ? P.x : P.z, L = SUB[o.axis];
+  const {o, tr} = n, along = o.axis === 'x' ? P.x : P.z;
   subRide = {k: o.k, off: Math.max(-TRAIN_L / 2 + 1, Math.min(TRAIN_L / 2 - 1, along - tr.a)), wasDwell: true};
   P.fly = false; held = null; $('#bExit').hidden = !TOUCH;
-  const to = subName(o.axis, tr.st + o.dir * 3);
-  toast(lang === 'en' ? `You got on Line ${L.no} towards ${to}. W/S walk · Shift gets off at a station` : `${L.no}호선 ${to} 방면 열차에 탔어요! W/S 걷기 · Shift 내리기`, 3500);
+  const to = subName(o.axis, o.line, tr.st + o.dir * 3), lb = subLabel(o.axis, o.line);
+  toast(lang === 'en' ? `You got on ${lb} towards ${to}. W/S walk · Shift gets off at a station` : `${lb} ${to} 방면 열차에 탔어요! W/S 걷기 · Shift 내리기`, 3500);
   [523, 659].forEach((f, i) => tone(f, f, .18, .05, 'sine', null, i * .15));
   return true;
 }
@@ -9384,7 +9401,7 @@ function leaveTrain(force) {
   subRide = null; $('#bExit').hidden = true;
   const S = SUB_O + SUB_ST * tr.st, along = Math.max(S - 13, Math.min(S + 13, tr.a + r.off)), across = o.line + subPlat(o.axis, o.dir);
   P.x = o.axis === 'x' ? along : across; P.z = o.axis === 'x' ? across : along; P.y = SUB[o.axis].y + 2.05; P.vx = P.vy = P.vz = 0; st.fallY = null;
-  toast(lang === 'en' ? `You got off at ${subName(o.axis, tr.st)}` : `${subName(o.axis, tr.st)}에서 내렸어요`, 2000);
+  toast(lang === 'en' ? `You got off at ${subName(o.axis, o.line, tr.st)}` : `${subName(o.axis, o.line, tr.st)}에서 내렸어요`, 2000);
 }
 function rideTrain(dt) {
   const o = subTrains.get(subRide.k);
@@ -9395,8 +9412,8 @@ function rideTrain(dt) {
   const along = tr.a + r.off, across = o.line + subTrack(o.axis, o.dir);
   P.x = o.axis === 'x' ? along : across; P.z = o.axis === 'x' ? across : along; P.y = SUB[o.axis].y + 2; P.vx = P.vy = P.vz = 0; st.fallY = null;
   // the announcements
-  if (tr.dwell && !r.wasDwell) { toast(lang === 'en' ? `This stop is ${subName(o.axis, tr.st)}` : `이번 역은 ${subName(o.axis, tr.st)}입니다`, 3000); [784, 659, 523, 659].forEach((f, i) => tone(f, f, .22, .05, 'triangle', null, i * .2)); }
-  if (!tr.dwell && r.wasDwell) toast(lang === 'en' ? `Next stop: ${subName(o.axis, tr.st + o.dir)}` : `다음 역은 ${subName(o.axis, tr.st + o.dir)}입니다`, 3000);
+  if (tr.dwell && !r.wasDwell) { toast(lang === 'en' ? `This stop is ${subName(o.axis, o.line, tr.st)}` : `이번 역은 ${subName(o.axis, o.line, tr.st)}입니다`, 3000); [784, 659, 523, 659].forEach((f, i) => tone(f, f, .22, .05, 'triangle', null, i * .2)); }
+  if (!tr.dwell && r.wasDwell) toast(lang === 'en' ? `Next stop: ${subName(o.axis, o.line, tr.st + o.dir)}` : `다음 역은 ${subName(o.axis, o.line, tr.st + o.dir)}입니다`, 3000);
   r.wasDwell = tr.dwell;
 }
 // /subway takes you down to the nearest station's platform
@@ -9410,7 +9427,8 @@ CMDS.subway = () => {
   if (subRide) leaveTrain(true);
   const {axis, L, S} = best, across = L + subPlat(axis, 1), along = S + 6, Y = SUB[axis].y;
   goTo(axis === 'x' ? along : across, Y + 2, axis === 'x' ? across : along); P.fly = false;
-  return lang === 'en' ? `Welcome to ${subName(axis, Math.round((S - SUB_O) / SUB_ST))} station (Line ${SUB[axis].no})` : `${subName(axis, Math.round((S - SUB_O) / SUB_ST))}에 왔어요 (${SUB[axis].no}호선)`;
+  const nm = subName(axis, L, Math.round((S - SUB_O) / SUB_ST));
+  return lang === 'en' ? `Welcome to ${nm} station (${subLabel(axis, L)})` : `${nm}에 왔어요 (${subLabel(axis, L)})`;
 };
 CMDS.metro = CMDS.subway;
 // the station names on the platform walls and above the entrances, in the sign language you picked
@@ -9426,9 +9444,9 @@ function updateSubSigns(dt) {
     for (let S = subStation(along - 256); S <= along + 256; S += SUB_ST) {
       const k = axis + L + '_' + S + lang; want.add(k);
       if (subSigns.has(k)) continue;
-      const grp = new THREE.Group(), Y = SUB[axis].y, N = subStairs(axis), idx = Math.round((S - SUB_O) / SUB_ST), nm = subName(axis, idx), col = SUB[axis].color;
+      const grp = new THREE.Group(), Y = SUB[axis].y, N = subStairs(axis), idx = Math.round((S - SUB_O) / SUB_ST), nm = subName(axis, L, idx), col = subL(axis, L).color;
       const sign = (a, w, y, wd, ht, tex, rot, dbl) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(wd, ht), new THREE.MeshBasicMaterial({map: tex, side: dbl ? THREE.DoubleSide : THREE.FrontSide})); m.position.set(axis === 'x' ? a : L + w, y, axis === 'x' ? L + w : a); m.rotation.y = rot; grp.add(m); };
-      const label = lang === 'en' ? `Line ${SUB[axis].no} · ${nm}` : `${SUB[axis].no}호선 ${nm}`;
+      const label = lang === 'en' ? `${subLabel(axis, L)} · ${nm}` : `${subLabel(axis, L)} ${nm}`;
       // on the walls behind both platforms, facing the tracks
       for (const s of [1, -1]) for (const da of [-8, 0, 8]) {
         const w = s > 0 ? 6.97 : -5.97, rot = axis === 'x' ? (s > 0 ? Math.PI : 0) : (s > 0 ? -Math.PI / 2 : Math.PI / 2);
@@ -9493,7 +9511,7 @@ function addrLine() {
     if (dim !== 'o') return '';
     for (const axis of ['x', 'z']) { // underground in a station or on a train
       const across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z, L = subLine(across), Y = SUB[axis].y;
-      if (Math.abs(across - L) <= 7 && P.y > Y && P.y < Y + 7) return `  · 🚇 ${lang === 'en' ? 'Line ' + SUB[axis].no : SUB[axis].no + '호선'}${Math.abs(along - subStation(along)) <= 14 ? ' ' + subName(axis, Math.round((subStation(along) - SUB_O) / SUB_ST)) : ''}`;
+      if (Math.abs(across - L) <= 7 && P.y > Y && P.y < Y + 7) return `  · 🚇 ${subLabel(axis, L)}${Math.abs(along - subStation(along)) <= 14 ? ' ' + subName(axis, L, Math.round((subStation(along) - SUB_O) / SUB_ST)) : ''}`;
     }
     for (const axis of ['x', 'z']) { const across = axis === 'x' ? P.z : P.x; if (Math.abs(across - nearHwy(across)) <= HW_W && P.y > HW_Y) return `  · 📍 ${tr(HWY_NAME[axis][0])}`; }
     const zl = nearLine(P.z), xl = nearLine(P.x), dx = Math.abs(P.z - zl), dz = Math.abs(P.x - xl);
