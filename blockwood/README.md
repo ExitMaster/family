@@ -299,6 +299,18 @@ build on it, fly over it. The world saves in the browser.
   **Highway traffic** drives in all three lanes each way and overtakes slow trucks. Every town road has an on-ramp up
   and an off-ramp down on both sides. At **출퇴근 시간 (rush hour)**, 7:00–9:30 and 17:30–20:00, there are twice as
   many cars and they crawl along.
+- **Subway**: 2호선 (green) runs under the roads along x every 512 blocks, 3호선 (orange) deeper under the roads along
+  z. Every 256 blocks there's a station (강남, 역삼, 선릉… / 교대, 고속터미널, 신사…) with two platforms, a yellow safety
+  line, white tiled walls, station-name signs and stairs down from the street. Four-car trains run on a timetable from
+  the clock (8 s at each station, 20 s between), so everyone in a room sees the same trains. Right-click a train to
+  get on, W/S walk inside, Shift gets off at a station; you hear "이번 역은 … 입니다" and "다음 역은 … 입니다".
+  `/subway` takes you down to the nearest platform.
+- **Seoul road names**: every road is named after a real Seoul road (테헤란로, 강남대로, 세종대로…), with blue
+  street-name signs at the crossings, and the info line shows your road address, like 📍 도산대로 33.
+- **Top speed**: Teslas (and other cars without a top speed of their own) go up to about 200 km/h now, and the
+  motor keeps pulling all the way there. Cars move in small steps, so even flat out they can't skip through a wall.
+- **Rainbow Road**: while Autopilot drives, your lane ahead glows with a flowing rainbow, on the road and on the
+  car's screen.
 - **English mode**: the button in the menu (or `/english`, `/korean`) turns every sign — shops, schools, Maple Xe,
   the parks and the highway signs — and what people say into English. **Navigation**: in a car, `/nav gas station` (or school, mart, park,
   apartment, mansion, garage, home, or `/nav X Z`) plans a route along the roads and Autopilot drives you there,
