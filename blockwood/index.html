@@ -1213,7 +1213,7 @@ function burst(x, y, z, b, col) {
 const HW = .3, PHGT = 1.8, EYE = 1.62, DAY = 600;
 const P = {x: 0, y: 40, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -.15, onGround: false, fly: false};
 let subRide = null; // riding a subway train
-let won = 100000, job = null, prevHour = null; // your money, your delivery job
+let won = 10000000, job = null, prevHour = null; // your money, your delivery job
 let flight = null, fadeEl = null; // on a plane
 let tod = .08, sel = 0, RD = TOUCH ? 4 : 6, mode = 'c'; // mode: 'c' creative, 's' survival
 const INV = 63; // 9 hotbar slots + a 54-slot backpack
@@ -7709,6 +7709,189 @@ function buildAirports(cx, cz, inC, set, at, fillUnder) {
     }
   }
 }
+/* ---------- landmarks: the real buildings by the stations ---------- */
+// Every station is under a crossing. In the block on its far corner (away from the highways) stands the real landmark
+// of that station, if it has one: 롯데월드타워 by 잠실, 63빌딩 by 여의도, 국회의사당, 서울시청, 경복궁, DDP by
+// 동대문역사문화공원, the old 서울역, 코엑스 and the Trade Tower by 삼성, the Olympic Stadium by 종합운동장, 평화의문 by
+// 올림픽공원, N서울타워 on its hill by 충무로, 센트럴시티 by 고속터미널, 판교 테크노밸리, 인천 차이나타운, the L65 towers by
+// 청량리, Samsung Town by 강남 and 아이파크몰 by 용산. Each is built column by column, so it can span many chunks.
+const LANDMARKS = {'잠실': 'lotte', '여의도': 'tower63', '국회의사당': 'assembly', '시청': 'cityhall', '경복궁': 'gyeongbok', '동대문역사문화공원': 'ddp', '서울역': 'seoulstation',
+  '삼성': 'coex', '종합운동장': 'stadium', '올림픽공원': 'peacegate', '충무로': 'namsan', '고속터미널': 'terminal', '판교': 'pangyo', '인천': 'chinatown', '청량리': 'l65',
+  '강남': 'samsungtown', '용산': 'ipark', '반포': 'maplexi'};
+const LM_NAMES = {lotte: ['롯데월드타워', 'Lotte World Tower'], tower63: ['63빌딩', '63 Building'], assembly: ['국회의사당', 'National Assembly'], cityhall: ['서울특별시청', 'Seoul City Hall'],
+  gyeongbok: ['경복궁', 'Gyeongbokgung Palace'], ddp: ['동대문디자인플라자 DDP', 'Dongdaemun Design Plaza'], seoulstation: ['서울역', 'Seoul Station'], coex: ['코엑스 · 무역센터', 'COEX · Trade Tower'],
+  stadium: ['잠실종합운동장', 'Jamsil Olympic Stadium'], peacegate: ['평화의문', 'World Peace Gate'], namsan: ['N서울타워', 'N Seoul Tower'], terminal: ['센트럴시티 고속터미널', 'Central City Bus Terminal'],
+  pangyo: ['판교 테크노밸리', 'Pangyo Techno Valley'], chinatown: ['인천 차이나타운', 'Incheon Chinatown'], l65: ['롯데캐슬 SKY-L65', 'Lotte Castle SKY-L65'], samsungtown: ['삼성타운', 'Samsung Town'], ipark: ['용산 아이파크몰', 'Yongsan I\'Park Mall'], maplexi: ['메이플자이', 'MAPLE XI']};
+const MXI_TOWERS = [[8, 10, 96], [44, 10, 108], [80, 10, 102], [8, 62, 90], [44, 62, 114], [80, 62, 99]]; // [u, v, height] of 201동 … 206동
+const LM_SIZE = 111;
+const stKo = (axis, line, idx) => { const s = subL(axis, line).st, n = s.length; return s[((idx % n) + n) % n][0]; };
+// the landmark at the station crossing (X, Z), if either of its stations has one
+function landmarkFor(X, Z) {
+  if (airportAt(X - 64, Z - 64, 64)) return null;
+  return LANDMARKS[stKo('x', Z, Math.round((X - SUB_O) / SUB_ST))] || LANDMARKS[stKo('z', X, Math.round((Z - SUB_O) / SUB_ST))] || null;
+}
+// is (x, z) in a landmark's block? (its rectangle runs from X-119 to X-9 and Z-119 to Z-9)
+function landmarkAt(x, z, pad = 0) {
+  const X = SUB_O + SUB_ST * Math.floor((x + 119 + pad - SUB_O) / SUB_ST), Z = SUB_O + SUB_ST * Math.floor((z + 119 + pad - SUB_O) / SUB_ST);
+  for (const XX of [X, X + SUB_ST]) for (const ZZ of [Z, Z + SUB_ST]) if (x >= XX - 119 - pad && x <= XX - 9 + pad && z >= ZZ - 119 - pad && z <= ZZ - 9 + pad) { const k = landmarkFor(XX, ZZ); if (k) return {k, X: XX, Z: ZZ}; }
+  return null;
+}
+function buildLandmarks(cx, cz, inC, set, fillUnder) {
+  const ox = cx * CS, oz = cz * CS, y0 = ROAD_Y;
+  for (let X = SUB_O + SUB_ST * Math.ceil((ox + 9 - SUB_O) / SUB_ST); X <= ox + CS + 119; X += SUB_ST) for (let Z = SUB_O + SUB_ST * Math.ceil((oz + 9 - SUB_O) / SUB_ST); Z <= oz + CS + 119; Z += SUB_ST) {
+    const k = landmarkFor(X, Z);
+    if (!k) continue;
+    const x0 = X - 119, z0 = Z - 119;
+    for (let x = Math.max(ox, x0); x <= Math.min(ox + CS - 1, x0 + LM_SIZE - 1); x++) for (let z = Math.max(oz, z0); z <= Math.min(oz + CS - 1, z0 + LM_SIZE - 1); z++) {
+      const u = x - x0, v = z - z0, top = Math.min(H - 1, Math.max(y0 + 40, heightAt(x, z) + 14));
+      for (let y = y0 + 1; y <= top; y++) set(x, y, z, AIR);
+      set(x, y0 - 1, z, STONE); set(x, y0 - 2, z, STONE); fillUnder(x, y0 - 2, z, 40);
+      set(x, y0, z, u < 3 || v < 3 || u > LM_SIZE - 4 || v > LM_SIZE - 4 ? GRASS : B2.smooth_stone); // a plaza with a lawn round it
+      LM_COL[k](u, v, (h, b) => { if (h >= -2 && y0 + h < H) set(x, y0 + h, z, b); });
+    }
+  }
+}
+// a few helpers for the columns: a lmShell (glass or wall) with floors every few blocks inside
+const lmShell = (put, h0, h1, edge, wall, floorEvery = 4, floorB = B2.smooth_stone) => { for (let h = h0; h <= h1; h++) put(h, edge ? (typeof wall === 'function' ? wall(h) : wall) : h % floorEvery === 0 ? floorB : AIR); };
+const lmBox = (u, v, a, b, c, d) => u >= a && u <= b && v >= c && v <= d;
+const lmEdge = (u, v, a, b, c, d) => u === a || u === b || v === c || v === d;
+const LM_COL = {
+  lotte(u, v, put) { // 555 m of tapering glass and a lattice crown, and Lotte World Mall
+    const du = Math.abs(u - 55), dv = Math.abs(v - 45);
+    for (let h = 1; h <= 276; h++) {
+      const r = h <= 240 ? 15 - 10 * h / 240 : h <= 268 ? 5 - 3.5 * (h - 240) / 28 : .6, inside = r2 => Math.max(du, dv) <= r2 && du + dv <= 1.5 * r2;
+      if (!inside(r)) continue;
+      const edge = !inside(r - 1);
+      put(h, h > 268 ? B2.iron_block : edge ? ((u + v) % 3 === 0 || h % 8 === 0 ? B2.iron_block : GLASS) : h > 240 ? AIR : h % 4 === 0 ? B2.smooth_stone : h % 4 === 2 && du + dv < 2 ? B2.lamp : AIR);
+    }
+    if (lmBox(u, v, 6, 104, 86, 106) && !lmBox(u, v, 38, 72, 83, 106)) lmShell(put, 1, 12, lmEdge(u, v, 6, 104, 86, 106), h => v === 106 && h < 11 ? GLASS : B2.quartz, 6);
+    if (lmBox(u, v, 6, 104, 86, 106) && !lmBox(u, v, 38, 72, 83, 106)) put(13, B2.smooth_stone);
+  },
+  tower63(u, v, put) { // the golden 63빌딩: gold glass in bands, its roof stepping down to one side
+    if (!lmBox(u, v, 38, 72, 42, 58)) return;
+    const top = 150 - Math.round(Math.abs(u - 55) * 1.6), e = lmEdge(u, v, 38, 72, 42, 58);
+    lmShell(put, 1, top, e, h => h % 3 === 0 ? GLASS : B2.gold_block, 3);
+    put(top + 1, B2.gold_block);
+  },
+  assembly(u, v, put) { // 국회의사당: white walls and columns, and the green dome
+    if (lmBox(u, v, 18, 92, 32, 72)) { lmShell(put, 1, 15, lmEdge(u, v, 18, 92, 32, 72), h => h % 4 === 2 && u % 4 === 0 ? GLASS : B2.quartz, 5); put(16, B2.quartz); }
+    if (lmBox(u, v, 18, 92, 73, 79)) { if (v === 78 && u % 4 === 0) for (let h = 1; h <= 15; h++) put(h, B2.quartz); put(16, B2.quartz); if (v >= 79) put(1, B2.smooth_stone); }
+    const du = u - 55, dv = v - 52, d = Math.hypot(du, dv);
+    if (d <= 12) for (let h = 17; h <= 20; h++) put(h, d > 11 ? B2.quartz : AIR); // the drum
+    for (let h = 21; h <= 34; h++) { const r = Math.sqrt(Math.max(0, 13 * 13 - (h - 21) * (h - 21))); if (d <= r && d > r - 1.6) put(h, B2.emerald_block); }
+    if (d < 1.5) for (let h = 34; h <= 37; h++) put(h, B2.quartz);
+  },
+  cityhall(u, v, put) { // the glass wave of the new City Hall, and the old stone one in front of it
+    const front = h => 72 + Math.floor(h / 3), roof = 18 + Math.round(10 * Math.sin(Math.PI * (u - 12) / 86));
+    if (u >= 12 && u <= 98) for (let h = 1; h <= roof; h++) {
+      if (v < 18 || v > front(h)) continue;
+      const e = u === 12 || u === 98 || v === 18 || v === front(h) || v > front(h - 1) || h === roof;
+      put(h, e ? (h === roof ? B2.iron_block : GLASS) : h % 4 === 0 ? B2.smooth_stone : AIR);
+    }
+    if (lmBox(u, v, 38, 72, 92, 104)) { lmShell(put, 1, 14, lmEdge(u, v, 38, 72, 92, 104), h => h % 4 === 2 && u % 3 === 0 ? GLASS : SBRICK, 5); put(15, B2.slate); }
+    if (u === 55 && v === 104) put(12, B2.lamp); // the clock
+  },
+  gyeongbok(u, v, put) { // 경복궁: the palace wall, 광화문 gate and 근정전, all under dark tiled roofs
+    if (lmEdge(u, v, 4, 106, 4, 106) && !(v === 106 && u >= 46 && u <= 64)) { for (let h = 1; h <= 4; h++) put(h, SBRICK); put(5, B2.slate); }
+    if (lmBox(u, v, 40, 70, 100, 110)) { // 광화문: a stone base with three arches, a wooden pavilion, a two-tier roof
+      for (let h = 1; h <= 8; h++) put(h, (h <= 5 && v >= 100 && ((u >= 46 && u <= 48) || (u >= 54 && u <= 56) || (u >= 62 && u <= 64))) ? AIR : SBRICK);
+      if (lmBox(u, v, 43, 67, 102, 108)) for (let h = 9; h <= 12; h++) put(h, lmEdge(u, v, 43, 67, 102, 108) ? (u % 4 === 3 ? B2.red_wool : B2.terracotta) : AIR);
+      put(13, B2.slate); if (lmBox(u, v, 44, 66, 103, 107)) put(14, B2.slate); if (lmBox(u, v, 47, 63, 104, 106)) put(15, B2.slate);
+      if ((u === 40 || u === 70) && (v === 100 || v === 110)) put(14, B2.slate);
+    }
+    if (lmBox(u, v, 26, 84, 24, 66)) put(1, B2.smooth_stone); // the stone terrace
+    if (lmBox(u, v, 30, 80, 28, 62)) { put(2, B2.smooth_stone);
+      if (lmBox(u, v, 34, 76, 32, 58)) { for (let h = 3; h <= 12; h++) put(h, lmEdge(u, v, 34, 76, 32, 58) ? (u % 4 === 2 || v % 4 === 2 ? B2.red_wool : B2.terracotta) : AIR); }
+      put(13, B2.slate); if (lmBox(u, v, 33, 77, 31, 59)) put(14, B2.slate);
+      if (lmBox(u, v, 38, 72, 36, 54)) { for (let h = 15; h <= 18; h++) put(h, lmEdge(u, v, 38, 72, 36, 54) ? B2.red_wool : AIR); put(19, B2.slate); }
+      if (lmBox(u, v, 41, 69, 39, 51)) put(20, B2.slate); if (lmBox(u, v, 46, 64, 43, 47)) put(21, B2.slate);
+    }
+  },
+  ddp(u, v, put) { // DDP: a long silver blob with glass seams
+    const du = (u - 55) / 50, dv = (v - 52) / 34;
+    for (let h = 1; h <= 22; h++) { const q = du * du + dv * dv + (h / 22) * (h / 22); if (q <= 1 && q > .86) put(h, u % 9 === 0 ? GLASS : B2.iron_block); else if (q <= .86 && h === 1) put(h, B2.smooth_stone); }
+  },
+  seoulstation(u, v, put) { // the old red-brick 서울역 with its green dome, and the new glass station behind it
+    if (lmBox(u, v, 28, 82, 64, 82)) { lmShell(put, 1, 12, lmEdge(u, v, 28, 82, 64, 82), h => h % 4 === 2 && u % 3 === 1 ? GLASS : (u === 28 || u === 82) ? B2.quartz : BRICK, 6); put(13, B2.slate); }
+    for (const [cu, cv, R, base] of [[55, 73, 7, 13], [33, 73, 3, 13], [77, 73, 3, 13]]) { const d = Math.hypot(u - cu, v - cv); for (let h = base; h <= base + R; h++) { const r = Math.sqrt(Math.max(0, R * R - (h - base) * (h - base))); if (d <= r && d > r - 1.5) put(h, B2.emerald_block); } }
+    if (lmBox(u, v, 15, 95, 16, 56)) { lmShell(put, 1, 16, lmEdge(u, v, 15, 95, 16, 56), GLASS, 8); put(17, B2.iron_block); }
+  },
+  coex(u, v, put) { // the 무역센터 Trade Tower and the COEX mall
+    if (lmBox(u, v, 68, 96, 12, 40)) { lmShell(put, 1, 120, lmEdge(u, v, 68, 96, 12, 40), h => u % 3 === 0 || v % 3 === 0 ? B2.iron_block : GLASS, 4); put(121, B2.iron_block); }
+    if (lmBox(u, v, 6, 62, 30, 102)) { lmShell(put, 1, 10, lmEdge(u, v, 6, 62, 30, 102), h => h % 5 === 3 ? GLASS : B2.quartz, 5); put(11, B2.smooth_stone); }
+  },
+  stadium(u, v, put) { // the Olympic Stadium: a running track, the field, and stands rising all round
+    const r = Math.hypot((u - 55) / 50, (v - 55) / 42);
+    if (r < .6) put(0, (Math.abs(u - 55) < 1 || r > .58) ? B2.white_wool : GRASS);
+    else if (r < .72) put(0, B2.terracotta);
+    else if (r <= 1) { const ht = 3 + Math.round((r - .72) / .28 * 18); for (let h = 1; h <= ht; h++) put(h, r > .97 ? B2.quartz : h === ht ? (h % 2 ? B2.lapis_block : B2.red_wool) : B2.smooth_stone); }
+    for (const [a, b] of [[8, 8], [102, 8], [8, 102], [102, 102]]) if (u === a && v === b) { for (let h = 1; h <= 34; h++) put(h, B2.iron_block); put(35, B2.lamp); }
+  },
+  peacegate(u, v, put) { // 평화의문: two great pillars under a wing-shaped roof
+    if (lmBox(u, v, 34, 38, 50, 56) || lmBox(u, v, 72, 76, 50, 56)) for (let h = 1; h <= 18; h++) put(h, B2.quartz);
+    if (lmBox(u, v, 28, 82, 47, 59)) { const hr = 18 + Math.round(5 * Math.sin(Math.PI * (u - 28) / 54)); put(hr, B2.iron_block); if (u % 3 === 0 && (v === 50 || v === 56)) put(hr - 1, B2.lamp); }
+  },
+  namsan(u, v, put) { // 남산 and N서울타워: a wooded hill with the tower on top
+    const r = Math.hypot(u - 55, v - 55), hill = Math.round(40 * Math.max(0, 1 - (r / 56) * (r / 56)));
+    for (let h = 1; h <= hill; h++) put(h, h === hill ? GRASS : DIRT);
+    const top = 40;
+    if (r <= 1.5) for (let h = top + 1; h <= top + 82; h++) put(h, B2.quartz);
+    if (r <= 6) for (let h = top + 60; h <= top + 70; h++) put(h, r > 5 || h === top + 60 || h === top + 70 ? (h === top + 64 || h === top + 65 ? GLASS : B2.quartz) : AIR);
+    if (r < .8) { for (let h = top + 83; h <= top + 104; h++) put(h, B2.iron_block); put(top + 105, B2.lamp); }
+  },
+  terminal(u, v, put) { // 센트럴시티: the bus terminal and the department store
+    if (lmBox(u, v, 10, 100, 36, 92)) { lmShell(put, 1, 18, lmEdge(u, v, 10, 100, 36, 92), h => h % 6 >= 4 ? GLASS : B2.quartz, 6); put(19, B2.iron_block); }
+  },
+  pangyo(u, v, put) { // 판교 테크노밸리: glass office towers
+    for (const [a, c, ht] of [[12, 12, 52], [62, 12, 66], [12, 62, 46], [62, 62, 60]]) if (lmBox(u, v, a, a + 36, c, c + 30)) { lmShell(put, 1, ht, lmEdge(u, v, a, a + 36, c, c + 30), h => h % 4 === 0 ? B2.iron_block : GLASS, 4); put(ht + 1, B2.iron_block); }
+  },
+  chinatown(u, v, put) { // 인천 차이나타운: the red gate (패루) and red shops with lanterns
+    if (lmBox(u, v, 40, 70, 98, 102)) {
+      if ((u === 40 || u === 50 || u === 60 || u === 70) && v === 100) for (let h = 1; h <= 10; h++) put(h, B2.red_wool);
+      put(11, B2.emerald_block); put(12, B2.red_wool); put(13, B2.slate); if (lmBox(u, v, 44, 66, 99, 101)) put(14, B2.slate);
+    }
+    for (const [a, b] of [[8, 34], [76, 102]]) if (lmBox(u, v, a, b, 30, 84)) { lmShell(put, 1, 8, lmEdge(u, v, a, b, 30, 84), h => h === 3 && u % 5 === 0 ? B2.lamp : B2.red_wool, 9); put(9, B2.slate); }
+  },
+  l65(u, v, put) { // 청량리: the three tall Lotte Castle SKY-L65 towers
+    for (const [a, c, ht] of [[10, 14, 170], [46, 60, 160], [80, 14, 150]]) if (lmBox(u, v, a, a + 20, c, c + 20)) { lmShell(put, 1, ht, lmEdge(u, v, a, a + 20, c, c + 20), h => h % 4 === 0 ? B2.quartz : GLASS, 4); put(ht + 1, B2.quartz); }
+  },
+  samsungtown(u, v, put) { // 강남: Samsung Town, three dark glass towers
+    for (const [a, ht] of [[8, 112], [44, 100], [80, 88]]) if (lmBox(u, v, a, a + 22, 30, 70)) { lmShell(put, 1, ht, lmEdge(u, v, a, a + 22, 30, 70), h => h % 4 === 0 ? B2.slate : GLASS, 4); put(ht + 1, B2.slate); }
+  },
+  maplexi(u, v, put) { // 메이플자이 by 반포: six white towers with dark window bands and a brown crown
+    for (const [a, c, ht] of MXI_TOWERS) if (lmBox(u, v, a, a + 22, c, c + 16)) {
+      lmShell(put, 1, ht, lmEdge(u, v, a, a + 22, c, c + 16), h => h % 3 === 2 && (u - a) % 4 !== 0 && (v - c) % 4 !== 0 ? GLASS : h > ht - 4 ? B2.terracotta : B2.quartz, 3);
+      put(ht + 1, B2.terracotta);
+    }
+    if (lmBox(u, v, 0, 110, 40, 58) && (u % 9 === 4) && (v === 46 || v === 52)) { for (let h = 1; h <= 3; h++) put(h, B2.darkoak_log); for (let h = 4; h <= 6; h++) put(h, B2.cherry_leaves); } // trees between the rows
+  },
+  ipark(u, v, put) { // 용산 아이파크몰
+    if (lmBox(u, v, 8, 102, 26, 96)) { lmShell(put, 1, 22, lmEdge(u, v, 8, 102, 26, 96), h => h % 5 === 2 ? GLASS : B2.quartz, 5); put(23, B2.iron_block); }
+  }};
+// a name sign at the corner of each landmark's block, facing the station's crossing
+const lmSigns = new Map();
+let lmSignT = 0;
+function updateLandmarkSigns(dt) {
+  if ((lmSignT -= dt) > 0) return;
+  lmSignT = 1.5;
+  const want = new Set();
+  if (dim === 'o') for (let X = SUB_O + SUB_ST * Math.floor((P.x - 300 - SUB_O) / SUB_ST); X <= P.x + 420; X += SUB_ST) for (let Z = SUB_O + SUB_ST * Math.floor((P.z - 300 - SUB_O) / SUB_ST); Z <= P.z + 420; Z += SUB_ST) {
+    const k = landmarkFor(X, Z);
+    if (!k) continue;
+    const key = X + '_' + Z + lang; want.add(key);
+    if (lmSigns.has(key)) continue;
+    const grp = new THREE.Group(), [ko, en] = LM_NAMES[k], tex = hangulTex(lang === 'en' ? en : `${ko}  ${en}`, '#2b2b33', 1024, 112);
+    if (k === 'maplexi') MXI_TOWERS.forEach(([a, c, ht], i) => {
+      for (const [tx, ty, w, h] of [[`${201 + i}동`, ROAD_Y + ht * .6, 7, 2.6], [lang === 'en' ? 'MAPLE XI' : '메이플자이', ROAD_Y + ht - 4, 12, 2.4]]) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: hangulTex(tx, '#5a2d1a', 512, 160)}));
+        m.position.set(X - 119 + a + 11.5, ty, Z - 119 + c + 17.03); grp.add(m);
+      }
+    });
+    for (const [x, z, ry] of [[X - 40, Z - 9.4, 0], [X - 9.4, Z - 40, Math.PI / 2]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.6), new THREE.MeshBasicMaterial({map: tex, side: THREE.DoubleSide})); m.position.set(x, ROAD_Y + 2.4, z); m.rotation.y = ry; grp.add(m); }
+    scene.add(grp); lmSigns.set(key, grp);
+  }
+  for (const [k, g] of lmSigns) if (!want.has(k)) { scene.remove(g); lmSigns.delete(k); }
+}
 // Transfer stairs (환승): every station is under a crossing where a line along x meets a line along z, one above the
 // other. On each side, stairs go from the upper line's platform down through its wall, then a passage leads along to
 // the lower line's platform, so you can change lines without going up to the street.
@@ -7771,7 +7954,7 @@ function garageSpec(axis, line, j) {
   if (subIs(line) && Math.abs(along - subStation(along)) < 64) return null; // the subway station's stairs are here
   if (airportAt(axis === 'x' ? along : line, axis === 'x' ? line : along, 30)) return null; // the airport
   const s = hash2(j, line * 3 + (axis === 'x' ? 5 : 9), 778) < .5 ? -1 : 1, F = roadH(axis, line, along);
-  { const [hx, hz] = axis === 'x' ? [along, line + s * 12] : [line + s * 12, along], hg = heightAt(hx, hz); if (hg <= WATER + 1 || hg > F + 8 || onHighway(hx, hz, 12)) return null; } // not on the sea, and not inside a mountain
+  { const [hx, hz] = axis === 'x' ? [along, line + s * 12] : [line + s * 12, along], hg = heightAt(hx, hz); if (hg <= WATER + 1 || hg > F + 8 || onHighway(hx, hz, 12) || landmarkAt(hx, hz, 14)) return null; } // not on the sea, and not inside a mountain
   const kr = hash2(j, line * 11 + (axis === 'x' ? 3 : 7), 781);
   let kind = kr < .1 ? 'gas' : kr < .45 ? 'house' : kr < .6 ? 'apt' : kr < .65 ? 'cave' : kr < .72 ? 'garage' : kr < .79 ? 'school' : kr < .9 ? 'store' : 'park';
   if (kind === 'apt' && aptFloors(F) < 3) kind = 'house'; // up in the hills there's no room for a tower
@@ -7872,6 +8055,7 @@ function buildRoads(cx, cz, d) {
     }
   }
   buildAirports(cx, cz, inC, set, at, fillUnder);
+  buildLandmarks(cx, cz, inC, set, fillUnder);
 }
 function buildGarageAt(g, inC, lay, set, at, fillUnder) {
   const F = g.F;
@@ -9820,14 +10004,14 @@ CMDS.tp = arg => {
 
 /* ---------- money (원, ₩) ---------- */
 // Your wallet is yours, not the world's: it's kept on this computer and goes with you into every world and room.
-// You start with ₩100,000 and get ₩10,000 용돈 (pocket money) every morning at 7:00. Earn more with 배달 delivery
+// You start with ₩10,000,000 (1,000만원) and get ₩10,000 용돈 (pocket money) every morning at 7:00. Earn more with 배달 delivery
 // jobs (/job) or by selling things at a store (/sell). The subway costs ₩1,400 and the bus ₩1,500 (삑!),
 // charging your car costs ₩300 a percent, and stores sell snacks and blocks (/buy). /buy car … gets you a new car at
 // its real price, /pay sends money to a friend in your room, and /money shows what you've got.
 const WON_KEY = 'blockwood.won.v1';
-try { const v = JSON.parse(localStorage.getItem(WON_KEY) || 'null'); if (v && Number.isFinite(v.won)) won = Math.max(0, Math.floor(v.won)); } catch (e) {}
+try { const v = JSON.parse(localStorage.getItem(WON_KEY) || 'null'); if (v && Number.isFinite(v.won)) won = v.v === 2 ? Math.max(0, Math.floor(v.won)) : Math.max(10000000, Math.floor(v.won)); } catch (e) {} // wallets from before the 1,000만원 start get topped up once
 const fmtWon = n => '₩' + Math.floor(n).toLocaleString('ko-KR');
-function saveWon() { try { localStorage.setItem(WON_KEY, JSON.stringify({won})); } catch (e) {} }
+function saveWon() { try { localStorage.setItem(WON_KEY, JSON.stringify({won, v: 2})); } catch (e) {} }
 function addWon(n, why) {
   won = Math.max(0, Math.floor(won + n)); saveWon(); updateInfo();
   if (why) toast(`${why} ${n >= 0 ? '+' : '−'}${fmtWon(Math.abs(n))} · 💰 ${fmtWon(won)}`, 2600);
@@ -10135,7 +10319,7 @@ function loop(now) {
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();
-    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateMoney(dt); updateAirports(dt); rainbowRoad(dt); teslaScreen(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
+    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateMoney(dt); updateAirports(dt); updateLandmarkSigns(dt); rainbowRoad(dt); teslaScreen(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b); held.t = .22; } }
     updateMobs(dt); updatePets(dt); updateClones(dt); secretLife(dt); updateTNT(dt); updatePlanes(dt); updateCars(dt); updateEnd(dt); updateArrows(dt); updateBow(dt); mpTick(dt);
     if (dim === 'b' && frame % 30 === 0 && getBlock(0, OB_Y, 0) === AIR) nextOneBlock();

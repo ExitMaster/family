@@ -315,7 +315,7 @@ build on it, fly over it. The world saves in the browser.
   route number on the front, sides and back. Bus stops with a glass shelter, a bench and a sign stand half way between
   the crossings; buses stop at each one. Right-click a bus to ride.
 - **Money (원, ₩)**: your wallet is kept on your computer and goes with you into every world and room. You start with
-  ₩100,000 and get ₩10,000 용돈 every morning at 7:00. Earn more with **배달 delivery jobs** (`/job`: take the food to
+  ₩10,000,000 (1,000만원) and get ₩10,000 용돈 every morning at 7:00. Earn more with **배달 delivery jobs** (`/job`: take the food to
   the road address shown under your money, with an arrow pointing the way) or by selling ores at a store (`/sell iron
   all`). Spend it at a store or gas station (`/buy` lists snacks like 삼각김밥 and 떡볶이, and blocks), on the subway
   (₩1,400, 삑!), the bus (₩1,500) and charging (₩300 a percent). Cars cost their real prices — a Tesla Model Y L is
@@ -328,6 +328,12 @@ build on it, fly over it. The world saves in the browser.
   `/tp incheon airport` (or 김포공항, 제주공항) takes you to the terminal; there, `/flight jeju` buys a ticket (₩89,000
   to Jeju, ₩55,000 to Gimpo) and you fly: takeoff roll, climbing into the clouds, the descent, touchdown and the
   arrivals hall at the other end.
+- **Landmarks by the stations**: next to each station that has one stands the real building — 롯데월드타워 (555 m of
+  tapering glass with its crown) and Lotte World Mall by 잠실, the golden 63빌딩 by 여의도, 국회의사당 with its green
+  dome, the glass wave of 서울시청 with the old one in front, 경복궁 with 광화문 and 근정전, the silver DDP, the old
+  red-brick 서울역, 코엑스 and the Trade Tower by 삼성, the Olympic Stadium by 종합운동장, 평화의문 by 올림픽공원,
+  N서울타워 on 남산 by 충무로, 센트럴시티 by 고속터미널, 판교 테크노밸리, 인천 차이나타운, the SKY-L65 towers by 청량리,
+  Samsung Town by 강남, 아이파크몰 by 용산, and 메이플자이 (201동–206동) by 반포. `/tp 잠실` and look up!
 - **Seoul road names**: every road is named after a real Seoul road (테헤란로, 강남대로, 세종대로…), with blue
   street-name signs at the crossings, and the info line shows your road address, like 📍 도산대로 33.
 - **Top speed**: Teslas (and other cars without a top speed of their own) go up to about 200 km/h now, and the
