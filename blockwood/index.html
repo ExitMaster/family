@@ -1530,7 +1530,7 @@ function serialize() {
   for (const [k, m] of edits) e[k] = [...m];
   return {seed: SEED, eh: H, edits: e, p: dim === 'w' ? [...(dreamHome || spawnPt || [P.x, H - 2, P.z]), P.yaw, P.pitch] : [P.x, P.y, P.z, P.yaw, P.pitch], fly: P.fly, tod, sel, rd: RD, snd: S.on,
     mode, invs: {c: packInv(invs.c), s: packInv(invs.s)}, hp: st.hp, food: st.food, spawn: spawnPt,
-    planes: planes.map(pl => [pl.x, pl.y, pl.z, pl.yaw].map(v => Math.round(v * 100) / 100)), cars: carList(), carsX: carStash, dim: dim === 'w' ? 'o' : dim, planesX: planeStash, dreams: Object.fromEntries(dreamPortals), end: endState, ob: obN, garages: [...garagesDone].slice(-3000), sumGarages, w: [weather, Math.round(wLeft)], pets: petKinds, clones: clonesWanted, signs: Object.fromEntries(signs || []), chests: Object.fromEntries([...chests].map(([k, a]) => [k, packChest(a)]).filter(e => e[1]))};
+    planes: planes.filter(pl => !pl.job).map(pl => [pl.x, pl.y, pl.z, pl.yaw].map(v => Math.round(v * 100) / 100)), cars: carList(), carsX: carStash, dim: dim === 'w' ? 'o' : dim, planesX: planeStash, dreams: Object.fromEntries(dreamPortals), end: endState, ob: obN, garages: [...garagesDone].slice(-3000), sumGarages, w: [weather, Math.round(wLeft)], pets: petKinds, clones: clonesWanted, signs: Object.fromEntries(signs || []), chests: Object.fromEntries([...chests].map(([k, a]) => [k, packChest(a)]).filter(e => e[1]))};
 }
 function persist() {
   saveDirty = false; lastSave = performance.now();
@@ -3215,7 +3215,7 @@ function portalCheck(dt) {
 // swap the loaded world for the other dimension; each dimension keeps its own parked airplanes
 function switchDim(to) {
   if (to === dim) return;
-  planeStash[dim] = planes.map(pl => [pl.x, pl.y, pl.z, pl.yaw]);
+  planeStash[dim] = planes.filter(pl => !pl.job).map(pl => [pl.x, pl.y, pl.z, pl.yaw]);
   if (driving) exitCar();
   if (passenger) leaveSeat();
   if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
@@ -7083,7 +7083,7 @@ function syncCar(c, dt) {
   });
 }
 function removeCar(c) { if (driving === c) exitCar(); scene.remove(c.g); cars.splice(cars.indexOf(c), 1); }
-function carList(parkedOnly) { return cars.filter(c => !parkedOnly || (c !== driving && !c.borrowedBy)).map(c => [c.x, c.y, c.z, c.yaw].map(v => Math.round(v * 100) / 100).concat(c.color, c.id, c.mi)); }
+function carList(parkedOnly) { return cars.filter(c => !c.jobCar && (!parkedOnly || (c !== driving && !c.borrowedBy))).map(c => [c.x, c.y, c.z, c.yaw].map(v => Math.round(v * 100) / 100).concat(c.color, c.id, c.mi)); }
 function clearCars() { while (cars.length) removeCar(cars[0]); }
 // the corners and sides of the car, in the world
 function carPts(x, z, yaw, m = MODELS[0]) {
@@ -7120,6 +7120,7 @@ function carHit(maxD, list = cars) { // the car you're pointing at: test the ray
   return best;
 }
 function pickCar(c) {
+  if (c.jobCar) { toast(lang === 'en' ? "That's your job's car: it goes back when the job ends (/job quit)" : '일할 때 쓰는 차예요. 일이 끝나면 돌려줘요 (/job quit)', 2500); return; }
   removeCar(c); blockSfx('break', IRON, Math.floor(c.x), Math.floor(c.y), Math.floor(c.z));
   if (mode === 's') give(c.m.item, 1);
   saveDirty = true;
@@ -10639,19 +10640,21 @@ function nextTaxiFare() {
 }
 function startTaxi() {
   if (dim !== 'o') return 'Taxis drive in the big world';
-  if (!driving) { const c = spawnJobCar('Hyundai Sonata', 9); taxiSign(c); }
-  job = {kind: 'taxi'};
-  if (!nextTaxiFare()) { job = null; return 'No passengers around here. Try near the roads'; }
+  let car = null;
+  if (!driving) { car = spawnJobCar('Hyundai Sonata', 9); taxiSign(car); }
+  job = {kind: 'taxi', car};
+  if (!nextTaxiFare()) { if (car) removeCar(car); job = null; return 'No passengers around here. Try near the roads'; }
   return null;
 }
 function startBusJob() {
   if (dim !== 'o') return 'Buses drive in the big world';
-  if (!driving || !driving.m.city) { const r = roadPointNear(P.x, P.z, ''), br = busRoute(r.axis, r.line); const c = spawnJobCar('citybus', br.color); busSigns(c, r.axis, r.line); }
+  let car = null;
+  if (!driving || !driving.m.city) { const r = roadPointNear(P.x, P.z, ''), br = busRoute(r.axis, r.line); car = spawnJobCar('citybus', br.color); busSigns(car, r.axis, r.line); }
   const c = driving, r = roadPointNear(c.x, c.z, ''), fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), dir = (r.axis === 'x' ? fx : fz) >= 0 ? 1 : -1, along = r.axis === 'x' ? c.x : c.z;
   const stops = [];
   for (let s = ROAD_O + BUS_OFF + ROAD_G * (dir > 0 ? Math.ceil((along + 10 - ROAD_O - BUS_OFF) / ROAD_G) : Math.floor((along - 10 - ROAD_O - BUS_OFF) / ROAD_G)); stops.length < 4 && Math.abs(s - along) < 2000; s += dir * ROAD_G) if (busStopAt(r.axis, r.line, s)) stops.push(s);
-  if (!stops.length) return 'No bus stops ahead on this road';
-  job = {kind: 'bus', axis: r.axis, line: r.line, dir, stops, i: 0, route: busRoute(r.axis, r.line).no};
+  if (!stops.length) { if (car) removeCar(car); return 'No bus stops ahead on this road'; }
+  job = {kind: 'bus', car, axis: r.axis, line: r.line, dir, stops, i: 0, route: busRoute(r.axis, r.line).no};
   busTarget();
   toast(lang === 'en' ? `🚌 You're driving bus ${job.route}! Stop at the next ${stops.length} bus stops` : `🚌 ${job.route}번 버스 운전 시작! 다음 정류장 ${stops.length}곳에 서세요`, 3500);
   return null;
@@ -10668,7 +10671,7 @@ function startPilot(q) {
   const B = (q && airportByName(q)) || AIRPORTS.find(b => b !== A && (A.key !== 'icn' || b.key === 'gmp')) || AIRPORTS.find(b => b !== A);
   if (B === A) return `You're already at ${apName(A)}`;
   if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat();
-  const pl = addPlane(A.rwX0 + 16, ROAD_Y + 1, A.rwZ, -Math.PI / 2);
+  const pl = addPlane(A.rwX0 + 16, ROAD_Y + 1, A.rwZ, -Math.PI / 2); pl.job = true;
   for (const ch of pl.g.children) if (ch !== pl.prop) ch.visible = false; // dressed as a little airliner
   pl.prop.visible = false;
   const jet = makeAirliner(LIVERIES[AIRPORTS.indexOf(B) % 4]); jet.scale.setScalar(.22); jet.rotation.y = Math.PI / 2; jet.position.y = .8; pl.g.add(jet);
@@ -10678,7 +10681,17 @@ function startPilot(q) {
   toast(lang === 'en' ? `✈ Captain! Take off and fly to ${apName(B)} (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m). W speeds up, arrows steer` : `✈ 기장님! ${apName(B)}까지 비행하세요 (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m). W 가속, 방향키 조종`, 4500);
   return null;
 }
-function endJob() { if (job && job.ped) scene.remove(job.ped.g); job = null; updateInfo(); }
+// the job is over: the passenger waiting, and the taxi, bus or jet you were given, all go away
+function endJob() {
+  const j = job;
+  job = null;
+  if (j) {
+    if (j.ped) scene.remove(j.ped.g);
+    if (j.car && cars.includes(j.car)) { removeCar(j.car); saveDirty = true; }
+    if (j.plane && planes.includes(j.plane)) { if (riding === j.plane) exitPlane(); removePlane(j.plane); saveDirty = true; }
+  }
+  updateInfo();
+}
 function updateJobs(dt) {
   if (!job || job.kind === 'delivery' || !job.kind) return;
   const near = (r, v) => Math.hypot(job.x - (driving ? driving.x : P.x), job.z - (driving ? driving.z : P.z)) < r && (!driving || Math.abs(driving.speed) < v);

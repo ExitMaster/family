@@ -363,7 +363,8 @@ build on it, fly over it. The world saves in the browser.
   waving passenger, stop, take them to their road address and get the meter fare (from ₩4,800, sometimes a tip), then
   the next one. `/job bus` puts you in a city bus on its route: stop at the next four bus stops (₩3,000 each, ₩10,000
   bonus at the end). `/job pilot` at an airport puts you in a little jet on the runway: fly to the other airport and
-  land on its runway (₩150,000 to 김포, ₩600,000 to or from 제주). `/job quit` stops.
+  land on its runway (₩150,000 to 김포, ₩600,000 to or from 제주). `/job quit` stops. The taxi, bus or jet you're
+  given goes away when the job ends (it isn't saved and can't be picked up), so it's not a free car in Survival.
 - **Seoul road names**: every road is named after a real Seoul road (테헤란로, 강남대로, 세종대로…), with blue
   street-name signs at the crossings, and the info line shows your road address, like 📍 도산대로 33.
 - **Top speed**: Teslas (and other cars without a top speed of their own) go up to about 200 km/h now, and the
