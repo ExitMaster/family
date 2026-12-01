@@ -375,6 +375,11 @@ build on it, fly over it. The world saves in the browser.
   highway gantry has one: drive past more than 10 km/h too fast and there's a flash and a fine (₩40,000 / ₩70,000 /
   ₩100,000). Driving into a crossing on red is a ₩60,000 신호위반 fine. Autopilot now keeps to the limit (W can still
   push it faster, at your own risk). Police cars and fire engines on a job are let off, like real emergency vehicles.
+- **Curved blocks**: four rounded shapes in six materials (stone, quartz, wood, brick, sandstone, slate): a
+  **curved slope** that rounds up towards the wall it's placed against (on its own it's a little dome), a **round
+  pillar** that stacks into a smooth column, a **ball**, and an **arch** that curves over the gap between two blocks
+  (a row of them makes an arcade). They're in the Creative palette, `/give brick arch`, and craftable in Survival
+  (3 blocks → 4 curved slopes, 2 → 2 pillars, 1 → 1 ball, 3 → 2 arches).
 - **Seoul road names**: every road is named after a real Seoul road (테헤란로, 강남대로, 세종대로…), with blue
   street-name signs at the crossings, and the info line shows your road address, like 📍 도산대로 33.
 - **Top speed**: Teslas (and other cars without a top speed of their own) go up to about 200 km/h now, and the

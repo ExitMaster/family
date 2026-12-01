@@ -1102,6 +1102,7 @@ function buildChunk(c) {
       if (!b) continue;
       if (b === TORCH) { emitTorch(o, ox + x, y, oz + z); continue; }
       if (b === BED) { emitBed(o, ox + x, y, oz + z, litAt(pi), near.length ? torchLight(near, ox + x + .5, y + 1, oz + z + .5, [0, 1, 0]) : 0); continue; }
+      if (SHAPE[b]) { emitShape(o, pi, ox + x, y, oz + z, b, litAt(pi), near.length ? torchLight(near, ox + x + .5, y + .5, oz + z + .5, [0, 1, 0]) : 0); continue; }
       const isW = IS_WATER[b] === 1, g = isW ? w : o, tiles = BLOCKS[b].t;
       for (let f = 0; f < 6; f++) {
         const ni = pi + NOFF[f];
@@ -2210,6 +2211,14 @@ const isBlock = id => id > 0 && (id < 64 || id >= 128) && !!BLOCKS[id];
 const nameOf = id => isBlock(id) ? BLOCKS[id].n : ITEMS[id].n;
 const maxOf = id => isBlock(id) ? 64 : ITEMS[id].max || 64;
 const validId = id => isBlock(id) || ITEMS[id];
+// Curved blocks: four shapes in six materials, using the free block ids 31–54. A curved slope rounds up towards the
+// wall it's against (or makes a dome on its own), a round pillar stacks into a column, a ball is a sphere, and an
+// arch curves over a doorway between two blocks. They're drawn with their own shapes, so they're see-through to the
+// faces next to them.
+const SHAPES = [['curve', 'curved slope'], ['pillar', 'round pillar'], ['ball', 'ball'], ['arch', 'arch']], SHAPE = new Uint8Array(NB), SHAPE_MAT = new Uint16Array(NB);
+const SHAPE_MATS = [['stone', 'Stone', STONE], ['quartz', 'Quartz', B2.quartz], ['wood', 'Wooden', PLANKS], ['brick', 'Brick', BRICK], ['sandstone', 'Sandstone', B2.sandstone], ['slate', 'Slate', B2.slate]];
+{ let id = 31;
+  for (const [mk, mn, m] of SHAPE_MATS) SHAPES.forEach(([sk, sn], s) => { const t = BLOCKS[m].t; def(id, `${mn} ${sn}`, t[0], t[1], t[2]); B2[mk + '_' + sk] = id; SHAPE[id] = s + 1; SHAPE_MAT[id] = m; TRANSP[id] = 1; AOS[id] = 0; id++; }); }
 const PALETTE = [...BLOCKS.keys()].filter(i => BLOCKS[i] && !IS_FLOW[i] && !IS_LAVA[i]).concat(Object.keys(ITEMS).map(Number));
 function outline(c) {
   const g = c.getContext('2d'), im = g.getImageData(0, 0, 16, 16), d = im.data, a = i => d[i * 4 + 3];
@@ -10931,6 +10940,74 @@ function rideCoach(dt) {
     toast(lang === 'en' ? `Welcome to ${name}! The KTX station is right here` : `${name}에 도착했어요! 바로 옆이 KTX ${hsrName(L, m)}이에요`, 3500);
   }
 }
+
+/* ---------- drawing the curved blocks ---------- */
+function emitShape(g, pi, x, y, z, b, sl, tl) {
+  const m = SHAPE_MAT[b], t = BLOCKS[m].t, top = TUV[t[0]], side = TUV[t[2]], bot = TUV[t[1]], kind = SHAPE[b];
+  const solid = f => { const nb = pad[pi + NOFF[f]]; return SOLID[nb] && !TRANSP[nb]; };
+  // one triangle in block space (0..1), turned to face n, with texture coordinates s,t in 0..1 of the tile
+  const tri = (A, B, C, n, uv, a, bb, c) => {
+    const ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+    if ((uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2] < 0) { [B, C] = [C, B]; [bb, c] = [c, bb]; }
+    const vi = g.p.length / 3, sh = n[1] >= 0 ? .72 + .28 * n[1] : .72 + .22 * n[1];
+    for (const [P2, U] of [[A, a], [B, bb], [C, c]]) {
+      g.p.push(x + P2[0], y + P2[1], z + P2[2]); g.c.push(sh, sh, sh); g.l.push(sl, tl);
+      g.u.push(uv[0] + U[0] * (uv[1] - uv[0]), uv[2] + U[1] * (uv[3] - uv[2]));
+    }
+    g.i.push(vi, vi + 1, vi + 2);
+  };
+  const quad = (A, B, C, D, n, uv, a, bb, c, d) => { tri(A, B, C, n, uv, a, bb, c); tri(A, C, D, n, uv, a, c, d); };
+  const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const N = 8;
+  if (kind === 1) { // curved slope
+    const wf = [0, 1, 4, 5].find(f => solid(f));
+    if (wf === undefined) { dome(1); return; }
+    const d = FACES[wf].n, alongX = d[0] !== 0, sgn = d[0] + d[2];
+    const pt = (tt, w, h) => { const a = sgn > 0 ? tt : 1 - tt; return alongX ? [a, h, w] : [w, h, a]; };
+    for (let i = 0; i < N; i++) {
+      const t0 = i / N, t1 = (i + 1) / N, h0 = Math.sqrt(1 - (1 - t0) ** 2), h1 = Math.sqrt(1 - (1 - t1) ** 2);
+      const n = norm([-d[0] * (h1 - h0), t1 - t0, -d[2] * (h1 - h0)]);
+      quad(pt(t0, 0, h0), pt(t1, 0, h1), pt(t1, 1, h1), pt(t0, 1, h0), n, top, [0, t0], [0, t1], [1, t1], [1, t0]);
+      for (const w of [0, 1]) { const nw = alongX ? [0, 0, w ? 1 : -1] : [w ? 1 : -1, 0, 0]; quad(pt(t0, w, 0), pt(t1, w, 0), pt(t1, w, h1), pt(t0, w, h0), nw, side, [t0, 0], [t1, 0], [t1, h1], [t0, h0]); }
+    }
+    if (!solid(3)) quad([0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1], [0, -1, 0], bot, [0, 0], [1, 0], [1, 1], [0, 1]);
+  } else if (kind === 2) { // round pillar
+    const R = .42, S = 12, up = SHAPE[pad[pi + NOFF[2]]] === 2, down = SHAPE[pad[pi + NOFF[3]]] === 2;
+    for (let i = 0; i < S; i++) {
+      const a0 = i / S * Math.PI * 2, a1 = (i + 1) / S * Math.PI * 2, c0 = Math.cos(a0), s0 = Math.sin(a0), c1 = Math.cos(a1), s1 = Math.sin(a1);
+      const p0 = [.5 + R * c0, 0, .5 + R * s0], p1 = [.5 + R * c1, 0, .5 + R * s1];
+      quad(p0, p1, [p1[0], 1, p1[2]], [p0[0], 1, p0[2]], norm([c0 + c1, 0, s0 + s1]), side, [i / S, 0], [(i + 1) / S, 0], [(i + 1) / S, 1], [i / S, 1]);
+      if (!up) tri([.5, 1, .5], [p0[0], 1, p0[2]], [p1[0], 1, p1[2]], [0, 1, 0], top, [.5, .5], [.5 + c0 / 2, .5 + s0 / 2], [.5 + c1 / 2, .5 + s1 / 2]);
+      if (!down && !solid(3)) tri([.5, 0, .5], p1, p0, [0, -1, 0], bot, [.5, .5], [.5 + c1 / 2, .5 + s1 / 2], [.5 + c0 / 2, .5 + s0 / 2]);
+    }
+  } else if (kind === 3) dome(2); // ball
+  else { // arch: a semicircle cut out underneath, spanning between the solid blocks on either side
+    const alongX = solid(0) || solid(1) || !(solid(4) || solid(5));
+    const pt = (s, h, w) => alongX ? [s, h, w] : [w, h, s];
+    for (let i = 0; i < N; i++) {
+      const s0 = i / N, s1 = (i + 1) / N, u0 = Math.sqrt(Math.max(0, .25 - (s0 - .5) ** 2)), u1 = Math.sqrt(Math.max(0, .25 - (s1 - .5) ** 2));
+      for (const w of [0, 1]) { const nw = alongX ? [0, 0, w ? 1 : -1] : [w ? 1 : -1, 0, 0]; quad(pt(s0, u0, w), pt(s1, u1, w), pt(s1, 1, w), pt(s0, 1, w), nw, side, [s0, u0], [s1, u1], [s1, 1], [s0, 1]); }
+      const sm = (s0 + s1) / 2, um = (u0 + u1) / 2, n = norm(alongX ? [.5 - sm, -um, 0] : [0, -um, .5 - sm]);
+      quad(pt(s0, u0, 0), pt(s1, u1, 0), pt(s1, u1, 1), pt(s0, u0, 1), n, bot, [s0, 0], [s1, 0], [s1, 1], [s0, 1]);
+    }
+    quad(pt(0, 1, 0), pt(1, 1, 0), pt(1, 1, 1), pt(0, 1, 1), [0, 1, 0], top, [0, 0], [1, 0], [1, 1], [0, 1]);
+    for (const [s, f] of [[0, alongX ? 1 : 5], [1, alongX ? 0 : 4]]) if (!solid(f)) { const n = alongX ? [s ? 1 : -1, 0, 0] : [0, 0, s ? 1 : -1]; quad(pt(s, 0, 0), pt(s, 0, 1), pt(s, 1, 1), pt(s, 1, 0), n, side, [0, 0], [1, 0], [1, 1], [0, 1]); }
+  }
+  // a dome (half a squashed sphere sitting on the bottom, mode 1) or a whole ball (mode 2)
+  function dome(mode) {
+    const LA = 6, LO = 12, lo = mode === 2 ? -LA : 0;
+    const P3 = (la, lo2) => { const ph = la / LA * Math.PI / 2, th = lo2 / LO * Math.PI * 2, r = Math.cos(ph) * .5; return mode === 2 ? [.5 + r * Math.cos(th), .5 + .5 * Math.sin(ph), .5 + r * Math.sin(th)] : [.5 + r * Math.cos(th), Math.sin(ph), .5 + r * Math.sin(th)]; };
+    for (let la = lo; la < LA; la++) for (let j = 0; j < LO; j++) {
+      const a = P3(la, j), b2 = P3(la, j + 1), c = P3(la + 1, j + 1), d = P3(la + 1, j), mid = norm([(a[0] + c[0]) / 2 - .5, (a[1] + c[1]) / 2 - (mode === 2 ? .5 : 0), (a[2] + c[2]) / 2 - .5]);
+      const uv = la >= 0 ? top : side, U = (k, l) => [k / LO, (l - lo) / (LA - lo)];
+      if (la + 1 === LA) tri(a, b2, c, mid, uv, U(j, la), U(j + 1, la), U(j + 1, la + 1)); else quad(a, b2, c, d, mid, uv, U(j, la), U(j + 1, la), U(j + 1, la + 1), U(j, la + 1));
+    }
+    if (mode === 1 && !solid(3)) for (let j = 0; j < 12; j++) { const a = P3(0, j), b2 = P3(0, j + 1); tri([.5, 0, .5], b2, a, [0, -1, 0], bot, [.5, .5], [b2[0], b2[2]], [a[0], a[2]]); }
+  }
+}
+// sounds, toughness and recipes like their material
+for (let id = 31; id < 55; id++) if (SHAPE[id]) { MAT[id] = MAT[SHAPE_MAT[id]]; HARD[id] = HARD[SHAPE_MAT[id]]; NEED[id] = NEED[SHAPE_MAT[id]]; }
+for (const [mk, , m] of SHAPE_MATS) RECIPES.push([B2[mk + '_curve'], 4, [[m, 3]]], [B2[mk + '_pillar'], 2, [[m, 2]]], [B2[mk + '_ball'], 1, [[m, 1]]], [B2[mk + '_arch'], 2, [[m, 3]]]);
 
 /* ---------- main loop ---------- */
 let last = performance.now(), frame = 0;
