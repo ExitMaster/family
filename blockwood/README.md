@@ -384,6 +384,9 @@ build on it, fly over it. The world saves in the browser.
   pillar** that stacks into a smooth column, a **ball**, and an **arch** that curves over the gap between two blocks
   (a row of them makes an arcade). You can walk up curved slopes and over domes and balls like stairs. They're in the Creative palette, `/give brick arch`, and craftable in Survival
   (3 blocks → 4 curved slopes, 2 → 2 pillars, 1 → 1 ball, 3 → 2 arches).
+- **Toy-figure people**: pedestrians, taxi passengers and your friends in a room are chunky toy figures — short
+  legs on a hip piece, a flat torso that's wider at the bottom, arms with round hands, and a round head with a face and
+  a hairpiece.
 - **Seoul road names**: every road is named after a real Seoul road (테헤란로, 강남대로, 세종대로…), with blue
   street-name signs at the crossings, and the info line shows your road address, like 📍 도산대로 33.
 - **Top speed**: Teslas (and other cars without a top speed of their own) go up to about 200 km/h now, and the

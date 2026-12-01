@@ -1982,6 +1982,23 @@ const boxG = new THREE.BoxGeometry(1, 1, 1), mobMats = {};
 const mmat = c => mobMats[c] || (mobMats[c] = new THREE.MeshLambertMaterial({color: c}));
 function part(g, c, w, h, d, x, y, z) { const m = new THREE.Mesh(boxG, mmat(c)); m.scale.set(w, h, d); m.position.set(x, y, z); g.add(m); return m; }
 function leg(g, c, w, h, x, z) { const p = new THREE.Group(); p.position.set(x, h, z); part(p, c, w, h, w, 0, -h / 2, 0); g.add(p); return p; }
+// People are chunky toy figures: short legs on a hip piece, a flat torso that's wider at the bottom, arms with round
+// hands, and a round head with a face and a hairpiece. Returns the moving parts (head, arms, legs) like before.
+const FIG_G = {torso: new THREE.CylinderGeometry(.3, .37, .56, 4, 1), head: new THREE.CylinderGeometry(.19, .19, .3, 16), hair: new THREE.CylinderGeometry(.205, .205, .14, 16),
+  hand: new THREE.SphereGeometry(.085, 10, 8), neck: new THREE.CylinderGeometry(.08, .08, .06, 10)};
+function buildFigure(g, skin, shirt, pants, hair) {
+  const mesh = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, mmat(c)); m.position.set(x, y, z); g.add(m); return m; };
+  part(g, pants, .5, .12, .26, 0, .6, 0); // hips
+  const torso = mesh(FIG_G.torso, shirt, 0, .94, 0); torso.rotation.y = Math.PI / 4; torso.scale.set(1, 1, .62);
+  mesh(FIG_G.neck, skin, 0, 1.25, 0);
+  const head = new THREE.Group(); head.position.set(0, 1.28, 0); g.add(head);
+  const hd = new THREE.Mesh(FIG_G.head, mmat(skin)); hd.position.y = .15; head.add(hd);
+  const hr = new THREE.Mesh(FIG_G.hair, mmat(hair)); hr.position.y = .3; head.add(hr);
+  part(head, 0x141414, .05, .06, .02, -.07, .18, -.19); part(head, 0x141414, .05, .06, .02, .07, .18, -.19); part(head, 0x141414, .12, .025, .02, 0, .08, -.19); // eyes and a smile
+  const arms = [-.29, .29].map(sx => { const a = new THREE.Group(); a.position.set(sx, 1.15, 0); a.rotation.z = sx < 0 ? -.12 : .12; const s = part(a, shirt, .14, .42, .16, sx < 0 ? -.03 : .03, -.2, 0); const h = new THREE.Mesh(FIG_G.hand, mmat(skin)); h.position.set(sx < 0 ? -.04 : .04, -.46, -.03); a.add(h); g.add(a); return a; });
+  const legs = [-.12, .12].map(x => { const l = new THREE.Group(); l.position.set(x, .55, 0); part(l, pants, .22, .5, .26, 0, -.25, 0); part(l, pants, .22, .08, .34, 0, -.51, -.04); g.add(l); return l; });
+  return {head, arms, legs};
+}
 function eyes(g, y, z, dx) { part(g, 0x141414, .07, .07, .02, -dx, y, z); part(g, 0x141414, .07, .07, .02, dx, y, z); }
 const KINDS = {
   pig: {hw: .42, h: .9, speed: 1.4, hp: 10, hurtF: 620, col: 0xf0a3a0, build(g) {
@@ -4041,20 +4058,14 @@ function mpPlayers(all) {
   renderFriendButtons();
 }
 function buildAvatar(name, col) {
-  const g = new THREE.Group(), skin = 0xe0b48c, pants = 0x2e3a6a;
-  part(g, col, .5, .7, .28, 0, 1.1, 0);
-  const head = new THREE.Group(); head.position.set(0, 1.45, 0);
-  part(head, skin, .46, .46, .46, 0, .23, 0); part(head, 0x3a2a1a, .48, .12, .48, 0, .44, 0); eyes(head, .27, -.235, .1);
-  g.add(head);
-  const arms = [-.36, .36].map(sx => { const a = new THREE.Group(); a.position.set(sx, 1.42, 0); part(a, col, .2, .62, .2, 0, -.28, 0); part(a, skin, .2, .12, .2, 0, -.62, 0); g.add(a); return a; });
-  const legs = [leg(g, pants, .22, .75, -.12, 0), leg(g, pants, .22, .75, .12, 0)];
+  const g = new THREE.Group(), {head, arms, legs} = buildFigure(g, 0xe0b48c, col, 0x2e3a6a, 0x3a2a1a);
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
   const x = c.getContext('2d'); x.font = '600 32px "Pixelify Sans", monospace';
   const w = Math.min(250, x.measureText(name).width + 28);
   x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect((256 - w) / 2, 8, w, 48);
   x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, 128, 33);
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), depthTest: false}));
-  tag.material.fog = false; tag.scale.set(2, .5, 1); tag.position.y = 2.35; tag.renderOrder = 5; g.add(tag);
+  tag.material.fog = false; tag.scale.set(2, .5, 1); tag.position.y = 2.05; tag.renderOrder = 5; g.add(tag);
   scene.add(g);
   return {g, head, arms, legs, name, x: 0, y: 0, z: 0, yaw: 0, ph: 0, p: null, seen: 0};
 }
@@ -9123,10 +9134,7 @@ function randomLook() {
 function makePed(axis, line, side, a, dir, look = randomLook()) {
   const g = new THREE.Group(), [kid, si, hi, shi, pi, di] = look;
   const skin = SKINS[si] || SKINS[0], shirt = SHIRT_C[shi] || SHIRT_C[0], pants = PANTS[pi] || PANTS[0];
-  part(g, shirt, .5, .65, .28, 0, 1.1, 0);
-  const head = new THREE.Group(); head.position.set(0, 1.43, 0); part(head, skin, .44, .44, .44, 0, .22, 0); part(head, HAIR[hi] || HAIR[0], .46, .12, .46, 0, .42, 0); eyes(head, .26, -.225, .1); g.add(head);
-  const arms = [-.34, .34].map(sx => { const ar = new THREE.Group(); ar.position.set(sx, 1.4, 0); part(ar, shirt, .18, .58, .18, 0, -.26, 0); part(ar, skin, .18, .1, .18, 0, -.58, 0); g.add(ar); return ar; });
-  const legs = [leg(g, pants, .2, .75, -.12, 0), leg(g, pants, .2, .75, .12, 0)];
+  const {head, arms, legs} = buildFigure(g, skin, shirt, pants, HAIR[hi] || HAIR[0]);
   let dog = null;
   if (di >= 0 && DOGS[di] !== undefined) { dog = new THREE.Group(); part(dog, DOGS[di], .25, .25, .55, 0, .3, 0); part(dog, 0x5a3a1a, .2, .2, .2, 0, .45, -.33); g.add(dog); dog.position.set(.6 * (side > 0 ? 1 : -1), 0, -.9); }
   if (kid) g.scale.setScalar(.68);
