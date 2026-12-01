@@ -345,6 +345,11 @@ build on it, fly over it. The world saves in the browser.
 - **강릉선 KTX** from 서울 to 강릉 (서울, 청량리, 상봉, 양평, 만종, 횡성, 둔내, 평창, 진부, 강릉; ₩27,600) at z = 2408, and
   **ITX-청춘** from 용산 to 춘천 (용산, 왕십리, 청량리, 상봉, 퇴계원, 평내호평, 청평, 가평, 남춘천, 춘천; ₩8,300), slower, in
   teal, at z = 2920. `/tp 강릉`, `/tp itx 춘천`.
+- **공항철도 (AREX)** from 서울역 to 인천공항 in light blue: 서울역, 공덕, 홍대입구, 디지털미디어시티, 마곡나루, 김포공항,
+  계양, 검암, 청라국제도시, 영종, 운서, 공항화물청사, 인천공항1터미널, 인천공항2터미널 (서울역→인천공항1터미널 ₩4,750),
+  on a raised line at z = -130. Its 인천공항1터미널 station stands right over the 인천국제공항 parking lot by the terminal,
+  with stairs down. Real transfers at 서울역 (1호선, KTX), 홍대입구 (2호선), 마곡나루 and 김포공항 (9호선).
+  `/tp 인천공항1터미널`, `/tp arex 서울역`.
 - **고속버스 (express buses)**: the 고속버스터미널 by 고속터미널 station has doors, ticket counters and bays out the
   back. There, `/고속버스 부산` (or 천안, 대전, 대구, 경주, 울산, and 광주 and 목포 on 호남고속도로) buys a ticket at the real 우등 fare and you ride an express
   coach down 경부고속도로, arriving in that city right by its KTX station.
