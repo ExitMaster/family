@@ -306,6 +306,14 @@ build on it, fly over it. The world saves in the browser.
   the clock (8 s at each station, 20 s between), so everyone in a room sees the same trains. Right-click a train to
   get on, W/S walk inside, Shift gets off at a station; you hear "이번 역은 … 입니다" and "다음 역은 … 입니다".
   `/subway` takes you down to the nearest platform.
+- **Every station**: each line has all its real stations in order (2호선's 43 round the loop, 9호선 from 개화 to
+  중앙보훈병원, 7호선 from 장암 to 석남, 3호선, 신분당선 and 1호선 from 소요산 to 인천). Every station is a **transfer
+  station** (환승): stairs go down from the upper line's platforms to a passage onto the lower line's platforms.
+  `/tp 판교`, `/tp city hall`, `/tp 서울역`… takes you to the nearest station with that name, and `/tp maple xi`
+  to the nearest Maple Xi (메이플자이) apartment.
+- **City buses**: about one car in five is a Seoul bus, blue (three-digit routes) or green (four-digit), with its
+  route number on the front, sides and back. Bus stops with a glass shelter, a bench and a sign stand half way between
+  the crossings; buses stop at each one. Right-click a bus to ride.
 - **Seoul road names**: every road is named after a real Seoul road (테헤란로, 강남대로, 세종대로…), with blue
   street-name signs at the crossings, and the info line shows your road address, like 📍 도산대로 33.
 - **Top speed**: Teslas (and other cars without a top speed of their own) go up to about 200 km/h now, and the

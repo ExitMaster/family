@@ -6480,7 +6480,7 @@ const CAR = 96;
 const CAR_COLORS = [['Pearl White', 0xf3f3f1], ['Stealth Grey', 0x4a4e55], ['Quicksilver', 0xb9bdc2], ['Ultra Red', 0xa3121b], ['Diamond Black', 0x121316], ['Glacier Blue', 0x7fa3c4],
   ['Marine Blue', 0x1f3f7a], ['Midnight Cherry Red', 0x5c0f1f], ['Ultra Violet', 0x5b2a8a], ['Sunset Orange', 0xe8661c], ['Bubblegum Pink', 0xf08cbc],
   ['Lime Green', 0x8ccf2a], ['Gold', 0xd4af37], ['Mint', 0x9fe3c8], ['Stainless Steel', 0xb4b8bd],
-  ['Rosso Corsa', 0xd10f0f], ['Giallo Modena', 0xf7c919]];
+  ['Rosso Corsa', 0xd10f0f], ['Giallo Modena', 0xf7c919], ['Seoul Bus Blue', 0x1f6fd1], ['Seoul Bus Green', 0x4cae2a]];
 /* ---------- car models: every Tesla and lots of Hyundais ---------- */
 // Each model is its side outline (front of the car at -x), its glass, where the wheels are, how wide it is, where
 // the seats and doors go and where the lights sit. One builder turns that into a car, so they all drive, open their
@@ -6827,6 +6827,9 @@ const MODELS = [
     top: [[-2.12, .24, 1], [-2.16, .4], [-2.08, .54], [-1.5, .64], [-.62, .78, 1], [1.4, .9], [2.0, .86], [2.15, .66], [2.16, .42], [2.12, .24, 1]],
     glass: [[-.66, .77, 1], [-.15, 1.1], [.55, 1.16], [1.25, 1.02], [1.75, .9, 1]],
     cabin: [-.62, 1.2], floor: .38, seats: [[-.42, -.05], [.42, -.05], [-.42, .75], [.42, .75]], doors: [[-.62, .7]], doorY: [.26, .8]},
+  {key: 'citybus', name: 'Seoul City Bus', item: 325, L: 11.0, W: 2.5, r: .5, axles: [-3.4, 2.7], yb: .45, badge: '', fy: 1.0, ry: 1.1, vmax: 25, big: true, city: true, color: 17,
+    top: [[-5.5, .45, 1], [-5.54, 3.1, 1], [5.48, 3.1, 1], [5.5, .45, 1]], glass: null, cabin: null, floor: .7, eye: 2.1, doors: [[-5.1, -4.1], [.1, 1.2]], doorY: [.5, 2.7],
+    seats: [[-.6, -4.5], [.55, -3.2], [-.55, -2.0], [.55, -2.0], [-.55, -.8], [.55, -.8], [-.55, 2.2], [.55, 2.2], [-.55, 3.4], [.55, 3.4], [-.55, 4.5], [.55, 4.5]]},
 ];
 MODELS.forEach((m, i) => { m.i = i; m.wb = m.axles[m.axles.length - 1] - m.axles[0]; m.yb = m.yb || .28; m.vmax = m.vmax || 56; m.Ht = Math.max(...m.top.map(p => p[1]), ...(m.glass || []).map(p => p[1])); });
 const MODEL_BY_ITEM = {}; MODELS.forEach(m => { MODEL_BY_ITEM[m.item] = m; });
@@ -6951,6 +6954,12 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
   if (m.spare) { const sp = mesh(G.tire, tireM, 0, 1.0, noseAt(m, 1.0, true) + .16); sp.rotation.y = Math.PI / 2; const cv = mesh(G.rim, paint, 0, 1.0, noseAt(m, 1.0, true) + .18); cv.rotation.y = Math.PI / 2; }
   if (m.grille === 'g') for (const s of [-1, 1]) { const l = mesh(G.hub, lampM, s * (m.W / 2 - .3), m.fy - .02, gz(m.fy) - .02); l.scale.set(1, 2.4, 2.4); l.rotation.y = Math.PI / 2; }
   if (m.bus) { const ws = box(glassM, m.W - .3, 1.05, .05, 0, 2.38, -3.42); for (const s of [-1, 1]) { box(glassM, .03, .75, 6.8, s * (m.W / 2 + .01), 2.3, .6); box(black, .03, .07, 8.6, s * (m.W / 2 + .015), 1.55, .05); box(black, .03, .07, 8.6, s * (m.W / 2 + .015), 1.8, .05); } box(glassM, m.W - .4, .8, .03, 0, 2.3, 4.47); box(cMat('stop', () => new THREE.MeshBasicMaterial({color: 0xd10f0f})), .04, .35, .35, -m.W / 2 - .05, 2.1, -2.6); }
+  if (m.city) { // a low-floor Seoul bus: a big windscreen, long side windows, the route board on the front
+    box(glassM, m.W - .2, 1.7, .05, 0, 2.15, -5.56);
+    for (const s of [-1, 1]) { box(glassM, .03, 1.05, 9.4, s * (m.W / 2 + .01), 2.3, .45); box(cMat('busWhite', () => new THREE.MeshLambertMaterial({color: 0xf2f2f2})), .03, .3, 10.8, s * (m.W / 2 + .012), 1.45, 0); }
+    box(glassM, m.W - .4, .9, .03, 0, 2.35, 5.5);
+    box(cMat('busLed', () => new THREE.MeshBasicMaterial({color: 0x111111})), m.W - .5, .32, .04, 0, 2.86, -5.57);
+  }
   if (m.van) { const ws = box(glassM, m.W - .3, 1.12, .05, 0, 1.66, -1.98); ws.rotation.x = .66; for (const s of [-1, 1]) box(glassM, .03, .55, 3.6, s * (m.W / 2 + .01), 1.95, .9); }
   if (m.badge === 'TY') { const by = m.fy - .1, bz = noseAt(m, by) - .05, o1 = mesh(G.wheelRing, silver, 0, by, bz); o1.scale.set(.5, .32, .3); const o2 = mesh(G.wheelRing, silver, 0, by + .005, bz - .005); o2.scale.set(.18, .3, .3); }
   if (m.badge === 'HO') { const by = m.fy - .1, bz = noseAt(m, by) - .04; box(silver, .02, .1, .012, -.04, by, bz); box(silver, .02, .1, .012, .04, by, bz); box(silver, .08, .02, .012, 0, by, bz); box(silver, .1, .015, .012, 0, by + .05, bz); }
@@ -7557,24 +7566,12 @@ const SUB = {x: {y: ROAD_Y - 16}, z: {y: ROAD_Y - 25}}; // how deep the lines un
 // the lines, taking turns along the roads: 2호선, 9호선, 7호선 under the roads along x; 3호선, 신분당선, 1호선 under
 // the roads along z
 const SUB_LINES = {
-  x: [{n: '2호선', ne: 'Line 2', color: '#00a84d', hex: 0x00a84d,
-    ko: ['강남', '역삼', '선릉', '삼성', '종합운동장', '잠실', '성수', '건대입구', '왕십리', '동대문역사문화공원', '을지로입구', '시청', '충정로', '신촌', '홍대입구', '합정', '당산', '신도림', '사당', '서울대입구'],
-    en: ['Gangnam', 'Yeoksam', 'Seolleung', 'Samseong', 'Sports Complex', 'Jamsil', 'Seongsu', 'Konkuk Univ.', 'Wangsimni', 'Dongdaemun History & Culture Park', 'Euljiro 1-ga', 'City Hall', 'Chungjeongno', 'Sinchon', 'Hongik Univ.', 'Hapjeong', 'Dangsan', 'Sindorim', 'Sadang', 'Seoul Nat\'l Univ.']},
-  {n: '9호선', ne: 'Line 9', color: '#bdb092', hex: 0xbdb092,
-    ko: ['김포공항', '마곡나루', '가양', '염창', '당산', '여의도', '노량진', '동작', '고속터미널', '신논현', '선정릉', '봉은사', '종합운동장', '석촌', '올림픽공원', '중앙보훈병원'],
-    en: ['Gimpo Int\'l Airport', 'Magongnaru', 'Gayang', 'Yeomchang', 'Dangsan', 'Yeouido', 'Noryangjin', 'Dongjak', 'Express Bus Terminal', 'Sinnonhyeon', 'Seonjeongneung', 'Bongeunsa', 'Sports Complex', 'Seokchon', 'Olympic Park', 'VHS Medical Center']},
-  {n: '7호선', ne: 'Line 7', color: '#747f00', hex: 0x747f00,
-    ko: ['장암', '노원', '태릉입구', '상봉', '군자', '건대입구', '청담', '강남구청', '학동', '논현', '반포', '고속터미널', '내방', '이수', '대림', '가산디지털단지', '철산', '부평구청'],
-    en: ['Jangam', 'Nowon', 'Taereung', 'Sangbong', 'Gunja', 'Konkuk Univ.', 'Cheongdam', 'Gangnam-gu Office', 'Hakdong', 'Nonhyeon', 'Banpo', 'Express Bus Terminal', 'Naebang', 'Isu', 'Daerim', 'Gasan Digital Complex', 'Cheolsan', 'Bupyeong-gu Office']}],
-  z: [{n: '3호선', ne: 'Line 3', color: '#ef7c1c', hex: 0xef7c1c,
-    ko: ['교대', '고속터미널', '잠원', '신사', '압구정', '옥수', '약수', '동대입구', '충무로', '을지로3가', '종로3가', '안국', '경복궁', '독립문', '불광', '연신내', '양재', '도곡', '대치', '수서'],
-    en: ['Seoul Nat\'l Univ. of Education', 'Express Bus Terminal', 'Jamwon', 'Sinsa', 'Apgujeong', 'Oksu', 'Yaksu', 'Dongguk Univ.', 'Chungmuro', 'Euljiro 3-ga', 'Jongno 3-ga', 'Anguk', 'Gyeongbokgung', 'Dongnimmun', 'Bulgwang', 'Yeonsinnae', 'Yangjae', 'Dogok', 'Daechi', 'Suseo']},
-  {n: '신분당선', ne: 'Shinbundang Line', color: '#d4003b', hex: 0xd4003b,
-    ko: ['신사', '논현', '신논현', '강남', '양재', '양재시민의숲', '청계산입구', '판교', '정자', '미금', '동천', '수지구청', '성복', '상현', '광교중앙', '광교'],
-    en: ['Sinsa', 'Nonhyeon', 'Sinnonhyeon', 'Gangnam', 'Yangjae', 'Yangjae Citizen\'s Forest', 'Cheonggyesan', 'Pangyo', 'Jeongja', 'Migeum', 'Dongcheon', 'Suji-gu Office', 'Seongbok', 'Sanghyeon', 'Gwanggyo Jungang', 'Gwanggyo']},
-  {n: '1호선', ne: 'Line 1', color: '#0052a4', hex: 0x0052a4,
-    ko: ['소요산', '의정부', '창동', '청량리', '동대문', '종로3가', '종각', '시청', '서울역', '용산', '노량진', '영등포', '신도림', '구로', '부천', '인천'],
-    en: ['Soyosan', 'Uijeongbu', 'Chang-dong', 'Cheongnyangni', 'Dongdaemun', 'Jongno 3-ga', 'Jonggak', 'City Hall', 'Seoul Station', 'Yongsan', 'Noryangjin', 'Yeongdeungpo', 'Sindorim', 'Guro', 'Bucheon', 'Incheon']}]};
+  x: [{n: '2호선', ne: 'Line 2', color: '#00a84d', hex: 0x00a84d, st: [['강남', 'Gangnam'], ['역삼', 'Yeoksam'], ['선릉', 'Seolleung'], ['삼성', 'Samseong'], ['종합운동장', 'Sports Complex'], ['잠실새내', 'Jamsilsaenae'], ['잠실', 'Jamsil'], ['잠실나루', 'Jamsillaru'], ['강변', 'Gangbyeon'], ['구의', 'Guui'], ['건대입구', 'Konkuk Univ.'], ['성수', 'Seongsu'], ['뚝섬', 'Ttukseom'], ['한양대', 'Hanyang Univ.'], ['왕십리', 'Wangsimni'], ['상왕십리', 'Sangwangsimni'], ['신당', 'Sindang'], ['동대문역사문화공원', 'Dongdaemun History & Culture Park'], ['을지로4가', 'Euljiro 4-ga'], ['을지로3가', 'Euljiro 3-ga'], ['을지로입구', 'Euljiro 1-ga'], ['시청', 'City Hall'], ['충정로', 'Chungjeongno'], ['아현', 'Ahyeon'], ['이대', 'Ewha Womans Univ.'], ['신촌', 'Sinchon'], ['홍대입구', 'Hongik Univ.'], ['합정', 'Hapjeong'], ['당산', 'Dangsan'], ['영등포구청', 'Yeongdeungpo-gu Office'], ['문래', 'Mullae'], ['신도림', 'Sindorim'], ['대림', 'Daerim'], ['구로디지털단지', 'Guro Digital Complex'], ['신대방', 'Sindaebang'], ['신림', 'Sillim'], ['봉천', 'Bongcheon'], ['서울대입구', 'Seoul Nat\'l Univ.'], ['낙성대', 'Nakseongdae'], ['사당', 'Sadang'], ['방배', 'Bangbae'], ['서초', 'Seocho'], ['교대', 'Seoul Nat\'l Univ. of Education']]},
+  {n: '9호선', ne: 'Line 9', color: '#bdb092', hex: 0xbdb092, st: [['개화', 'Gaehwa'], ['김포공항', 'Gimpo Int\'l Airport'], ['공항시장', 'Airport Market'], ['신방화', 'Sinbanghwa'], ['마곡나루', 'Magongnaru'], ['양천향교', 'Yangcheon Hyanggyo'], ['가양', 'Gayang'], ['증미', 'Jeungmi'], ['등촌', 'Deungchon'], ['염창', 'Yeomchang'], ['신목동', 'Sinmok-dong'], ['선유도', 'Seonyudo'], ['당산', 'Dangsan'], ['국회의사당', 'National Assembly'], ['여의도', 'Yeouido'], ['샛강', 'Saetgang'], ['노량진', 'Noryangjin'], ['노들', 'Nodeul'], ['흑석', 'Heukseok'], ['동작', 'Dongjak'], ['구반포', 'Gubanpo'], ['신반포', 'Sinbanpo'], ['고속터미널', 'Express Bus Terminal'], ['사평', 'Sapyeong'], ['신논현', 'Sinnonhyeon'], ['언주', 'Eonju'], ['선정릉', 'Seonjeongneung'], ['삼성중앙', 'Samseong Jungang'], ['봉은사', 'Bongeunsa'], ['종합운동장', 'Sports Complex'], ['삼전', 'Samjeon'], ['석촌고분', 'Seokchon Gobun'], ['석촌', 'Seokchon'], ['송파나루', 'Songpanaru'], ['한성백제', 'Hanseong Baekje'], ['올림픽공원', 'Olympic Park'], ['둔촌오륜', 'Dunchon Oryun'], ['중앙보훈병원', 'VHS Medical Center']]},
+  {n: '7호선', ne: 'Line 7', color: '#747f00', hex: 0x747f00, st: [['장암', 'Jangam'], ['도봉산', 'Dobongsan'], ['수락산', 'Suraksan'], ['마들', 'Madeul'], ['노원', 'Nowon'], ['중계', 'Junggye'], ['하계', 'Hagye'], ['공릉', 'Gongneung'], ['태릉입구', 'Taereung'], ['먹골', 'Meokgol'], ['중화', 'Junghwa'], ['상봉', 'Sangbong'], ['면목', 'Myeonmok'], ['사가정', 'Sagajeong'], ['용마산', 'Yongmasan'], ['중곡', 'Junggok'], ['군자', 'Gunja'], ['어린이대공원', 'Children\'s Grand Park'], ['건대입구', 'Konkuk Univ.'], ['뚝섬유원지', 'Ttukseom Resort'], ['청담', 'Cheongdam'], ['강남구청', 'Gangnam-gu Office'], ['학동', 'Hakdong'], ['논현', 'Nonhyeon'], ['반포', 'Banpo'], ['고속터미널', 'Express Bus Terminal'], ['내방', 'Naebang'], ['이수', 'Isu'], ['남성', 'Namseong'], ['숭실대입구', 'Soongsil Univ.'], ['상도', 'Sangdo'], ['장승배기', 'Jangseungbaegi'], ['신대방삼거리', 'Sindaebang Samgeori'], ['보라매', 'Boramae'], ['신풍', 'Sinpung'], ['대림', 'Daerim'], ['남구로', 'Namguro'], ['가산디지털단지', 'Gasan Digital Complex'], ['철산', 'Cheolsan'], ['광명사거리', 'Gwangmyeong Sageori'], ['천왕', 'Cheonwang'], ['온수', 'Onsu'], ['까치울', 'Kkachiul'], ['부천종합운동장', 'Bucheon Stadium'], ['춘의', 'Chunui'], ['신중동', 'Sinjung-dong'], ['부천시청', 'Bucheon City Hall'], ['상동', 'Sang-dong'], ['삼산체육관', 'Samsan Gymnasium'], ['굴포천', 'Gulpocheon'], ['부평구청', 'Bupyeong-gu Office'], ['산곡', 'Sangok'], ['석남', 'Seongnam']]}],
+  z: [{n: '3호선', ne: 'Line 3', color: '#ef7c1c', hex: 0xef7c1c, st: [['교대', 'Seoul Nat\'l Univ. of Education'], ['고속터미널', 'Express Bus Terminal'], ['잠원', 'Jamwon'], ['신사', 'Sinsa'], ['압구정', 'Apgujeong'], ['옥수', 'Oksu'], ['금호', 'Geumho'], ['약수', 'Yaksu'], ['동대입구', 'Dongguk Univ.'], ['충무로', 'Chungmuro'], ['을지로3가', 'Euljiro 3-ga'], ['종로3가', 'Jongno 3-ga'], ['안국', 'Anguk'], ['경복궁', 'Gyeongbokgung'], ['독립문', 'Dongnimmun'], ['무악재', 'Muakjae'], ['홍제', 'Hongje'], ['녹번', 'Nokbeon'], ['불광', 'Bulgwang'], ['연신내', 'Yeonsinnae'], ['구파발', 'Gupabal'], ['지축', 'Jichuk'], ['삼송', 'Samsong'], ['원흥', 'Wonheung'], ['원당', 'Wondang'], ['화정', 'Hwajeong'], ['대곡', 'Daegok'], ['백석', 'Baekseok'], ['마두', 'Madu'], ['정발산', 'Jeongbalsan'], ['주엽', 'Juyeop'], ['대화', 'Daehwa'], ['오금', 'Ogeum'], ['경찰병원', 'National Police Hospital'], ['가락시장', 'Garak Market'], ['수서', 'Suseo'], ['일원', 'Irwon'], ['대청', 'Daecheong'], ['학여울', 'Hangnyeoul'], ['대치', 'Daechi'], ['도곡', 'Dogok'], ['매봉', 'Maebong'], ['양재', 'Yangjae'], ['남부터미널', 'Nambu Bus Terminal']]},
+  {n: '신분당선', ne: 'Shinbundang Line', color: '#d4003b', hex: 0xd4003b, st: [['신사', 'Sinsa'], ['논현', 'Nonhyeon'], ['신논현', 'Sinnonhyeon'], ['강남', 'Gangnam'], ['양재', 'Yangjae'], ['양재시민의숲', 'Yangjae Citizen\'s Forest'], ['청계산입구', 'Cheonggyesan'], ['판교', 'Pangyo'], ['정자', 'Jeongja'], ['미금', 'Migeum'], ['동천', 'Dongcheon'], ['수지구청', 'Suji-gu Office'], ['성복', 'Seongbok'], ['상현', 'Sanghyeon'], ['광교중앙', 'Gwanggyo Jungang'], ['광교', 'Gwanggyo']]},
+  {n: '1호선', ne: 'Line 1', color: '#0052a4', hex: 0x0052a4, st: [['소요산', 'Soyosan'], ['동두천', 'Dongducheon'], ['보산', 'Bosan'], ['동두천중앙', 'Dongducheon Jungang'], ['지행', 'Jihaeng'], ['덕정', 'Deokjeong'], ['덕계', 'Deokgye'], ['양주', 'Yangju'], ['녹양', 'Nogyang'], ['가능', 'Ganeung'], ['의정부', 'Uijeongbu'], ['회룡', 'Hoeryong'], ['망월사', 'Mangwolsa'], ['도봉산', 'Dobongsan'], ['도봉', 'Dobong'], ['방학', 'Banghak'], ['창동', 'Chang-dong'], ['녹천', 'Nokcheon'], ['월계', 'Wolgye'], ['광운대', 'Kwangwoon Univ.'], ['석계', 'Seokgye'], ['신이문', 'Sinimun'], ['외대앞', 'Hankuk Univ. of Foreign Studies'], ['회기', 'Hoegi'], ['청량리', 'Cheongnyangni'], ['제기동', 'Jegi-dong'], ['신설동', 'Sinseol-dong'], ['동묘앞', 'Dongmyo'], ['동대문', 'Dongdaemun'], ['종로5가', 'Jongno 5-ga'], ['종로3가', 'Jongno 3-ga'], ['종각', 'Jonggak'], ['시청', 'City Hall'], ['서울역', 'Seoul Station'], ['남영', 'Namyeong'], ['용산', 'Yongsan'], ['노량진', 'Noryangjin'], ['대방', 'Daebang'], ['신길', 'Singil'], ['영등포', 'Yeongdeungpo'], ['신도림', 'Sindorim'], ['구로', 'Guro'], ['구일', 'Guil'], ['개봉', 'Gaebong'], ['오류동', 'Oryu-dong'], ['온수', 'Onsu'], ['역곡', 'Yeokgok'], ['소사', 'Sosa'], ['부천', 'Bucheon'], ['중동', 'Jung-dong'], ['송내', 'Songnae'], ['부개', 'Bugae'], ['부평', 'Bupyeong'], ['백운', 'Baegun'], ['동암', 'Dongam'], ['간석', 'Ganseok'], ['주안', 'Juan'], ['도화', 'Dohwa'], ['제물포', 'Jemulpo'], ['도원', 'Dowon'], ['동인천', 'Dongincheon'], ['인천', 'Incheon']]}]};
 const subL = (axis, line) => { const l = SUB_LINES[axis], i = ((Math.round((line - SUB_O) / SUB_G) % l.length) + l.length) % l.length; return l[i]; };
 const subLabel = (axis, line) => lang === 'en' ? subL(axis, line).ne : subL(axis, line).n;
 const subLine = v => SUB_G * Math.round((v - SUB_O) / SUB_G) + SUB_O;     // the nearest subway road
@@ -7584,7 +7581,7 @@ const subSide = (axis, dir) => axis === 'x' ? dir : -dir; // trains keep right: 
 const subTrack = (axis, dir) => subSide(axis, dir) > 0 ? 2.5 : -1.5; // the middle of the track, across from the line
 const subPlat = (axis, dir) => subSide(axis, dir) > 0 ? 5.5 : -4.5;  // the middle of that track's platform
 const subStairs = axis => ROAD_Y - SUB[axis].y - 1;
-function subName(axis, line, idx) { const L = subL(axis, line), i = ((idx % L.ko.length) + L.ko.length) % L.ko.length; return lang === 'en' ? L.en[i] : L.ko[i] + '역'; }
+function subName(axis, line, idx) { const s = subL(axis, line).st, n = s.length, [ko, en] = s[((idx % n) + n) % n]; return lang === 'en' ? en : /역$/.test(ko) ? ko : ko + '역'; }
 function buildSubway(cx, cz, inC, set) {
   const ox = cx * CS, oz = cz * CS;
   for (const axis of ['x', 'z']) {
@@ -7614,6 +7611,60 @@ function buildSubway(cx, cz, inC, set) {
         } else if (k > N && k <= N + 2) { // a landing at street level, and two posts for the sign
           for (const ws of [4, 5, 6]) { for (let y = ROAD_Y - 3; y <= ROAD_Y; y++) put(a, ws * s, y, SBRICK); for (let y = ROAD_Y + 1; y <= ROAD_Y + 4; y++) put(a, ws * s, y, AIR); }
           for (let y = ROAD_Y - 3; y <= ROAD_Y + 2; y++) put(a, 7 * s, y, B2.quartz);
+        }
+      }
+    }
+  }
+}
+// Transfer stairs (환승): every station is under a crossing where a line along x meets a line along z, one above the
+// other. On each side, stairs go from the upper line's platform down through its wall, then a passage leads along to
+// the lower line's platform, so you can change lines without going up to the street.
+function buildTransfers(cx, cz, inC, set) {
+  const ox = cx * CS, oz = cz * CS, Y1 = SUB.x.y, Y2 = SUB.z.y, N = Y1 - Y2; // N steps down
+  for (let S = subStation(ox) - SUB_ST; S <= ox + CS + 20; S += SUB_ST) for (let L = subStation(oz) - SUB_ST; L <= oz + CS + 20; L += SUB_ST) {
+    if (S + 16 < ox || S - 16 >= ox + CS || L + 16 < oz || L - 16 >= oz + CS) continue;
+    for (const s of [1, -1]) {
+      const put = (dx, dz, y, b) => { const x = S + s * dx, z = L + s * dz; if (inC(x, z)) set(x, y, z, b); };
+      for (let k = 1; k <= N; k++) { // the stairs, one block down for each block along
+        const dz = 5 + k, tp = Y1 + 1 - k;
+        for (const dx of [12, 13]) {
+          for (let y = Y2 - 1; y <= tp; y++) put(dx, dz, y, y === tp ? B2.smooth_stone : SBRICK);
+          for (let y = tp + 1; y <= tp + 4; y++) put(dx, dz, y, AIR);
+          if (dz >= 8) put(dx, dz, tp + 5, B2.quartz);
+        }
+        if (dz >= 8) for (const dx of (dz <= 12 ? [11, 14] : [14])) for (let y = Y2 - 1; y <= tp + 5; y++) put(dx, dz, y, B2.quartz);
+      }
+      for (let dx = 7; dx <= 11; dx++) for (const dz of [13, 14]) { // the passage, with a lamp
+        put(dx, dz, Y2, SBRICK); put(dx, dz, Y2 + 1, B2.smooth_stone);
+        for (let y = Y2 + 2; y <= Y2 + 5; y++) put(dx, dz, y, AIR);
+        if (dx > 7) put(dx, dz, Y2 + 6, dx === 9 ? B2.lamp : B2.quartz);
+      }
+      for (let dx = 7; dx <= 14; dx++) for (let y = Y2; y <= Y2 + 6; y++) { if (dx <= 10) put(dx, 12, y, B2.quartz); put(dx, 15, y, B2.quartz); }
+    }
+  }
+}
+// Bus stops (정류장) half way between crossings, on both sides of the road: a glass shelter with a bench and a roof.
+// Not under the highways or over the water.
+const BUS_OFF = 64;
+const busStopAt = (axis, line, a) => { const x = axis === 'x' ? a : line, z = axis === 'x' ? line : a; return !onHighway(x, z, 3) && heightAt(x, z) > WATER + 1; };
+function buildBusStops(cx, cz, inC, set) {
+  const ox = cx * CS, oz = cz * CS;
+  for (const axis of ['x', 'z']) {
+    const lo = axis === 'x' ? oz : ox, alo = axis === 'x' ? ox : oz;
+    for (let line = nearLine(lo) - ROAD_G; line <= lo + CS + ROAD_G; line += ROAD_G) {
+      if (line + 7 < lo || line - 7 >= lo + CS) continue;
+      for (let s0 = ROAD_O + BUS_OFF + ROAD_G * Math.floor((alo - 8 - ROAD_O - BUS_OFF) / ROAD_G); s0 <= alo + CS + 8; s0 += ROAD_G) {
+        if (!busStopAt(axis, line, s0)) continue;
+        const y0 = roadH(axis, line, s0);
+        for (const sd of [1, -1]) for (let da = -2; da <= 1; da++) for (let ww = 4; ww <= 6; ww++) {
+          const w = sd * ww, x = axis === 'x' ? s0 + da : line + w, z = axis === 'x' ? line + w : s0 + da;
+          if (!inC(x, z)) continue;
+          set(x, y0, z, B2.smooth_stone); set(x, y0 - 1, z, STONE);
+          for (let y = y0 + 1; y <= y0 + 4; y++) set(x, y, z, AIR);
+          if (ww === 6) for (let y = y0 + 1; y <= y0 + 3; y++) set(x, y, z, GLASS);
+          if (ww === 4 && (da === -2 || da === 1)) for (let y = y0 + 1; y <= y0 + 3; y++) set(x, y, z, B2.iron_block);
+          if (ww === 5 && (da === -1 || da === 0)) set(x, y0 + 1, z, PLANKS);
+          set(x, y0 + 4, z, B2.smooth_stone);
         }
       }
     }
@@ -7689,7 +7740,7 @@ function buildRoads(cx, cz, d) {
     }
   }
   buildHighways(cx, cz, inC, set, at, fillUnder);
-  buildSubway(cx, cz, inC, set);
+  buildSubway(cx, cz, inC, set); buildTransfers(cx, cz, inC, set); buildBusStops(cx, cz, inC, set);
   // streetlights: a pole on the roadside with a lamp hanging over the edge of the road, every 16 blocks, sides taking
   // turns; not at crossings (the traffic lights are there) or in front of buildings
   for (const axis of ['x', 'z']) {
@@ -7925,10 +7976,11 @@ function spawnTraffic() {
   const d = Math.hypot((axis === 'x' ? a : line) - P.x, (axis === 'x' ? line : a) - P.z);
   if (d < 35 || d > 110) return;
   if (traffic.some(o => o.axis === axis && o.line === line && o.dir === dir && Math.abs(o.a - a) < 14)) return;
-  const mi = Math.random() < .08 ? MODELS.findIndex(m => m.key === 'semi') : Math.floor(Math.random() * MODELS.length), mm = MODELS[mi];
-  const c = addCar(0, 0, 0, laneYaw(axis, dir), mm.color !== undefined && Math.random() < .6 ? mm.color : Math.floor(Math.random() * 14), true, 0, mi);
+  const bus = Math.random() < .2, mi = bus ? MODELS.findIndex(m => m.city) : Math.random() < .08 ? MODELS.findIndex(m => m.key === 'semi') : randomTrafficModel(), mm = MODELS[mi];
+  const c = addCar(0, 0, 0, laneYaw(axis, dir), bus ? busRoute(axis, line).color : mm.color !== undefined && Math.random() < .6 ? mm.color : Math.floor(Math.random() * 14), true, 0, mi);
   c.lightsOn = true;
-  const slow = rushHour() ? .6 : 1, t = {c, axis, line, dir, a, v: (8 + Math.random() * 6) * slow, cruise: (9 + Math.random() * 6) * slow, honkT: 0, id: ++trafficSeq};
+  if (bus) busSigns(c, axis, line);
+  const slow = rushHour() ? .6 : 1, t = {c, axis, line, dir, a, bus, v: (8 + Math.random() * 6) * slow, cruise: (bus ? 8 + Math.random() * 3 : 9 + Math.random() * 6) * slow, honkT: 0, id: ++trafficSeq};
   placeTraffic(t); c.vis = c.y;
   traffic.push(t);
 }
@@ -7943,7 +7995,7 @@ function spawnHwyTraffic() {
   if (d < 35 || d > 120) return;
   const lanes = HW_LANES[axis][dir > 0 ? 0 : 1], off = lanes[Math.floor(Math.random() * 3)];
   if (traffic.some(o => o.hwy && o.axis === axis && o.line === line && o.dir === dir && o.off === off && Math.abs(o.a - a) < 18)) return;
-  const mi = Math.random() < .12 ? MODELS.findIndex(m => m.key === 'semi') : Math.floor(Math.random() * MODELS.length), mm = MODELS[mi];
+  const mi = Math.random() < .12 ? MODELS.findIndex(m => m.key === 'semi') : randomTrafficModel(), mm = MODELS[mi];
   const c = addCar(0, 0, 0, laneYaw(axis, dir), mm.color !== undefined && Math.random() < .6 ? mm.color : Math.floor(Math.random() * 14), true, 0, mi);
   c.lightsOn = true;
   // the outside lane is the slow one, the one by the median the fast one
@@ -8021,7 +8073,7 @@ function updateTraffic(dt) {
       t.c.g.visible = t.d === here();
     } else {
       if (t.hwy) hwyLaneChange(t, dt);
-      const room = trafficRoom(t), want = Math.min(t.cruise, room * 1.1);
+      const room = t.bus ? Math.min(trafficRoom(t), busStopRoom(t, dt)) : trafficRoom(t), want = Math.min(t.cruise, room * 1.1);
       t.v += Math.max(-14 * dt, Math.min(4 * dt, want - t.v));
       if (room < .05) t.v = Math.min(t.v, 0);
       t.v = Math.max(0, t.v);
@@ -8057,6 +8109,7 @@ function mpTraffic(all) {
       if (!t) {
         t = {key, remote: true, axis, line, dir: dir > 0 ? 1 : -1, a, v: sp, c: addCar(0, 0, 0, laneYaw(axis, dir > 0 ? 1 : -1), color, true, 0, e[8] | 0)};
         if (e.length > 9) { t.hwy = true; t.off = t.offV = Math.max(-9, Math.min(9, e[9] / 2)); }
+        if (modelOf(e[8] | 0).city && !t.hwy) busSigns(t.c, axis, line);
         t.c.lightsOn = true;
         placeTraffic(t); t.c.vis = t.c.y; traffic.push(t);
       }
@@ -9454,6 +9507,10 @@ function updateSubSigns(dt) {
       }
       // above each entrance, facing the road
       for (const s of [1, -1]) sign(S + s * (N + 15.5) + .5, s > 0 ? 7.5 : -6.5, ROAD_Y + 3.1, 5, 1.1, hangulTex((lang === 'en' ? '🚇 ' : '🚇 ') + label, col), axis === 'x' ? (s > 0 ? Math.PI : 0) : (s > 0 ? -Math.PI / 2 : Math.PI / 2), true);
+      // above the transfer stairs (and where they come out on the other line's platform)
+      const other = axis === 'x' ? subL('z', S) : subL('x', S), olb = lang === 'en' ? other.ne : other.n;
+      for (const s of [1, -1]) sign(S + (axis === 'x' ? (s > 0 ? 13 : -12) : (s > 0 ? 14 : -13)), s > 0 ? 6.97 : -5.97, Y + (axis === 'x' ? 4.6 : 6.1), 3, .85,
+        hangulTex(lang === 'en' ? `Transfer ${axis === 'x' ? '⇣' : '⇡'} ${olb}` : `환승 ${axis === 'x' ? '⇣' : '⇡'} ${olb}`, other.color), axis === 'x' ? (s > 0 ? Math.PI : 0) : (s > 0 ? -Math.PI / 2 : Math.PI / 2));
       scene.add(grp); subSigns.set(k, grp);
     }
   }
@@ -9554,6 +9611,108 @@ function updateRoadSigns(dt) {
   for (const [k, g] of roadSigns) if (!want.has(k)) { scene.remove(g); roadSigns.delete(k); }
 }
 
+/* ---------- city buses ---------- */
+// About one car in five in town is a Seoul city bus: blue (간선, three-digit routes) or green (지선, four-digit), its
+// route number on the front, sides and back. Each road has its own route. Buses stop at every bus stop for a few
+// seconds; right-click one to ride along like any car on the road.
+const randomTrafficModel = () => { let i; do i = Math.floor(Math.random() * MODELS.length); while (MODELS[i].city); return i; };
+function busRoute(axis, line) {
+  const h = hash2(line, axis === 'x' ? 3 : 4, 811), blue = hash2(line, axis === 'x' ? 5 : 6, 812) < .55;
+  return blue ? {no: String(100 + Math.floor(h * 650)), color: 17, hex: '#1f6fd1'} : {no: String(1000 + Math.floor(h * 6800)), color: 18, hex: '#3d9a22'};
+}
+function busSigns(c, axis, line) {
+  const r = busRoute(axis, line), tex = hangulTex(r.no, r.hex, 256, 96), led = hangulTex(r.no, '#111111', 256, 96);
+  const add = (tx, w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: tx})); m.position.set(x, y, z); m.rotation.y = ry; c.g.add(m); };
+  add(led, 1.4, .3, 0, 2.86, -5.6, Math.PI);
+  for (const s of [-1, 1]) add(tex, 1.5, .5, s * 1.27, 2.75, -2.6, s * Math.PI / 2);
+  add(tex, 1.2, .4, 0, 2.95, 5.53, 0);
+}
+// how far a bus may go before its next stop; it waits there 5 seconds, then goes on to the one after
+function busStopRoom(t, dt) {
+  let s = ROAD_O + BUS_OFF + ROAD_G * (t.dir > 0 ? Math.ceil((t.a - .5 - ROAD_O - BUS_OFF) / ROAD_G) : Math.floor((t.a + .5 - ROAD_O - BUS_OFF) / ROAD_G));
+  for (let k = 0; k < 3 && (s === t.served || !busStopAt(t.axis, t.line, s)); k++) s += t.dir * ROAD_G;
+  const d = (s - t.a) * t.dir;
+  if (d > 40) return Infinity;
+  if (d < .6 && t.v < .4) { if ((t.stopT = (t.stopT || 0) + dt) > 5) { t.served = s; t.stopT = 0; } return 0; }
+  return Math.max(0, d);
+}
+// the sign on each stop's roof: the route and the road
+const busStopSigns = new Map();
+let busStopT = 0;
+function updateBusStopSigns(dt) {
+  if ((busStopT -= dt) > 0) return;
+  busStopT = 1;
+  const want = new Set();
+  if (dim === 'o') for (const axis of ['x', 'z']) {
+    const across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z;
+    for (let line = nearLine(across) - ROAD_G; line <= across + ROAD_G; line += ROAD_G) for (let s0 = ROAD_O + BUS_OFF + ROAD_G * Math.floor((along - 100 - ROAD_O - BUS_OFF) / ROAD_G); s0 <= along + 100; s0 += ROAD_G) {
+      if (!busStopAt(axis, line, s0)) continue;
+      const k = axis + line + '_' + s0 + lang; want.add(k);
+      if (busStopSigns.has(k)) continue;
+      const grp = new THREE.Group(), r = busRoute(axis, line), y0 = roadH(axis, line, s0), road = roadName(axis, line);
+      const tex = hangulTex(lang === 'en' ? `🚏 Bus ${r.no} · ${road}` : `🚏 ${r.no}번 · ${road}`, r.hex);
+      for (const sd of [1, -1]) {
+        const w = sd > 0 ? 3.98 : -2.98, m = new THREE.Mesh(new THREE.PlaneGeometry(3.8, .8), new THREE.MeshBasicMaterial({map: tex}));
+        m.position.set(axis === 'x' ? s0 : line + w, y0 + 3.55, axis === 'x' ? line + w : s0);
+        m.rotation.y = axis === 'x' ? (sd > 0 ? Math.PI : 0) : (sd > 0 ? -Math.PI / 2 : Math.PI / 2);
+        grp.add(m);
+      }
+      scene.add(grp); busStopSigns.set(k, grp);
+    }
+  }
+  for (const [k, g] of busStopSigns) if (!want.has(k)) { scene.remove(g); busStopSigns.delete(k); }
+}
+
+/* ---------- /tp a station, /tp maple xi ---------- */
+const stationKey = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC').replace(/\s*station$/, '').replace(/역$/, '').replace(/[^a-z0-9가-힣]/g, '');
+// the nearest station with that name, on any line
+function findStation(q) {
+  const k = stationKey(q || '');
+  if (!k) return null;
+  let best = null;
+  for (const axis of ['x', 'z']) {
+    const across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z, L0 = subLine(across);
+    for (let line = L0 - 3 * SUB_G; line <= L0 + 3 * SUB_G; line += SUB_G) {
+      const st = subL(axis, line).st, i = st.findIndex(s => stationKey(s[0]) === k || stationKey(s[1]) === k);
+      if (i < 0) continue;
+      const n = st.length, m0 = Math.round((along - SUB_O) / SUB_ST), m = m0 + (((i - m0) % n) + n) % n;
+      for (const mm of [m, m - n]) { const S = SUB_O + SUB_ST * mm, d = Math.abs(line - across) + Math.abs(S - along); if (!best || d < best.d) best = {axis, line, S, d, idx: mm}; }
+    }
+  }
+  return best;
+}
+function tpStation(b) {
+  const across = b.line + subPlat(b.axis, 1), along = b.S + 6, Y = SUB[b.axis].y;
+  goTo(b.axis === 'x' ? along : across, Y + 2, b.axis === 'x' ? across : along); P.fly = false;
+  const nm = subName(b.axis, b.line, b.idx);
+  return lang === 'en' ? `Whoosh! ${nm} station (${subLabel(b.axis, b.line)})` : `${nm}에 왔어요! (${subLabel(b.axis, b.line)})`;
+}
+// the nearest Maple Xi (메이플자이) apartment
+function tpMaple() {
+  if (dim !== 'o') return 'Maple Xi is in the big world';
+  let best = null;
+  for (const axis of ['x', 'z']) {
+    const across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z;
+    for (let line = nearLine(across - 1024); line <= across + 1024; line += ROAD_G) for (let j = Math.floor((along - 1024) / GSLOT); j <= Math.floor((along + 1024) / GSLOT); j++) {
+      const g = garageSpec(axis, line, j);
+      if (!g || g.kind !== 'apt') continue;
+      const [x, z] = gCell(g, 0, 4), d = Math.abs(x - P.x) + Math.abs(z - P.z);
+      if (d > 8 && (!best || d < best.d)) best = {g, x, z, d, j};
+    }
+  }
+  if (!best) return "There's no Maple Xi near here";
+  goTo(best.x, best.g.F + 1, best.z); P.fly = false;
+  const dong = 101 + Math.floor(hash2(best.j, best.g.line, 793) * 20);
+  return lang === 'en' ? `Welcome to MAPLE XE, building ${dong}!` : `메이플자이 ${dong}동에 왔어요!`;
+}
+CMDS.tpCars = CMDS.tp;
+CMDS.tp = arg => {
+  const a = (arg || '').trim();
+  if (/^(maple\s*(xi|xe|자이)(\s*apt)?|메이플\s*자이|아파트|apt|apartment)$/i.test(a)) return tpMaple();
+  if (a && dim === 'o' && !/^[-\d.,\s~^]+$/.test(a)) { const b = findStation(a); if (b) return tpStation(b); }
+  return CMDS.tpCars(arg);
+};
+
 /* ---------- main loop ---------- */
 let last = performance.now(), frame = 0;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -9568,7 +9727,7 @@ function loop(now) {
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();
-    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); rainbowRoad(dt); teslaScreen(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
+    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); rainbowRoad(dt); teslaScreen(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b); held.t = .22; } }
     updateMobs(dt); updatePets(dt); updateClones(dt); secretLife(dt); updateTNT(dt); updatePlanes(dt); updateCars(dt); updateEnd(dt); updateArrows(dt); updateBow(dt); mpTick(dt);
     if (dim === 'b' && frame % 30 === 0 && getBlock(0, OB_Y, 0) === AIR) nextOneBlock();
