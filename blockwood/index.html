@@ -319,6 +319,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Backpack</dt><dd><kbd>E</kbd> opens your inventory and crafting</dd>
       <dt>Eat</dt><dd>Right click while holding food (Survival)</dd>
       <dt>Villagers</dt><dd>Right click a villager to trade for emeralds (Survival)</dd>
+      <dt>Taxi</dt><dd><code>/taxi 강남역</code> (or school, mart, maple xi, X Z): a 택시 drives you there and you pay the meter</dd>
       <dt>Money</dt><dd><code>/money</code> shows your ₩. <code>/job</code> gives you a delivery, <code>/job taxi</code>, <code>/job bus</code>, <code>/job pilot</code> (at an airport), <code>/job police</code>, <code>/job fire</code>, <code>/buy</code> and <code>/sell</code> at a store, <code>/buy car tesla model y l</code>, <code>/pay NAME 5000</code></dd>
       <dt>KTX · SRT · ITX</dt><dd><code>/tp ktx 서울</code>, <code>/tp 수서</code> (SRT), <code>/tp 강릉</code>, <code>/tp itx 춘천</code>, <code>/tp 인천공항1터미널</code> (공항철도). 환승 gates on the platforms take you to the other lines at real transfer stations, wait on the platform and right-click the train. Each stretch is paid as it leaves; <kbd>Shift</kbd> gets off at a station</dd>
       <dt>Express bus</dt><dd>At the 고속버스터미널 (<code>/tp 고속터미널</code>), <code>/고속버스 부산</code> buys a ticket down 경부고속도로</dd>
@@ -1217,7 +1218,7 @@ const HW = .3, PHGT = 1.8, EYE = 1.62, DAY = 600;
 const P = {x: 0, y: 40, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -.15, onGround: false, fly: false};
 let subRide = null; // riding a subway train
 let won = 10000000, job = null, prevHour = null; // your money, your delivery job
-let flight = null, fadeEl = null, ktxRide = null, coach = null; // on a plane, a KTX, an express bus
+let flight = null, fadeEl = null, ktxRide = null, coach = null, taxiRide = null; // on a plane, a KTX, an express bus, in a taxi
 let tod = .08, sel = 0, RD = TOUCH ? 4 : 6, mode = 'c'; // mode: 'c' creative, 's' survival
 const INV = 63; // 9 hotbar slots + a 54-slot backpack
 let invs = {c: creativeInv(), s: Array(INV).fill(null)}, inv = invs.c, hand = null, invOpen = false, dead = false, spawnPt = null;
@@ -1238,21 +1239,53 @@ function otherSide() {
   saveDirty = true;
 }
 
+// how high a curved block's surface is at a point (lx, lz in 0..1 inside it): slopes rise towards their wall, a slope on
+// its own is a dome, balls are round on top; pillars and arches are full height
+function shapeTop(b, bx, by, bz, lx, lz) {
+  const k = SHAPE[b];
+  if (k === 2) return Math.hypot(lx - .5, lz - .5) <= .45 ? 1 : 0;
+  if (k === 4) return 1;
+  const r = Math.min(1, Math.hypot(lx - .5, lz - .5) / .5);
+  if (k === 3) return r < 1 ? .5 + .5 * Math.sqrt(1 - r * r) : 0;
+  const wall = (dx, dz) => { const nb = getBlock(bx + dx, by, bz + dz); return SOLID[nb] && !TRANSP[nb]; };
+  const t = wall(1, 0) ? lx : wall(-1, 0) ? 1 - lx : wall(0, 1) ? lz : wall(0, -1) ? 1 - lz : -1;
+  if (t < 0) return r < 1 ? Math.sqrt(1 - r * r) : 0;
+  return Math.sqrt(1 - (1 - t) * (1 - t));
+}
+const shapeTopAt = (b, x, y, z) => shapeTop(b, x, y, z, Math.max(0, Math.min(1, P.x - x)), Math.max(0, Math.min(1, P.z - z)));
 function collides() {
   const x0 = Math.floor(P.x - HW), x1 = Math.floor(P.x + HW), y0 = Math.floor(P.y), y1 = Math.floor(P.y + PHGT);
   const z0 = Math.floor(P.z - HW), z1 = Math.floor(P.z + HW);
-  for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++)
-    { const b = getBlock(x, y, z); if (SOLID[b] && !(b === BED && P.y >= y + BEDH - .001)) return true; }
+  for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+    const b = getBlock(x, y, z);
+    if (!SOLID[b] || (b === BED && P.y >= y + BEDH - .001)) continue;
+    if (SHAPE[b] && P.y >= y + shapeTopAt(b, x, y, z) - .001) continue;
+    return true;
+  }
   return false;
 }
+let canStep = false;
 function moveAxis(a, d) {
   if (!d) return;
   P[a] += d;
   if (!collides()) return;
   if (a === 'y') {
-    if (d < 0) { const fy = Math.floor(P.y); P.y = fy + BEDH; if (collides()) P.y = fy + 1; P.onGround = true; } else P.y = Math.floor(P.y + PHGT) - PHGT - .001;
+    if (d < 0) { // land on the highest surface under your feet: a bed, a curved block, or a whole block
+      const fy = Math.floor(P.y), tops = [fy + BEDH, fy + 1];
+      for (let z = Math.floor(P.z - HW); z <= Math.floor(P.z + HW); z++) for (let x = Math.floor(P.x - HW); x <= Math.floor(P.x + HW); x++) { const b = getBlock(x, fy, z); if (SHAPE[b]) tops.push(fy + shapeTopAt(b, x, fy, z)); }
+      tops.sort((p, q) => p - q);
+      let ok = false;
+      for (const ty of tops) if (ty >= P.y - .001) { P.y = ty; if (!collides()) { ok = true; break; } }
+      if (!ok) P.y = fy + 1;
+      P.onGround = true;
+    } else P.y = Math.floor(P.y + PHGT) - PHGT - .001;
     P.vy = 0;
   } else {
+    if (canStep) { // walking up a curved block (or onto a bed) like a stair
+      const y0 = P.y;
+      for (let up = .05; up <= .6; up += .05) { P.y = y0 + up; if (!collides()) return; }
+      P.y = y0;
+    }
     P[a] = d > 0 ? Math.floor(P[a] + HW) - HW - .001 : Math.floor(P[a] - HW) + 1 + HW + .001;
     P['v' + a] = 0; hitWall = true;
   }
@@ -1287,8 +1320,9 @@ function physics(dt) {
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(P.vx), Math.abs(P.vy), Math.abs(P.vz)) * dt / .3));
   const h = dt / steps, vyBefore = P.vy;
   const wasGround = P.onGround;
-  P.onGround = false; hitWall = false;
+  P.onGround = false; hitWall = false; canStep = !P.fly && wasGround;
   for (let i = 0; i < steps; i++) { moveAxis('x', P.vx * h); moveAxis('z', P.vz * h); moveAxis('y', P.vy * h); }
+  canStep = false;
   if (P.onGround && !wasGround && vyBefore < -8 && !P.fly) { // land on a 왁뿌볼 and you bounce
     const under = getBlock(fl(P.x), fl(P.y - .5), fl(P.z));
     if (WAKPPU.includes(under)) { P.vy = Math.min(14, -vyBefore * .7); P.onGround = false; st.fallY = null; asmrSfx('ball', 'break', null); }
@@ -1717,7 +1751,7 @@ addEventListener('keydown', e => {
     if (!e.repeat && PAINT_KEYS[e.code] !== undefined) paintCar(driving, PAINT_KEYS[e.code]);
     if (e.code === 'KeyG' && !e.repeat) startAutoPark();
     if (e.code === 'KeyO' && !e.repeat) toggleDoors(driving);
-    if (e.code === 'KeyU' && !e.repeat) toggleAutopilot(driving);
+    if (e.code === 'KeyU' && !e.repeat && !taxiRide) toggleAutopilot(driving);
     if (e.code === 'KeyN' && !e.repeat) lightShow(driving);
     if (e.code === 'KeyF' && !e.repeat) fart(driving);
     if (e.code === 'KeyK' && !e.repeat && driving.m.spacex) thrusters(driving);
@@ -7183,8 +7217,8 @@ function driveCar(dt) {
   const c = driving, fl = Math.floor, x0 = c.x, z0 = c.z;
   hornT -= dt;
   if (S.on && !carHum) humOn();
-  const thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y;
-  const turn = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
+  const thr = taxiRide && taxiRide.car === c ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y; // in a taxi, the driver drives
+  const turn = taxiRide && taxiRide.car === c ? 0 : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
   if (autoPark && (Math.abs(thr) > .2 || Math.abs(turn) > .2)) { autoPark = null; toast('You took over'); }
   if (autoPark) {
     autoParkStep(c, dt); carFall(c, dt); carBattery(c, dt);
@@ -9902,7 +9936,7 @@ function rainbowTexFor(axis) { // stripes running across the lane, one texture f
 }
 function rainbowRoad(dt) {
   const c = driving, ap = autopilot;
-  if (!c || !ap) { if (rainbowMesh) rainbowMesh.visible = false; return; }
+  if (!c || !ap || (taxiRide && taxiRide.car === c)) { if (rainbowMesh) rainbowMesh.visible = false; return; }
   if (!rainbowMesh) {
     rainbowMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({map: rainbowTexFor('x'), transparent: true, opacity: .6, depthWrite: false, side: THREE.DoubleSide}));
     rainbowMesh.rotation.x = -Math.PI / 2; rainbowMesh.renderOrder = 2; scene.add(rainbowMesh);
@@ -10227,7 +10261,7 @@ function jobLine() {
   const arrow = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][((Math.round(rel / (Math.PI / 4)) % 8) + 8) % 8];
   return `\n🛵 ${job.food} → ${job.addr} ${arrow} ${Math.round(d)} m · ${job.t > 0 ? Math.ceil(job.t) + 's' : 'late!'}`;
 }
-const walletLine = () => `\n💰 ${fmtWon(won)}${jobLine()}`;
+const walletLine = () => `\n💰 ${fmtWon(won)}${jobLine()}${taxiLine()}`;
 function updateMoney(dt) {
   // 용돈 every morning at 7:00
   const h = (6 + tod * 24) % 24;
@@ -10855,7 +10889,7 @@ function fine(n, why) {
 }
 function trafficRules() {
   const c = driving;
-  if (!c || dim !== 'o' || (job && job.car === c && (job.kind === 'police' || job.kind === 'fire'))) { ruleLast = null; return; }
+  if (!c || dim !== 'o' || (taxiRide && taxiRide.car === c) || (job && job.car === c && (job.kind === 'police' || job.kind === 'fire'))) { ruleLast = null; return; }
   const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), axis = Math.abs(fx) > Math.abs(fz) ? 'x' : 'z', a = axis === 'x' ? c.x : c.z, ac = axis === 'x' ? c.z : c.x;
   const hwy = Math.abs(ac - nearHwy(ac)) <= HW_W && c.y > HW_Y + .5, line = hwy ? nearHwy(ac) : nearLine(ac), onRoad = hwy || Math.abs(ac - line) <= ROAD_W + .5;
   const prev = ruleLast; ruleLast = {axis, a, line, hwy};
@@ -10895,6 +10929,62 @@ function updateSpeedCams(dt) {
   }
   for (const [k, g] of camSigns) if (!want.has(k)) { scene.remove(g); camSigns.delete(k); }
 }
+
+/* ---------- taking a taxi ---------- */
+// /taxi 강남역 (or a station, a place like school, mart or maple xi, or X Z): an orange 택시 pulls up and drives you
+// there by itself, stopping at red lights. The meter runs like Seoul's (₩4,800 for the first 1.6 km, then ₩100 every
+// 131 m) and you pay when you arrive, or when you get out early with Shift.
+function taxiDest(q) {
+  q = (q || '').trim();
+  if (!q) return null;
+  const nt = navTarget(q);
+  if (nt) return nt;
+  if (/^(maple\s*(xi|xe)|메이플\s*자이)/i.test(q)) {
+    let best = null;
+    for (const axis of ['x', 'z']) { const across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z;
+      for (let line = nearLine(across - 700); line <= across + 700; line += ROAD_G) for (let j = Math.floor((along - 700) / GSLOT); j <= Math.floor((along + 700) / GSLOT); j++) {
+        const g = garageSpec(axis, line, j); if (!g || g.kind !== 'apt') continue;
+        const d = Math.abs(g.along - along) + Math.abs(line - across); if (d > 20 && (!best || d < best.d)) best = {d, axis, line, b: g.along};
+      } }
+    if (best) return {axis: best.axis, line: best.line, b: best.b, x: best.axis === 'x' ? best.b : best.line, z: best.axis === 'x' ? best.line : best.b, name: lang === 'en' ? 'Maple Xi' : '메이플자이'};
+  }
+  const st = findStation(q);
+  if (st) { const X = st.axis === 'x' ? st.S : st.line, Z = st.axis === 'x' ? st.line : st.S; return roadPointNear(X + 10, Z, subName(st.axis, st.line, st.idx)); }
+  return null;
+}
+const taxiFare = d => 4800 + 100 * Math.floor(Math.max(0, d - 1600) / 131);
+CMDS.taxi = CMDS['택시'] = a => {
+  if (taxiRide) return `🚕 You're already in a taxi to ${taxiRide.dest}`;
+  if (dim !== 'o') return 'Taxis drive in the big world';
+  if (driving || passenger || subRide || ktxRide || flight || coach || riding) return 'Get out first, then call a taxi';
+  if (!(a || '').trim()) return 'Where to? Like /taxi 강남역, /taxi school, /taxi maple xi or /taxi 300 -120';
+  const dst = taxiDest(a);
+  if (!dst) return `The taxi doesn't know "${a}". Try a station, school, mart, park, apartment, maple xi, home or X Z`;
+  const c = spawnJobCar('Hyundai Sonata', 9); taxiSign(c);
+  const legs = planRoute(c, dst);
+  if (!legs) { removeCar(c); return "The taxi can't find a road there from here"; }
+  const L0 = legs[0], ac = L0.line + LANE[L0.axis][L0.dir > 0 ? 0 : 1]; // pull up in the right lane, facing the right way
+  if (L0.axis === 'x') c.z = ac; else c.x = ac;
+  c.yaw = laneYaw(L0.axis, L0.dir); c.speed = 0; P.yaw = c.yaw; carView = 1;
+  autopilot = {axis: L0.axis, line: L0.line, dir: L0.dir, set: 50 / 3.6, legs, dest: dst};
+  taxiRide = {car: c, dist: 0, dest: dst.name};
+  tone(660, 880, .12, .05, 'sine');
+  return lang === 'en' ? `🚕 "Where to? ${dst.name}, right away!" Sit back: the meter is running` : `🚕 "어디로 모실까요? ${dst.name}, 출발합니다!" 미터기가 켜졌어요`;
+};
+function updateTaxiRide(dt) {
+  const r = taxiRide;
+  if (!r) return;
+  if (driving === r.car) { r.dist += Math.abs(r.car.speed) * dt; if (autopilot || Math.abs(r.car.speed) > .3) return; }
+  // arrived (or got out early): pay the meter and the taxi drives off
+  taxiRide = null;
+  const arrived = driving === r.car, fare = taxiFare(r.dist), paid = Math.min(fare, won);
+  won -= paid; saveWon(); updateInfo();
+  if (driving === r.car) exitCar();
+  removeCar(r.car);
+  toast(paid < fare ? `🚕 The fare was ${fmtWon(fare)} but you only had ${fmtWon(paid)}…` : arrived ? (lang === 'en' ? `🚕 ${r.dest}! The fare is ${fmtWon(fare)}. Thank you!` : `🚕 ${r.dest} 도착! 요금 ${fmtWon(fare)}입니다. 감사합니다!`) : (lang === 'en' ? `🚕 You got out early. The fare is ${fmtWon(fare)}` : `🚕 중간에 내렸어요. 요금 ${fmtWon(fare)}입니다`), 3500);
+  tone(1760, 1760, .08, .06, 'sine');
+}
+const taxiLine = () => taxiRide ? `\n🚕 → ${taxiRide.dest} · ${lang === 'en' ? 'meter' : '미터기'} ${fmtWon(taxiFare(taxiRide.dist))}` : '';
 
 /* ---------- 고속버스: express buses from the 고속버스터미널 ---------- */
 // At a 고속버스터미널 (센트럴시티, by 고속터미널 station), /고속버스 부산 buys a ticket (real 우등 fares) and you ride an
@@ -11026,7 +11116,7 @@ function loop(now) {
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();
-    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateMoney(dt); updateAirports(dt); updateLandmarkSigns(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); rainbowRoad(dt); teslaScreen(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
+    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateMoney(dt); updateAirports(dt); updateLandmarkSigns(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); updateTaxiRide(dt); trafficRules(); updateSpeedCams(dt); rainbowRoad(dt); teslaScreen(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b); held.t = .22; } }
     updateMobs(dt); updatePets(dt); updateClones(dt); secretLife(dt); updateTNT(dt); updatePlanes(dt); updateCars(dt); updateEnd(dt); updateArrows(dt); updateBow(dt); mpTick(dt);
     if (dim === 'b' && frame % 30 === 0 && getBlock(0, OB_Y, 0) === AIR) nextOneBlock();
