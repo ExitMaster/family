@@ -321,6 +321,13 @@ build on it, fly over it. The world saves in the browser.
   (₩1,400, 삑!), the bus (₩1,500) and charging (₩300 a percent). Cars cost their real prices — a Tesla Model Y L is
   ₩70,000,000 (7,000만원), so in Survival you have to save up and `/buy car tesla model y l` (cars can't be crafted or
   /given in Survival any more). `/pay NAME 5000` sends money to a friend in your room, `/money` shows your wallet.
+- **Airports**: 인천국제공항 (Incheon, west of where the world starts), 김포국제공항 (Gimpo) and 제주국제공항 (Jeju, far
+  to the south). Each has a runway with white markings, a taxiway, an apron with Korean Air, Asiana, Jeju Air and
+  T'way planes parked at the gates, jet bridges, a long glass terminal with an arched roof, check-in counters, a
+  departures board, parking by the road and a control tower. A plane lands and another takes off every 70 seconds.
+  `/tp incheon airport` (or 김포공항, 제주공항) takes you to the terminal; there, `/flight jeju` buys a ticket (₩89,000
+  to Jeju, ₩55,000 to Gimpo) and you fly: takeoff roll, climbing into the clouds, the descent, touchdown and the
+  arrivals hall at the other end.
 - **Seoul road names**: every road is named after a real Seoul road (테헤란로, 강남대로, 세종대로…), with blue
   street-name signs at the crossings, and the info line shows your road address, like 📍 도산대로 33.
 - **Top speed**: Teslas (and other cars without a top speed of their own) go up to about 200 km/h now, and the

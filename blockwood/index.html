@@ -319,6 +319,8 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Backpack</dt><dd><kbd>E</kbd> opens your inventory and crafting</dd>
       <dt>Eat</dt><dd>Right click while holding food (Survival)</dd>
       <dt>Villagers</dt><dd>Right click a villager to trade for emeralds (Survival)</dd>
+      <dt>Money</dt><dd><code>/money</code> shows your ₩. <code>/job</code> gives you a delivery, <code>/buy</code> and <code>/sell</code> at a store, <code>/buy car tesla model y l</code>, <code>/pay NAME 5000</code></dd>
+      <dt>Airport</dt><dd><code>/tp incheon airport</code>, then <code>/flight jeju</code> (or 김포) buys a ticket and flies you there</dd>
       <dt>Subway</dt><dd>Take the stairs down from the street (or type <code>/subway</code>), wait on the platform and right-click the train to get on. <kbd>W</kbd>/<kbd>S</kbd> walk inside, <kbd>Shift</kbd> gets off at a station</dd>
       <dt>Airplane</dt><dd>Place it, right click to get in. <kbd>W</kbd>/<kbd>S</kbd> speed up and slow down, arrow keys steer (<kbd>↑</kbd> climb, <kbd>↓</kbd> dive, <kbd>←</kbd><kbd>→</kbd> turn), <kbd>V</kbd> autopilots to the nearest villager's house, <kbd>Shift</kbd> to get out</dd>
       <dt>Nether</dt><dd>Build an obsidian frame 4 wide and 5 tall, light it with flint and steel, and walk in. Piglins there trade for gold ingots.</dd>
@@ -1211,7 +1213,8 @@ function burst(x, y, z, b, col) {
 const HW = .3, PHGT = 1.8, EYE = 1.62, DAY = 600;
 const P = {x: 0, y: 40, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -.15, onGround: false, fly: false};
 let subRide = null; // riding a subway train
-let won = 100000; // your money
+let won = 100000, job = null, prevHour = null; // your money, your delivery job
+let flight = null, fadeEl = null; // on a plane
 let tod = .08, sel = 0, RD = TOUCH ? 4 : 6, mode = 'c'; // mode: 'c' creative, 's' survival
 const INV = 63; // 9 hotbar slots + a 54-slot backpack
 let invs = {c: creativeInv(), s: Array(INV).fill(null)}, inv = invs.c, hand = null, invOpen = false, dead = false, spawnPt = null;
@@ -1331,7 +1334,7 @@ function updateTarget() {
 }
 function act(button) {
   noiseAt = performance.now();
-  if (dead || sleeping || riding || driving || passenger || subRide || signEditing) return;
+  if (dead || sleeping || riding || driving || passenger || subRide || flight || signEditing) return;
   if (button === 2 && inv[sel] && inv[sel].id === BOW) { drawBow(); return; }
   if (button === 0 || button === 2) {
     const far = target ? Math.hypot(target.x + .5 - cam.position.x, target.y + .5 - cam.position.y, target.z + .5 - cam.position.z) : 5;
@@ -1719,6 +1722,12 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyP' && !e.repeat) paintCar(driving, SWAP_COLORS[(SWAP_COLORS.indexOf(driving.color) + 1) % SWAP_COLORS.length]);
     if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); return; }
     keys[e.code] = true;
+    return;
+  }
+  if (flight) {
+    if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) toast(lang === 'en' ? 'The seatbelt sign is on: stay in your seat until we land' : '안전벨트 표시등이 켜져 있어요. 착륙할 때까지 앉아 계세요', 2000);
+    if (e.code === 'KeyM' && !e.repeat) toggleSound();
+    if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); }
     return;
   }
   if (subRide) {
@@ -2433,7 +2442,7 @@ function die() {
   if (mount) dismount();
   if (driving) exitCar();
   if (passenger) leaveSeat();
-  if (subRide) leaveTrain(true);
+  if (subRide) leaveTrain(true); if (flight) endFlight(true);
   dead = true; deadAt = performance.now(); mine.on = false; held = null;
   for (const k in keys) keys[k] = false;
   deadEl.hidden = false;
@@ -2919,7 +2928,7 @@ function addPlane(x, y, z, yaw) {
 }
 function syncPlane(pl) { pl.g.position.set(pl.x, pl.y, pl.z); pl.g.rotation.set(pl.pitch, pl.yaw, pl.roll); }
 function removePlane(pl) { scene.remove(pl.g); planes.splice(planes.indexOf(pl), 1); }
-function clearPlanes() { if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); while (planes.length) removePlane(planes[0]); }
+function clearPlanes() { if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); while (planes.length) removePlane(planes[0]); }
 function rayBox(mn, mx, maxD) {
   const o = [cam.position.x, cam.position.y, cam.position.z], d = [dirV.x, dirV.y, dirV.z];
   let t0 = 0, t1 = maxD;
@@ -3199,7 +3208,7 @@ function switchDim(to) {
   planeStash[dim] = planes.map(pl => [pl.x, pl.y, pl.z, pl.yaw]);
   if (driving) exitCar();
   if (passenger) leaveSeat();
-  if (subRide) leaveTrain(true);
+  if (subRide) leaveTrain(true); if (flight) endFlight(true);
   carStash[here()] = carList(); clearCars();
   clearMobs(); resetWorld();
   dim = to;
@@ -3931,7 +3940,7 @@ function mpLeave() {
   if (!mp.on) return;
   if (driving && driving.borrow) exitCar();
   if (passenger) leaveSeat();
-  if (subRide) leaveTrain(true);
+  if (subRide) leaveTrain(true); if (flight) endFlight(true);
   const fb = mp.fb;
   if (tradeF) { closeInv(false); cancelTrade(); }
   hideAsk();
@@ -4052,7 +4061,7 @@ const CMDS = {
   seed: () => 'World seed: ' + SEED,
   asmr: () => { toggleAsmr(); return dim === 'a' ? 'ASMR mode! Run up the tower and listen' : 'Back in the big world'; },
   spawn: () => {
-    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true);
+    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true);
     if (mp.on && mp.spawn) { goRoomSpawn(); return "Back to the room's spawn point"; }
     if (dim === 'b') obHome();
     else if (dim === 'a') asmrHome();
@@ -4183,7 +4192,7 @@ function goToFriend(id) {
   const a = avatars.get(id);
   if (!a || !a.p) return 'That friend is not in the room any more';
   const p = a.p;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true);
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true);
   if (p.d !== here()) { if (/^w\d+$/.test(p.d) && isBlock(+p.d.slice(1))) enterDream(+p.d.slice(1)); else if (DIM_NAME[p.d]) switchDim(p.d); }
   P.x = p.x + .8; P.y = p.y; P.z = p.z + .8; P.vx = P.vy = P.vz = 0; st.fallY = null; st.noFall = true;
   for (let i = 0; i < 12 && collides(); i++) P.y += 1;
@@ -5355,7 +5364,7 @@ function deadCam(dt) {
 }
 CMDS.kill = () => {
   if (dead) return null;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true);
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true);
   st.hp = 0; die();
   return 'You fell over… shh, stay still and watch the animals';
 };
@@ -5365,7 +5374,7 @@ CMDS.kill = () => {
 // In chat: /spawn (or /home), and /tp X Z or /tp X Y Z.
 function goTo(x, y, z) {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return 'Type numbers for X and Z';
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true);
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true);
   const fx = Math.floor(Math.max(-1e6, Math.min(1e6, x))), fz = Math.floor(Math.max(-1e6, Math.min(1e6, z)));
   let fy;
   if (Number.isFinite(y)) {
@@ -6040,7 +6049,7 @@ function useDreamPortal(t) {
   if (mat) enterDream(mat); else toast('Hold any block and right-click the portal to put it inside', 3000);
 }
 function enterDream(mat) {
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true);
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true);
   if (mount) dismount();
   if (dim === 'o') dreamHome = [P.x, P.y + .1, P.z];
   else if (dim !== 'w') dreamHome = spawnPt ? [...spawnPt] : null;
@@ -6146,7 +6155,7 @@ CMDS.life = CMDS.givelife = CMDS.heal = CMDS.revive = a => {
 let flyLeft = 0, flyWarned = false;
 function startSurvFly() {
   if (dead) return null;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true);
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true);
   if (mount) dismount();
   flyLeft = 30; flyWarned = false;
   P.fly = true; P.vy = Math.max(P.vy, 2); st.fallY = null;
@@ -6214,7 +6223,7 @@ const ADMIN = {
   speed: a => { const v = parseFloat(a); if (!(v >= 1 && v <= 5)) return 'Type /speed 1 (normal) up to /speed 5 (super fast)'; speedMul = v; updateInfo(); return v === 1 ? 'Normal speed' : `Speed × ${v}!`; },
   jump: a => { const v = parseFloat(a); if (!(v >= 1 && v <= 5)) return 'Type /jump 1 (normal) up to /jump 5 (super high, and no fall damage)'; jumpMul = v; updateInfo(); return v === 1 ? 'Normal jumps' : `Jumps × ${v}! You won't get hurt landing`; },
   top: () => {
-    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true);
+    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true);
     const x = Math.floor(P.x), z = Math.floor(P.z), t = colTop(x, z);
     if (t < 0) return 'There is no ground above you here';
     P.y = t + 1; P.vy = 0; st.fallY = null;
@@ -6454,7 +6463,7 @@ function toggleAsmr() {
     P.vx = P.vy = P.vz = 0; st.fallY = null;
     toast('Back in the big world', 2500);
   } else {
-    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true);
+    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true);
     if (mount) dismount();
     switchDim('a');
     asmrHome(); P.fly = false; asmrTopDone = false;
@@ -7607,6 +7616,7 @@ function buildSubway(cx, cz, inC, set) {
       // the stairs: + side after the station, - side before it, from the street straight down onto the platform
       for (const s of [1, -1]) {
         const k = da * s - 14;
+        if (k >= 1 && airportAt(axis === 'x' ? a : L, axis === 'x' ? L : a, 6)) continue; // no way up onto the airfield
         if (k >= 1 && k <= N) {
           const tp = Y + 1 + k;
           for (const ws of [5, 6]) { for (let y = Y - 1; y <= tp; y++) put(a, ws * s, y, y === tp ? B2.smooth_stone : SBRICK); for (let y = tp + 1; y <= ROAD_Y + 4; y++) put(a, ws * s, y, AIR); }
@@ -7616,6 +7626,86 @@ function buildSubway(cx, cz, inC, set) {
           for (let y = ROAD_Y - 3; y <= ROAD_Y + 2; y++) put(a, 7 * s, y, B2.quartz);
         }
       }
+    }
+  }
+}
+/* ---------- airports: 인천국제공항, 김포국제공항, 제주국제공항 ---------- */
+// Each airport is a flat 440 × 288 field between the highways, with the town road along its front. From the far side:
+// a runway with white markings, a taxiway with a yellow line and connectors, the apron where the planes park, a long
+// glass terminal with an arched roof, six gates with jet bridges, check-in counters and a departures board, the
+// parking lot and drop-off lane by the road, and a control tower. Planes land and take off on a timetable, and
+// /flight 제주 buys you a ticket on a real flight to another airport.
+const AIRPORTS = [
+  {key: 'icn', ko: '인천국제공항', en: 'Incheon International Airport', short: ['인천', 'incheon', 'icn'], x0: -1400, z0: -380},
+  {key: 'gmp', ko: '김포국제공항', en: 'Gimpo International Airport', short: ['김포', 'gimpo', 'gmp'], x0: -1400, z0: -1404},
+  {key: 'cju', ko: '제주국제공항', en: 'Jeju International Airport', short: ['제주', 'jeju', 'cju'], x0: -1400, z0: 5764}];
+const AP_W = 440, AP_D = 288;
+for (const A of AIRPORTS) {
+  A.x1 = A.x0 + AP_W - 1; A.z1 = A.z0 + AP_D;
+  A.rwZ = A.z0 + 20; A.rwX0 = A.x0 + 12; A.rwX1 = A.x1 - 12;                  // the runway's middle line and ends
+  A.tA = A.z0 + 148; A.tL = A.z0 + 203; A.tx0 = A.x0 + 60; A.tx1 = A.x1 - 60;   // the terminal: airside and landside walls, ends
+  A.gates = [0, 1, 2, 3, 4, 5].map(k => A.x0 + 80 + 48 * k);
+  A.hall = [A.x0 + AP_W / 2, A.z0 + 196];                                      // inside, by the landside doors
+  A.tower = [A.x1 - 30, A.z0 + 118];
+}
+const apName = A => lang === 'en' ? A.en : A.ko;
+const airportAt = (x, z, pad = 0) => AIRPORTS.find(A => x >= A.x0 - pad && x <= A.x1 + pad && z >= A.z0 - pad && z <= A.z1 + pad) || null;
+const roofH = (A, z) => ROAD_Y + 13 + Math.round(4 * Math.sin(Math.PI * (z - A.tA) / (A.tL - A.tA)));
+function buildAirports(cx, cz, inC, set, at, fillUnder) {
+  const ox = cx * CS, oz = cz * CS, y = ROAD_Y;
+  for (const A of AIRPORTS) {
+    if (A.x1 < ox || A.x0 >= ox + CS || A.z1 < oz || A.z0 >= oz + CS) continue;
+    const xa = Math.max(A.x0, ox), xb = Math.min(A.x1, ox + CS - 1), za = Math.max(A.z0, oz), zb = Math.min(A.z1, oz + CS - 1);
+    for (let x = xa; x <= xb; x++) for (let z = za; z <= zb; z++) {
+      const dz = z - A.z0, dx = x - A.x0, top = Math.min(H - 1, Math.max(y + 60, heightAt(x, z) + 14));
+      for (let yy = y + 1; yy <= top; yy++) set(x, yy, z, AIR); // flatten: no hills, trees or houses
+      set(x, y - 1, z, STONE); set(x, y - 2, z, STONE); fillUnder(x, y - 2, z, 40);
+      const inX = (a, b) => dx >= a && dx <= b;
+      let b = GRASS;
+      if (dz >= 8 && dz <= 31 && inX(12, AP_W - 13)) { // the runway
+        const e = Math.min(dx - 12, AP_W - 13 - dx), w = dz - 8;
+        b = w === 0 || w === 23 ? B2.road_white : e < 12 ? (w >= 2 && w <= 21 && w % 2 === 0 ? B2.road_white : B2.asphalt) : (w === 11 || w === 12) && dx % 12 < 7 ? B2.road_white : B2.asphalt;
+      } else if (dz >= 44 && dz <= 51 && inX(12, AP_W - 13)) b = dz === 47 || dz === 48 ? B2.road_yellow : B2.asphalt; // the taxiway
+      else if (dz >= 32 && dz <= 43 && (inX(12, 19) || inX(AP_W - 20, AP_W - 13) || inX(AP_W / 2 - 4, AP_W / 2 + 3))) b = B2.asphalt; // connectors
+      else if (dz >= 52 && dz <= 147 && inX(40, AP_W - 41)) b = A.gates.some(g => x === g + 1) && dz >= 100 ? B2.road_yellow : B2.smooth_stone; // the apron, lead-in lines to the gates
+      else if (dz >= 148 && dz <= 203 && inX(60, AP_W - 61)) b = B2.smooth_stone; // the terminal floor
+      else if (dz >= 204 && dz <= 211) b = dz === 204 || dz === 211 ? B2.road_white : B2.asphalt; // the drop-off lane
+      else if (dz >= 212 && dz <= AP_D - 4) b = (dz - 212) % 14 === 0 || ((dz - 212) % 14 <= 12 && dx % 4 === 0) ? B2.road_white : B2.asphalt; // parking
+      set(x, y, z, b);
+    }
+    // the terminal: glass walls with steel columns, an arched steel roof with lamps, doors on the landside
+    for (let x = Math.max(xa, A.tx0); x <= Math.min(xb, A.tx1); x++) for (let z = Math.max(za, A.tA); z <= Math.min(zb, A.tL); z++) {
+      const h = roofH(A, z), edgeX = x === A.tx0 || x === A.tx1, edgeZ = z === A.tA || z === A.tL;
+      set(x, h, z, B2.iron_block);
+      if ((x - A.x0) % 8 === 4 && (z - A.tA) % 8 === 4) set(x, h - 1, z, B2.lamp);
+      if (edgeX) for (let yy = y + 1; yy < h; yy++) set(x, yy, z, B2.quartz);
+      else if (edgeZ) for (let yy = y + 1; yy < h; yy++) {
+        const door = z === A.tL && (x - A.x0) % 40 >= 18 && (x - A.x0) % 40 <= 21 && yy <= y + 3;
+        set(x, yy, z, door ? AIR : (x - A.x0) % 8 === 0 ? B2.iron_block : GLASS);
+      }
+      // check-in counters (with a wall behind for the airline signs), and rows of blue seats by the gates
+      const cdx = (x - A.x0 - 70) % 40;
+      if (x - A.x0 >= 70 && cdx >= 0 && cdx <= 23 && x <= A.tx1 - 10) { if (z === A.z0 + 178 || z === A.z0 + 179) set(x, y + 1, z, B2.quartz); if (z === A.z0 + 175) for (let yy = y + 1; yy <= y + 3; yy++) set(x, yy, z, B2.smooth_stone); }
+      if ((z === A.tA + 12 || z === A.tA + 16) && (x - A.x0) % 48 >= 70 % 48 && (x - A.x0) % 48 <= (70 % 48) + 14) set(x, y + 1, z, B2.lapis_block);
+    }
+    // jet bridges from each gate out over the apron
+    for (const g of A.gates) for (let x = g - 1; x <= g + 3; x++) for (let z = A.tA - 14; z <= A.tA; z++) {
+      if (x < xa || x > xb || z < za || z > zb) continue;
+      const side = x === g - 1 || x === g + 3;
+      if (z === A.tA) { if (!side) for (let yy = y + 6; yy <= y + 7; yy++) set(x, yy, z, AIR); continue; } // the opening in the glass
+      set(x, y + 5, z, B2.quartz); set(x, y + 8, z, B2.iron_block);
+      for (let yy = y + 6; yy <= y + 7; yy++) set(x, yy, z, side ? GLASS : AIR);
+      if (z === A.tA - 12 && x === g + 1) for (let yy = y + 1; yy <= y + 4; yy++) set(x, yy, z, B2.iron_block);
+    }
+    // the control tower
+    const [tx, tz] = A.tower;
+    for (let x = tx - 2; x <= tx + 7; x++) for (let z = tz - 2; z <= tz + 7; z++) {
+      if (x < xa || x > xb || z < za || z > zb) continue;
+      const shaft = x >= tx && x <= tx + 5 && z >= tz && z <= tz + 5, rim = x === tx - 2 || x === tx + 7 || z === tz - 2 || z === tz + 7;
+      if (shaft) for (let yy = y + 1; yy <= y + 44; yy++) set(x, yy, z, (x === tx || x === tx + 5 || z === tz || z === tz + 5) ? B2.quartz : AIR);
+      set(x, y + 44, z, B2.quartz);
+      for (let yy = y + 45; yy <= y + 49; yy++) set(x, yy, z, rim ? GLASS : AIR);
+      set(x, y + 50, z, B2.iron_block);
     }
   }
 }
@@ -7649,7 +7739,7 @@ function buildTransfers(cx, cz, inC, set) {
 // Bus stops (정류장) half way between crossings, on both sides of the road: a glass shelter with a bench and a roof.
 // Not under the highways or over the water.
 const BUS_OFF = 64;
-const busStopAt = (axis, line, a) => { const x = axis === 'x' ? a : line, z = axis === 'x' ? line : a; return !onHighway(x, z, 3) && heightAt(x, z) > WATER + 1; };
+const busStopAt = (axis, line, a) => { const x = axis === 'x' ? a : line, z = axis === 'x' ? line : a; return !onHighway(x, z, 3) && heightAt(x, z) > WATER + 1 && !airportAt(x, z, 8); };
 function buildBusStops(cx, cz, inC, set) {
   const ox = cx * CS, oz = cz * CS;
   for (const axis of ['x', 'z']) {
@@ -7679,6 +7769,7 @@ function garageSpec(axis, line, j) {
   if (Math.abs(along - nearLine(along)) < 16) return null; // not right at a crossing
   if (hash2(j * 7 + (axis === 'x' ? 1 : 2), line, 777) > .8) return null;
   if (subIs(line) && Math.abs(along - subStation(along)) < 64) return null; // the subway station's stairs are here
+  if (airportAt(axis === 'x' ? along : line, axis === 'x' ? line : along, 30)) return null; // the airport
   const s = hash2(j, line * 3 + (axis === 'x' ? 5 : 9), 778) < .5 ? -1 : 1, F = roadH(axis, line, along);
   { const [hx, hz] = axis === 'x' ? [along, line + s * 12] : [line + s * 12, along], hg = heightAt(hx, hz); if (hg <= WATER + 1 || hg > F + 8 || onHighway(hx, hz, 12)) return null; } // not on the sea, and not inside a mountain
   const kr = hash2(j, line * 11 + (axis === 'x' ? 3 : 7), 781);
@@ -7702,6 +7793,7 @@ function roadside(x, z) {
 const gCell = (g, du, off) => g.axis === 'x' ? [g.along + du, g.line + g.s * off] : [g.line + g.s * off, g.along + du];
 // is there a streetlight at this spot along the road (every 16 blocks, sides taking turns)? where's its pole and lamp
 function streetlightAt(axis, line, a) {
+  if (airportAt(axis === 'x' ? a : line, axis === 'x' ? line : a, 6)) return null;
   if (a % 16 || Math.abs(a - nearLine(a)) < 8) return null;
   const side = ((a / 16) % 2 + 2) % 2 ? -1 : 1, g = garageSpec(axis, line, Math.floor(a / GSLOT));
   if (g && g.s === side && Math.abs(a - g.along) <= ({house: 12, school: 14, park: 12, apt: 15, gas: 8}[g.kind] || 6)) return null;
@@ -7779,6 +7871,7 @@ function buildRoads(cx, cz, d) {
       }
     }
   }
+  buildAirports(cx, cz, inC, set, at, fillUnder);
 }
 function buildGarageAt(g, inC, lay, set, at, fillUnder) {
   const F = g.F;
@@ -7893,7 +7986,7 @@ function updateTrafficLights(dt) {
     tlT = 1;
     const want = new Set();
     if (dim === 'o') for (let X = nearLine(P.x - 110); X <= P.x + 110; X += ROAD_G) for (let Z = nearLine(P.z - 110); Z <= P.z + 110; Z += ROAD_G) {
-      if (Math.hypot(X - P.x, Z - P.z) > 120) continue;
+      if (Math.hypot(X - P.x, Z - P.z) > 120 || airportAt(X, Z, 8)) continue;
       const k = X + ',' + Z; want.add(k);
       if (tLights.has(k)) continue;
       const list = [[-2.5, -2.5, 'x'], [3.5, 3.5, 'x'], [3.5, -2.5, 'z'], [-2.5, 3.5, 'z']].map(([dx, dz, axis]) =>
@@ -7981,6 +8074,7 @@ function spawnTraffic() {
   if (Math.abs(a - nearLine(a)) < 8) return; // not in a crossing
   const d = Math.hypot((axis === 'x' ? a : line) - P.x, (axis === 'x' ? line : a) - P.z);
   if (d < 35 || d > 110) return;
+  if (airportAt(axis === 'x' ? a : line, axis === 'x' ? line : a, 10)) return;
   if (traffic.some(o => o.axis === axis && o.line === line && o.dir === dir && Math.abs(o.a - a) < 14)) return;
   const bus = Math.random() < .2, mi = bus ? MODELS.findIndex(m => m.city) : Math.random() < .08 ? MODELS.findIndex(m => m.key === 'semi') : randomTrafficModel(), mm = MODELS[mi];
   const c = addCar(0, 0, 0, laneYaw(axis, dir), bus ? busRoute(axis, line).color : mm.color !== undefined && Math.random() < .6 ? mm.color : Math.floor(Math.random() * 14), true, 0, mi);
@@ -8268,7 +8362,7 @@ function autoParkStep(c, dt) {
 function goRoomSpawn() {
   const sp = mp.spawn;
   if (!sp) return;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true);
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true);
   if (sp.d !== here() && DIM_NAME[sp.d]) switchDim(sp.d);
   P.x = sp.x; P.y = sp.y; P.z = sp.z; P.vx = P.vy = P.vz = 0; st.fallY = null; st.noFall = false;
 }
@@ -8756,7 +8850,7 @@ function updatePeds(dt) {
       const axis = Math.random() < .5 ? 'x' : 'z', across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z;
       const line = nearLine(across + (Math.random() - .5) * 140), a = along + (Math.random() - .5) * 140;
       const d = Math.hypot((axis === 'x' ? a : line) - P.x, (axis === 'x' ? line : a) - P.z);
-      if (d > 25 && d < 85 && Math.abs(a - nearLine(a)) > 7 && roadH(axis, line, Math.floor(a)) > WATER + 1) peds.push(makePed(axis, line, Math.random() < .5 ? -1 : 1, a, Math.random() < .5 ? -1 : 1));
+      if (d > 25 && d < 85 && Math.abs(a - nearLine(a)) > 7 && roadH(axis, line, Math.floor(a)) > WATER + 1 && !airportAt(axis === 'x' ? a : line, axis === 'x' ? line : a, 10)) peds.push(makePed(axis, line, Math.random() < .5 ? -1 : 1, a, Math.random() < .5 ? -1 : 1));
     }
   }
   const you = driving || {x: P.x, z: P.z, speed: Math.hypot(P.vx, P.vz)};
@@ -8878,7 +8972,7 @@ function tpToCar(q) {
   if (mine && !best) return "You don't have a car yet. Get one from the Creative inventory or with /give tesla model y";
   if (!best) best = near([...traffic.map(t => t.c), ...(mp.on ? friendCarList() : [])].filter(c => c.mi === m.i));
   if (!best) return `There's no ${m.name} around. Get one with /give ${m.name.toLowerCase()}`;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true);
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true);
   const co = Math.cos(best.yaw), si = Math.sin(best.yaw), lx = best.m.W / 2 + 1;
   P.x = best.x - lx * co; P.z = best.z + lx * si; P.y = best.y + .2; P.vx = P.vy = P.vz = 0; st.fallY = null;
   for (let k = 0; k < 6 && collides(); k++) P.y += 1;
@@ -9485,7 +9579,7 @@ CMDS.subway = () => {
     if (!best || d < best.d) best = {axis, L, S, d};
   }
   if (dim !== 'o') return 'The subway is in the big world';
-  if (subRide) leaveTrain(true);
+  if (subRide) leaveTrain(true); if (flight) endFlight(true);
   const {axis, L, S} = best, across = L + subPlat(axis, 1), along = S + 6, Y = SUB[axis].y;
   goTo(axis === 'x' ? along : across, Y + 2, axis === 'x' ? across : along); P.fly = false;
   const nm = subName(axis, L, Math.round((S - SUB_O) / SUB_ST));
@@ -9514,7 +9608,7 @@ function updateSubSigns(dt) {
         sign(S + da + .5, w, Y + 4.6, 5, 1, hangulTex(label, col), rot);
       }
       // above each entrance, facing the road
-      for (const s of [1, -1]) sign(S + s * (N + 15.5) + .5, s > 0 ? 7.5 : -6.5, ROAD_Y + 3.1, 5, 1.1, hangulTex((lang === 'en' ? '🚇 ' : '🚇 ') + label, col), axis === 'x' ? (s > 0 ? Math.PI : 0) : (s > 0 ? -Math.PI / 2 : Math.PI / 2), true);
+      for (const s of [1, -1]) if (!airportAt(axis === 'x' ? S + s * (N + 15) : L, axis === 'x' ? L : S + s * (N + 15), 6)) sign(S + s * (N + 15.5) + .5, s > 0 ? 7.5 : -6.5, ROAD_Y + 3.1, 5, 1.1, hangulTex((lang === 'en' ? '🚇 ' : '🚇 ') + label, col), axis === 'x' ? (s > 0 ? Math.PI : 0) : (s > 0 ? -Math.PI / 2 : Math.PI / 2), true);
       // above the transfer stairs (and where they come out on the other line's platform)
       const other = axis === 'x' ? subL('z', S) : subL('x', S), olb = lang === 'en' ? other.ne : other.n;
       for (const s of [1, -1]) sign(S + (axis === 'x' ? (s > 0 ? 13 : -12) : (s > 0 ? 14 : -13)), s > 0 ? 6.97 : -5.97, Y + (axis === 'x' ? 4.6 : 6.1), 3, .85,
@@ -9574,6 +9668,8 @@ function roadAddr(axis, line, along, across) {
 function addrLine() {
   try {
     if (dim !== 'o') return '';
+    const ap = airportAt(P.x, P.z);
+    if (ap) return `  · ✈ ${apName(ap)}`;
     for (const axis of ['x', 'z']) { // underground in a station or on a train
       const across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z, L = subLine(across), Y = SUB[axis].y;
       if (Math.abs(across - L) <= 7 && P.y > Y && P.y < Y + 7) return `  · 🚇 ${subLabel(axis, L)}${Math.abs(along - subStation(along)) <= 14 ? ' ' + subName(axis, L, Math.round((subStation(along) - SUB_O) / SUB_ST)) : ''}`;
@@ -9605,6 +9701,7 @@ function updateRoadSigns(dt) {
   roadSignT = 1;
   const want = new Set();
   if (dim === 'o') for (let X = nearLine(P.x) - ROAD_G; X <= P.x + ROAD_G; X += ROAD_G) for (let Z = nearLine(P.z) - ROAD_G; Z <= P.z + ROAD_G; Z += ROAD_G) {
+    if (airportAt(X, Z, 8)) continue;
     const k = X + '_' + Z + lang; want.add(k);
     if (roadSigns.has(k)) continue;
     const grp = new THREE.Group(), px = X + 6.5, pz = Z + 6.5, y0 = roadH('x', Z, X) + 1;
@@ -9823,7 +9920,6 @@ CMDS.pay = CMDS['송금'] = a => {
   addWon(-amt, `💸 Sent to ${f.a.name}`); return null;
 };
 // 배달 알바: a delivery job. Take the food to the address before the time's up; late deliveries get half
-let job = null, prevHour = null;
 const MENU = [['치킨', 'fried chicken'], ['피자', 'pizza'], ['짜장면', 'jajangmyeon'], ['떡볶이', 'tteokbokki'], ['족발', 'jokbal'], ['김밥', 'kimbap'], ['햄버거', 'burgers']];
 CMDS.job = CMDS.delivery = CMDS['배달'] = CMDS['알바'] = a => {
   if (/^(quit|stop|cancel)$/i.test((a || '').trim())) { if (!job) return 'You have no delivery'; job = null; updateInfo(); return 'Delivery cancelled'; }
@@ -9864,6 +9960,166 @@ function updateMoney(dt) {
   }
 }
 
+/* ---------- airport planes and flights ---------- */
+const LIVERIES = [{k: 'KE', name: 'KOREAN AIR', body: 0x9dd3ee, tail: 0x2f6fb5, text: '#1f4f8f'}, {k: 'OZ', name: 'ASIANA AIRLINES', body: 0xf2f2f2, tail: 0xb08a3e, text: '#5e5e5e'},
+  {k: '7C', name: 'JEJU AIR', body: 0xf5f5f5, tail: 0xff6a13, text: '#ff6a13'}, {k: 'TW', name: "T'WAY", body: 0xf5f5f5, tail: 0xd6232a, text: '#d6232a'}];
+const PLANE_H = 3.5; // the middle of the fuselage above the ground
+function liveryTex(text, color) {
+  const key = 'liv' + text;
+  if (signTex[key]) return signTex[key];
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 64;
+  const x = cv.getContext('2d'); x.fillStyle = color; x.font = '800 46px "Noto Sans KR",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 256, 34);
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 4;
+  return signTex[key] = t;
+}
+// an airliner, nose along +x: fuselage, wings, engines, tail in the airline's colours, its name on both sides
+function makeAirliner(liv) {
+  const g = new THREE.Group(), M = (k, c) => cMat('ap' + k, () => new THREE.MeshLambertMaterial({color: c}));
+  const body = M(liv.k + 'b', liv.body), tail = M(liv.k + 't', liv.tail), dark = M('win', 0x1a2530), metal = M('eng', 0xb9bec5), wing = M('wing', 0xcdd1d6), black = M('gear', 0x222222);
+  const cyl = new THREE.CylinderGeometry(1, 1, 1, 16), add = (geo, m, sx, sy, sz, x, y, z, rz = 0) => { const o = new THREE.Mesh(geo, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); o.rotation.z = rz; g.add(o); return o; };
+  add(cyl, body, 2.1, 30, 2.1, 0, 0, 0, Math.PI / 2);
+  add(new THREE.SphereGeometry(1, 16, 10), body, 3.4, 2.1, 2.1, 15, 0, 0);
+  add(new THREE.ConeGeometry(2.1, 7, 16), body, 1, 1, 1, -18.5, .3, 0, Math.PI / 2);
+  add(boxG, dark, 25, .35, 4.26, 0, .65, 0); // the cabin windows
+  add(boxG, dark, 1, .5, 2.6, 16.2, .8, 0);  // the cockpit
+  add(boxG, wing, 5, .35, 32, -1, -1.1, 0); add(boxG, wing, 3, .25, 11, -19.5, .6, 0);
+  add(boxG, tail, 4.5, 6.5, .35, -19.5, 4, 0);
+  for (const s of [-1, 1]) { add(cyl, metal, 1.05, 4.6, 1.05, 1.8, -2.25, s * 7.5, Math.PI / 2); add(boxG, black, .5, 1.3, .5, -1.5, -2.8, s * 2.2); }
+  add(boxG, black, .4, 1.3, .4, 11, -2.8, 0);
+  for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(11, 1.4), new THREE.MeshBasicMaterial({map: liveryTex(liv.name, liv.text), transparent: true})); m.position.set(3, 1.45, s * 2.14); m.rotation.y = s > 0 ? 0 : Math.PI; g.add(m); }
+  return g;
+}
+// the planes near you: parked at the gates, and one landing then one taking off every 70 seconds
+const apPlanes = new Map();
+let apT = 0;
+function apTimetable(A, t) { // where the airport's moving plane is: {x, y, pitch} or null
+  const p = ((t + hash2(A.x0, A.z0, 77) * 70) % 70 + 70) % 70, gy = ROAD_Y + 1 + PLANE_H;
+  if (p < 12) return {x: A.rwX0 + 10 + 1.5 * p * p, y: gy, pitch: 0, liv: 0};                                    // takeoff roll
+  if (p < 30) { const s = p - 12; return {x: A.rwX0 + 226 + 40 * s, y: gy + s * s * .45, pitch: .18, liv: 0}; }    // climbing out
+  if (p >= 35 && p < 50) { const s = p - 35; return {x: A.rwX0 - 600 + 40 * s, y: gy + 120 * (1 - s / 15), pitch: -.05, liv: 2}; } // coming in to land
+  if (p >= 50 && p < 62) { const s = p - 50; return {x: A.rwX0 + 40 * s - 1.65 * s * s, y: gy, pitch: 0, liv: 2}; }  // rolling out
+  return null;
+}
+function updateAirports(dt) {
+  const t = serverNow() / 1000;
+  for (const A of AIRPORTS) {
+    const near = dim === 'o' && Math.hypot(P.x - (A.x0 + AP_W / 2), P.z - (A.z0 + AP_D / 2)) < 900;
+    let o = apPlanes.get(A.key);
+    if (near && !o) { // parked planes nose-in at four of the gates, and the one that comes and goes
+      o = {parked: [], mover: null, movLiv: -1};
+      A.gates.forEach((gx, k) => { if (k === 2 || k === 4) return; const g = makeAirliner(LIVERIES[(k + A.x0 + A.z0) & 3]); g.position.set(gx + 1.5, ROAD_Y + 1 + PLANE_H, A.tA - 33); g.rotation.y = -Math.PI / 2; scene.add(g); o.parked.push(g); });
+      apPlanes.set(A.key, o);
+    }
+    if (!near && o) { for (const g of o.parked) scene.remove(g); if (o.mover) scene.remove(o.mover); apPlanes.delete(A.key); continue; }
+    if (!o) continue;
+    const m = apTimetable(A, t);
+    if (m && o.movLiv !== m.liv) { if (o.mover) scene.remove(o.mover); o.mover = makeAirliner(LIVERIES[m.liv]); o.movLiv = m.liv; scene.add(o.mover); }
+    if (o.mover) { o.mover.visible = !!m; if (m) { o.mover.position.set(m.x, m.y, A.rwZ); o.mover.rotation.set(0, 0, m.pitch); } }
+  }
+  updateApSigns(dt);
+}
+// the signs: the airport's name on the front, airline names over the counters, and the departures board
+const apSigns = new Map();
+let apSignT = 0;
+const FARES = {'icn-cju': 89000, 'icn-gmp': 55000, 'gmp-cju': 79000};
+const fareOf = (a, b) => FARES[a.key + '-' + b.key] || FARES[b.key + '-' + a.key];
+const flightNo = (a, b) => 'KE' + (1200 + AIRPORTS.indexOf(a) * 10 + AIRPORTS.indexOf(b));
+function boardTex(A) {
+  const key = 'board' + A.key + lang;
+  if (signTex[key]) return signTex[key];
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 360;
+  const x = cv.getContext('2d'), F = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+  x.fillStyle = '#0e1a33'; x.fillRect(0, 0, 1024, 360); x.fillStyle = '#ffd34d'; x.font = `800 48px ${F}`; x.fillText(lang === 'en' ? 'DEPARTURES' : '출발 DEPARTURES', 40, 64);
+  x.font = `600 38px ${F}`;
+  AIRPORTS.filter(B => B !== A).forEach((B, i) => { x.fillStyle = '#ffffff'; x.fillText(`${flightNo(A, B)}   ${lang === 'en' ? B.short[1][0].toUpperCase() + B.short[1].slice(1) : B.short[0]}   ${fmtWon(fareOf(A, B))}   ${lang === 'en' ? 'Boarding' : '탑승중'}`, 40, 140 + i * 70); });
+  x.fillStyle = '#9fd0ff'; x.font = `600 30px ${F}`; x.fillText(lang === 'en' ? 'Buy a ticket: type /flight jeju' : '항공권 구매: /flight 제주', 40, 330);
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 4;
+  return signTex[key] = t;
+}
+function updateApSigns(dt) {
+  if ((apSignT -= dt) > 0) return;
+  apSignT = 1;
+  const want = new Set();
+  for (const A of AIRPORTS) {
+    if (dim !== 'o' || Math.hypot(P.x - (A.x0 + AP_W / 2), P.z - (A.z0 + AP_D / 2)) > 700) continue;
+    const k = A.key + lang; want.add(k);
+    if (apSigns.has(k)) continue;
+    const grp = new THREE.Group(), y = ROAD_Y, xm = A.x0 + AP_W / 2;
+    const plane = (tex, w, h, x, yy, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: tex})); m.position.set(x, yy, z); m.rotation.y = ry; grp.add(m); };
+    plane(hangulTex(`✈ ${A.ko}  ${A.en.toUpperCase()}`, '#163a6b', 1024, 96), 48, 4.5, xm, y + 10.5, A.tL + 1.03, 0);  // over the doors, facing the road
+    plane(hangulTex(`✈ ${apName(A)}`, '#163a6b', 1024, 128), 30, 3.8, xm, y + 10.5, A.tA - .03, Math.PI);             // over the apron
+    plane(boardTex(A), 14, 4.9, xm, y + 7, A.z0 + 190, 0);                                                              // the departures board
+    for (let cx = A.x0 + 70, i = 0; cx + 23 <= A.tx1 - 10; cx += 40, i++) plane(hangulTex(`${String.fromCharCode(65 + i)}  ${LIVERIES[i % 4].name}`, '#' + LIVERIES[i % 4].tail.toString(16).padStart(6, '0'), 512, 96), 10, 1.8, cx + 12, y + 4.6, A.z0 + 176.03, 0);
+    A.gates.forEach((g, i) => plane(hangulTex(`Gate ${i + 1}`, '#163a6b', 256, 96), 3, 1.1, g + 1.5, y + 9.5, A.tA + 1.05, 0));
+    scene.add(grp); apSigns.set(k, grp);
+  }
+  for (const [k, g] of apSigns) if (!want.has(k)) { scene.remove(g); apSigns.delete(k); }
+}
+// a flight: buy a ticket at an airport (/flight 제주) and ride along: takeoff, climb into the clouds, then the descent to
+// the other airport, touchdown and roll-out. Getting off puts you in the arrivals hall.
+const airportByName = q => { const k = (q || '').trim().toLowerCase().replace(/\s+/g, '').replace(/(international)?airport$|국제공항$|공항$/, ''); return k ? AIRPORTS.find(A => A.short.includes(k) || A.ko.replace(/국제공항$/, '') === k) : null; };
+CMDS.flight = CMDS.ticket = CMDS['비행기'] = CMDS['항공권'] = a => {
+  if (flight) return "You're already on a flight";
+  const here = dim === 'o' ? airportAt(P.x, P.z, 10) : null;
+  if (!here) return 'Go to an airport first: /tp incheon airport';
+  if (!(a || '').trim()) return '✈ ' + AIRPORTS.filter(B => B !== here).map(B => `${flightNo(here, B)} ${apName(B)} ${fmtWon(fareOf(here, B))}`).join(' · ') + ' — type /flight jeju';
+  const to = airportByName(a);
+  if (!to) return `There are no flights to "${a}". Type /flight to see where you can go`;
+  if (to === here) return `You're already at ${apName(here)}`;
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true);
+  if (!payFare(fareOf(here, to), `✈ ${flightNo(here, to)} → ${apName(to)}`)) return null;
+  const liv = LIVERIES[AIRPORTS.indexOf(to) % 4], g = makeAirliner(liv); scene.add(g);
+  flight = {from: here, to, t: 0, g, said: {}}; P.fly = false; held = null; $('#bExit').hidden = true; P.yaw = -Math.PI / 2 + .5; P.pitch = -.1; // facing forward, out of the left windows
+  return null;
+};
+function flightPos(f) {
+  const t = f.t, gy = ROAD_Y + 1 + PLANE_H;
+  if (t < 28.5) { const A = f.from;
+    if (t < 3) return {A, x: A.rwX0 + 10, y: gy, pitch: 0};
+    if (t < 15) { const s = t - 3; return {A, x: A.rwX0 + 10 + 1.5 * s * s, y: gy, pitch: 0}; }
+    const s = t - 15; return {A, x: A.rwX0 + 226 + 40 * s, y: gy + s * s, pitch: .2};
+  }
+  const B = f.to;
+  if (t < 46) { const s = t - 28.5; return {A: B, x: B.rwX0 - 700 + 40 * s, y: gy + 140 * (1 - s / 17.5), pitch: -.06}; }
+  const s = Math.min(8, t - 46); return {A: B, x: B.rwX0 + 40 * s - 2.5 * s * s, y: gy, pitch: 0};
+}
+function rideFlight(dt) {
+  const f = flight;
+  f.t += dt;
+  const p = flightPos(f);
+  f.g.position.set(p.x, p.y, p.A.rwZ); f.g.rotation.set(0, 0, p.pitch);
+  P.x = p.x + 6; P.z = p.A.rwZ + .8; P.y = p.y + .4 - EYE; P.vx = P.vy = P.vz = 0; st.fallY = null;
+  const say = (k, at, msg) => { if (f.t >= at && !f.said[k]) { f.said[k] = 1; toast(msg, 3000); } };
+  const en = lang === 'en';
+  say('a', .3, en ? `✈ ${flightNo(f.from, f.to)} to ${apName(f.to)}. Please fasten your seatbelt` : `✈ ${flightNo(f.from, f.to)} ${apName(f.to)}행입니다. 안전벨트를 매주세요`);
+  say('b', 4, en ? 'Cleared for takeoff!' : '이륙합니다!');
+  say('c', 18, en ? 'Climbing into the clouds…' : '구름 위로 올라가요…');
+  say('d', 31, en ? `Descending to ${apName(f.to)}` : `${apName(f.to)}에 곧 도착합니다`);
+  say('e', 46.2, en ? 'Touchdown!' : '착륙!');
+  if (f.t > 4 && f.t < 15 && (f.rum = (f.rum || 0) - dt) <= 0) { f.rum = .4; noise(.5, 'lowpass', 160 + f.t * 20, 1, .5); }
+  // the white-out in the clouds while we go the long way round
+  if (!fadeEl) { fadeEl = document.createElement('div'); fadeEl.style.cssText = 'position:fixed;inset:0;background:#fff;pointer-events:none;opacity:0;z-index:5'; document.body.append(fadeEl); }
+  fadeEl.style.opacity = f.t > 26.5 && f.t < 30.5 ? String(Math.max(0, 1 - Math.abs(f.t - 28.5) / 2)) : '0';
+  if (f.t > 56) endFlight(false);
+}
+function endFlight(force) {
+  const f = flight;
+  if (!f) return;
+  flight = null; scene.remove(f.g); if (fadeEl) fadeEl.style.opacity = '0';
+  if (force) return;
+  const [hx, hz] = f.to.hall;
+  P.x = hx + .5; P.z = hz + .5; P.y = ROAD_Y + 1; P.vx = P.vy = P.vz = 0; st.fallY = null;
+  toast(lang === 'en' ? `Welcome to ${apName(f.to)}!` : `${apName(f.to)}에 오신 것을 환영합니다!`, 3500);
+  [523, 659, 784].forEach((fr, i) => tone(fr, fr, .2, .07, 'triangle', null, i * .14));
+}
+// /tp incheon airport, /tp 제주공항, /tp gimpo airport
+CMDS.tpSt = CMDS.tp;
+CMDS.tp = arg => {
+  const a = (arg || '').trim(), A = /airport|공항|^icn$|^gmp$|^cju$/i.test(a) ? airportByName(a) || (/^(airport|공항)$/i.test(a) ? AIRPORTS[0] : null) : null;
+  if (A) { if (flight) endFlight(true); goTo(A.hall[0], ROAD_Y + 1, A.hall[1]); P.fly = false; return lang === 'en' ? `Whoosh! ${apName(A)}` : `${apName(A)}에 왔어요!`; }
+  return CMDS.tpSt(arg);
+};
+
 /* ---------- main loop ---------- */
 let last = performance.now(), frame = 0;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -9875,10 +10131,11 @@ function loop(now) {
     else if (driving && !dead) driveCar(dt);
     else if (passenger && !dead) rideSeat(dt);
     else if (subRide && !dead) rideTrain(dt);
+    else if (flight && !dead) rideFlight(dt);
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();
-    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateMoney(dt); rainbowRoad(dt); teslaScreen(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
+    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateMoney(dt); updateAirports(dt); rainbowRoad(dt); teslaScreen(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b); held.t = .22; } }
     updateMobs(dt); updatePets(dt); updateClones(dt); secretLife(dt); updateTNT(dt); updatePlanes(dt); updateCars(dt); updateEnd(dt); updateArrows(dt); updateBow(dt); mpTick(dt);
     if (dim === 'b' && frame % 30 === 0 && getBlock(0, OB_Y, 0) === AIR) nextOneBlock();
