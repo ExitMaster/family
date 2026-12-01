@@ -337,8 +337,12 @@ build on it, fly over it. The world saves in the browser.
 - **SRT**: a second high-speed line at z = 872 from **수서**: 수서, 동탄, 평택지제, 천안아산, 오송, 대전, 김천구미, 동대구,
   신경주, 울산, 부산, with purple station signs and SRT trains (purple noses, gold stripe) at the real SRT fares
   (수서→부산 ₩52,600). `/tp 수서` or `/tp srt 부산` takes you to an SRT platform (`/tp ktx 부산` for the KTX one).
+- **호남선**: two more high-speed lines branch off to 광주송정 and 목포 — **KTX 호남선** from 용산 (용산, 광명, 천안아산,
+  오송, 공주, 익산, 정읍, 광주송정, 나주, 목포; 용산→목포 ₩52,800) at z = 1384, and **SRT 호남선** from 수서 (수서, 동탄,
+  평택지제, 천안아산, 오송, 공주, 익산, 정읍, 광주송정, 나주, 목포; ₩47,300) at z = 1896. `/tp 광주송정`, `/tp ktx 목포`,
+  `/tp srt 목포`, `/tp ktx 용산`.
 - **고속버스 (express buses)**: the 고속버스터미널 by 고속터미널 station has doors, ticket counters and bays out the
-  back. There, `/고속버스 부산` (or 천안, 대전, 대구, 경주, 울산) buys a ticket at the real 우등 fare and you ride an express
+  back. There, `/고속버스 부산` (or 천안, 대전, 대구, 경주, 울산, and 광주 and 목포 on 호남고속도로) buys a ticket at the real 우등 fare and you ride an express
   coach down 경부고속도로, arriving in that city right by its KTX station.
 - **Landmarks by the stations**: next to each station that has one stands the real building — 롯데월드타워 (555 m of
   tapering glass with its crown) and Lotte World Mall by 잠실, the golden 63빌딩 by 여의도, 국회의사당 with its green

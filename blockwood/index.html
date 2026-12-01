@@ -7721,16 +7721,23 @@ function buildAirports(cx, cz, inC, set, at, fillUnder) {
 }
 /* ---------- KTX and SRT (고속열차): the high-speed lines ---------- */
 // Two elevated lines run east–west across the whole world, high over the roads and the highways, through the hills in
-// tunnels and over the sea on pillars: the KTX 경부선 at z = 360 from 서울 to 부산, and the SRT at z = 872 from 수서 to
-// 부산. Every 1024 blocks there's a station (then the line goes round its stations again): a wide deck with a
+// tunnels and over the sea on pillars: the KTX 경부선 at z = 360 from 서울 to 부산, the SRT at z = 872 from 수서 to
+// 부산, and the 호남선 to 광주송정 and 목포: KTX from 용산 at z = 1384 and SRT from 수서 at z = 1896. Every 1024 blocks there's a station (then the line goes round its stations again): a wide deck with a
 // platform each side under a canopy, and stairs down to the street at each end.
 const KTX_Z = 360, KTX_Y = ROAD_Y + 18, KTX_G = 1024, KTX_O = 40;
 const KTX_ST = [['서울', 'Seoul', 0], ['광명', 'Gwangmyeong', 8400], ['천안아산', 'Cheonan-Asan', 14100], ['오송', 'Osong', 18500], ['대전', 'Daejeon', 23700],
   ['김천구미', 'Gimcheon-Gumi', 33500], ['동대구', 'Dongdaegu', 43500], ['신경주', 'Singyeongju', 49300], ['울산', 'Ulsan', 53700], ['부산', 'Busan', 59800]]; // name, English, fare from 서울
 const SRT_ST = [['수서', 'Suseo', 0], ['동탄', 'Dongtan', 7000], ['평택지제', 'Pyeongtaek-Jije', 8400], ['천안아산', 'Cheonan-Asan', 10500], ['오송', 'Osong', 15700],
   ['대전', 'Daejeon', 21700], ['김천구미', 'Gimcheon-Gumi', 30900], ['동대구', 'Dongdaegu', 40400], ['신경주', 'Singyeongju', 46500], ['울산', 'Ulsan', 50600], ['부산', 'Busan', 52600]]; // fares from 수서
-const HSR = [{key: 'ktx', label: 'KTX', z: KTX_Z, st: KTX_ST, sign: '#0b3d91', stripe: 0x0b3d91, nose: 0xf3f5f7, seat: 0x0b3d91},
-  {key: 'srt', label: 'SRT', z: 872, st: SRT_ST, sign: '#5b2a86', stripe: 0xc9a227, nose: 0x5b2a86, seat: 0x5b2a86}];
+// 호남선: from 오송 the lines to 광주송정 and 목포 branch off, KTX from 용산 and SRT from 수서
+const KTXH_ST = [['용산', 'Yongsan', 0], ['광명', 'Gwangmyeong', 8400], ['천안아산', 'Cheonan-Asan', 14100], ['오송', 'Osong', 18500], ['공주', 'Gongju', 23500],
+  ['익산', 'Iksan', 31000], ['정읍', 'Jeongeup', 36000], ['광주송정', 'Gwangju-Songjeong', 46800], ['나주', 'Naju', 49300], ['목포', 'Mokpo', 52800]];
+const SRTH_ST = [['수서', 'Suseo', 0], ['동탄', 'Dongtan', 7000], ['평택지제', 'Pyeongtaek-Jije', 8400], ['천안아산', 'Cheonan-Asan', 10500], ['오송', 'Osong', 15700], ['공주', 'Gongju', 19800],
+  ['익산', 'Iksan', 26900], ['정읍', 'Jeongeup', 32100], ['광주송정', 'Gwangju-Songjeong', 40600], ['나주', 'Naju', 43200], ['목포', 'Mokpo', 47300]];
+const HSR = [{key: 'ktx', label: 'KTX', z: KTX_Z, st: KTX_ST, sign: '#0b3d91', stripe: 0x0b3d91, nose: 0xf3f5f7, seat: 0x0b3d91, phase: 0},
+  {key: 'srt', label: 'SRT', z: 872, st: SRT_ST, sign: '#5b2a86', stripe: 0xc9a227, nose: 0x5b2a86, seat: 0x5b2a86, phase: 9},
+  {key: 'ktxh', label: 'KTX', line: '호남선', z: 1384, st: KTXH_ST, sign: '#0b3d91', stripe: 0x0b3d91, nose: 0xf3f5f7, seat: 0x0b3d91, phase: 18},
+  {key: 'srth', label: 'SRT', line: '호남선', z: 1896, st: SRTH_ST, sign: '#5b2a86', stripe: 0xc9a227, nose: 0x5b2a86, seat: 0x5b2a86, phase: 27}];
 const hsrIdx = (L, m) => ((m % L.st.length) + L.st.length) % L.st.length;
 const hsrName = (L, m) => lang === 'en' ? L.st[hsrIdx(L, m)][1] : L.st[hsrIdx(L, m)][0] + '역';
 const ktxName = m => hsrName(HSR[0], m);
@@ -10377,7 +10384,7 @@ CMDS.tp = arg => {
   if (dim === 'o' && q) {
     let best = null;
     for (const L of HSR) {
-      if (pre && pre.toLowerCase() !== L.key) continue;
+      if (pre && pre.toLowerCase() !== L.label.toLowerCase()) continue;
       const i = L.st.findIndex(s => s[0] === q || s[1].toLowerCase() === q);
       if (i < 0) continue;
       const n = L.st.length, S = KTX_O + KTX_G * (Math.round((P.x - KTX_O - i * KTX_G) / (KTX_G * n)) * n + i), d = Math.abs(S - P.x) + Math.abs(L.z - P.z);
@@ -10406,7 +10413,7 @@ CMDS.tp = arg => {
 const KTX_DW = 15, KTX_TR = 22, KTX_T = KTX_DW + KTX_TR, KTX_L = 56;
 const ktxTrains = new Map();
 function ktxAt(L, dir, j, t) {
-  const tt = t + (dir > 0 ? 0 : KTX_T / 2) + (L.key === 'srt' ? 9 : 0), cyc = Math.floor(tt / KTX_T), p = tt - cyc * KTX_T, m = j + cyc;
+  const tt = t + (dir > 0 ? 0 : KTX_T / 2) + L.phase, cyc = Math.floor(tt / KTX_T), p = tt - cyc * KTX_T, m = j + cyc;
   const u = p < KTX_DW ? 0 : (p - KTX_DW) / KTX_TR, s = KTX_G * (1 - Math.cos(Math.PI * u)) / 2;
   return {a: KTX_O + dir * (KTX_G * m + s), st: dir * m, dwell: p < KTX_DW, p, cyc, v: p < KTX_DW ? 0 : KTX_G * Math.PI / 2 / KTX_TR * Math.sin(Math.PI * u)};
 }
@@ -10467,7 +10474,7 @@ function updateKTX(dt) {
       if (Math.abs(S - P.x) > 400) continue;
       const k = L.key + S + lang; ws.add(k);
       if (ktxSigns.has(k)) continue;
-      const grp = new THREE.Group(), m = Math.round((S - KTX_O) / KTX_G), tex = hangulTex(`${L.label} ${hsrName(L, m)}`, L.sign, 768, 128);
+      const grp = new THREE.Group(), m = Math.round((S - KTX_O) / KTX_G), tex = hangulTex(`${L.label}${L.line ? ' ' + (lang === 'en' ? 'Honam' : L.line) : ''} ${hsrName(L, m)}`, L.sign, 768, 128);
       for (const [x, y, z, ry, w] of [[S, KTX_Y + 5.5, L.z + 8.97, Math.PI, 8], [S, KTX_Y + 5.5, L.z - 7.97, 0, 8], [S - 20, KTX_Y + 5.5, L.z + 8.97, Math.PI, 8], [S + 20, KTX_Y + 5.5, L.z - 7.97, 0, 8],
         [S + 31 + (KTX_Y - ROAD_Y), ROAD_Y + 3.5, L.z + 9.1, 0, 6], [S - 31 - (KTX_Y - ROAD_Y), ROAD_Y + 3.5, L.z - 9.1, Math.PI, 6]]) {
         const s = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.4), new THREE.MeshBasicMaterial({map: tex, side: THREE.DoubleSide})); s.position.set(x, y, z); s.rotation.y = ry; grp.add(s);
@@ -10531,7 +10538,8 @@ function rideKTX(dt) {
 /* ---------- 고속버스: express buses from the 고속버스터미널 ---------- */
 // At a 고속버스터미널 (센트럴시티, by 고속터미널 station), /고속버스 부산 buys a ticket (real 우등 fares) and you ride an
 // express coach down 경부고속도로 with the traffic, then arrive in that city by its KTX station.
-const COACH_DEST = [['천안', 'Cheonan', 2, 9800], ['대전', 'Daejeon', 4, 15600], ['대구', 'Daegu', 6, 27300], ['경주', 'Gyeongju', 7, 30900], ['울산', 'Ulsan', 8, 32500], ['부산', 'Busan', 9, 34200]]; // name, English, KTX station, fare
+const COACH_DEST = [['천안', 'Cheonan', 2, 9800], ['대전', 'Daejeon', 4, 15600], ['대구', 'Daegu', 6, 27300], ['경주', 'Gyeongju', 7, 30900], ['울산', 'Ulsan', 8, 32500], ['부산', 'Busan', 9, 34200],
+  ['광주', 'Gwangju', 7, 25100, 2], ['목포', 'Mokpo', 9, 30800, 2]]; // name, English, station, fare, line (KTX 경부선, or 2 for the 호남선)
 function makeCoach() { // a long white express coach with a red stripe
   const g = new THREE.Group(), M = (k, c) => cMat('coach' + k, () => new THREE.MeshLambertMaterial({color: c}));
   const b = (m, sx, sy, sz, x, y, z) => { const o = new THREE.Mesh(boxG, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); g.add(o); };
@@ -10562,13 +10570,13 @@ function rideCoach(dt) {
   if (!fadeEl) { fadeEl = document.createElement('div'); fadeEl.style.cssText = 'position:fixed;inset:0;background:#fff;pointer-events:none;opacity:0;z-index:5'; document.body.append(fadeEl); }
   fadeEl.style.opacity = c.t < 2 ? String(1 - c.t / 2) : c.t > 26 ? String(Math.min(1, (c.t - 26) / 2)) : '0';
   const name = lang === 'en' ? c.d[1] : c.d[0];
-  if (c.t > 2.5 && !c.said.a) { c.said.a = 1; toast(lang === 'en' ? `🚌 Express bus to ${name} on 경부고속도로. Sit back and enjoy the ride` : `🚌 ${name}행 고속버스가 경부고속도로를 달려요`, 3500); }
+  if (c.t > 2.5 && !c.said.a) { c.said.a = 1; { const road = c.d[4] ? '호남고속도로' : '경부고속도로'; toast(lang === 'en' ? `🚌 Express bus to ${name} on ${road}. Sit back and enjoy the ride` : `🚌 ${name}행 고속버스가 ${road}를 달려요`, 3500); } }
   if (c.t > 28) { // arrive by that city's KTX station
     scene.remove(c.g); coach = null;
-    const m = c.d[2], S = KTX_O + KTX_G * (Math.round((P.x - KTX_O - m * KTX_G) / (KTX_G * KTX_ST.length)) * KTX_ST.length + m);
-    goTo(S + 31 + (KTX_Y - ROAD_Y) + 3, NaN, KTX_Z + 12); P.fly = false;
+    const L = HSR[c.d[4] || 0], n = L.st.length, m = c.d[2], S = KTX_O + KTX_G * (Math.round((P.x - KTX_O - m * KTX_G) / (KTX_G * n)) * n + m);
+    goTo(S + 31 + (KTX_Y - ROAD_Y) + 3, NaN, L.z + 12); P.fly = false;
     setTimeout(() => { if (fadeEl) fadeEl.style.opacity = '0'; }, 400);
-    toast(lang === 'en' ? `Welcome to ${name}! The KTX station is right here` : `${name}에 도착했어요! 바로 옆이 KTX ${ktxName(m)}이에요`, 3500);
+    toast(lang === 'en' ? `Welcome to ${name}! The KTX station is right here` : `${name}에 도착했어요! 바로 옆이 KTX ${hsrName(L, m)}이에요`, 3500);
   }
 }
 
