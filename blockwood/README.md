@@ -346,7 +346,7 @@ build on it, fly over it. The world saves in the browser.
   **ITX-청춘** from 용산 to 춘천 (용산, 왕십리, 청량리, 상봉, 퇴계원, 평내호평, 청평, 가평, 남춘천, 춘천; ₩8,300), slower, in
   teal, at z = 2920. `/tp 강릉`, `/tp itx 춘천`.
 - **공항철도 (AREX)** from 서울역 to 인천공항 in light blue: 서울역, 공덕, 홍대입구, 디지털미디어시티, 마곡나루, 김포공항,
-  계양, 검암, 청라국제도시, 영종, 운서, 공항화물청사, 인천공항1터미널, 인천공항2터미널 (서울역→인천공항1터미널 ₩4,750),
+  계양, 검암, 청라국제도시, 영종, 운서, 공항화물청사, 인천공항1터미널, 인천공항2터미널 (서울역→인천공항1터미널 ₩4,750; both 인천공항 stations are at the airport),
   on a raised line at z = -130. Its 인천공항1터미널 station stands right over the 인천국제공항 parking lot by the terminal,
   with stairs down. Real transfers at 서울역 (1호선, KTX), 홍대입구 (2호선), 마곡나루 and 김포공항 (9호선).
   `/tp 인천공항1터미널`, `/tp arex 서울역`.
@@ -359,6 +359,11 @@ build on it, fly over it. The world saves in the browser.
   red-brick 서울역, 코엑스 and the Trade Tower by 삼성, the Olympic Stadium by 종합운동장, 평화의문 by 올림픽공원,
   N서울타워 on 남산 by 충무로, 센트럴시티 by 고속터미널, 판교 테크노밸리, 인천 차이나타운, the SKY-L65 towers by 청량리,
   Samsung Town by 강남, 아이파크몰 by 용산, and 메이플자이 (201동–206동) by 반포. `/tp 잠실` and look up!
+- **More jobs**: `/job taxi` gives you an orange 택시 with a TAXI sign (or uses the car you're in): drive to the
+  waving passenger, stop, take them to their road address and get the meter fare (from ₩4,800, sometimes a tip), then
+  the next one. `/job bus` puts you in a city bus on its route: stop at the next four bus stops (₩3,000 each, ₩10,000
+  bonus at the end). `/job pilot` at an airport puts you in a little jet on the runway: fly to the other airport and
+  land on its runway (₩150,000 to 김포, ₩600,000 to or from 제주). `/job quit` stops.
 - **Seoul road names**: every road is named after a real Seoul road (테헤란로, 강남대로, 세종대로…), with blue
   street-name signs at the crossings, and the info line shows your road address, like 📍 도산대로 33.
 - **Top speed**: Teslas (and other cars without a top speed of their own) go up to about 200 km/h now, and the

@@ -319,7 +319,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Backpack</dt><dd><kbd>E</kbd> opens your inventory and crafting</dd>
       <dt>Eat</dt><dd>Right click while holding food (Survival)</dd>
       <dt>Villagers</dt><dd>Right click a villager to trade for emeralds (Survival)</dd>
-      <dt>Money</dt><dd><code>/money</code> shows your ₩. <code>/job</code> gives you a delivery, <code>/buy</code> and <code>/sell</code> at a store, <code>/buy car tesla model y l</code>, <code>/pay NAME 5000</code></dd>
+      <dt>Money</dt><dd><code>/money</code> shows your ₩. <code>/job</code> gives you a delivery, <code>/job taxi</code>, <code>/job bus</code>, <code>/job pilot</code> (at an airport), <code>/buy</code> and <code>/sell</code> at a store, <code>/buy car tesla model y l</code>, <code>/pay NAME 5000</code></dd>
       <dt>KTX · SRT · ITX</dt><dd><code>/tp ktx 서울</code>, <code>/tp 수서</code> (SRT), <code>/tp 강릉</code>, <code>/tp itx 춘천</code>, <code>/tp 인천공항1터미널</code> (공항철도). 환승 gates on the platforms take you to the other lines at real transfer stations, wait on the platform and right-click the train. Each stretch is paid as it leaves; <kbd>Shift</kbd> gets off at a station</dd>
       <dt>Express bus</dt><dd>At the 고속버스터미널 (<code>/tp 고속터미널</code>), <code>/고속버스 부산</code> buys a ticket down 경부고속도로</dd>
       <dt>Airport</dt><dd><code>/tp incheon airport</code>, then <code>/flight jeju</code> (or 김포) buys a ticket and flies you there</dd>
@@ -7750,14 +7750,19 @@ const HSR = [{key: 'ktx', label: 'KTX', z: KTX_Z, st: KTX_ST, sign: '#0b3d91', s
   {key: 'srth', label: 'SRT', line: '호남선', z: 1896, st: SRTH_ST, sign: '#5b2a86', stripe: 0xc9a227, nose: 0x5b2a86, seat: 0x5b2a86, phase: 27},
   {key: 'ktxg', label: 'KTX', line: '강릉선', z: 2408, st: KTXG_ST, sign: '#0b3d91', stripe: 0x0b3d91, nose: 0xf3f5f7, seat: 0x0b3d91, phase: 5},
   {key: 'itx', label: 'ITX-청춘', z: 2920, st: ITX_ST, sign: '#00857f', stripe: 0x2fbfa8, nose: 0x00857f, seat: 0x2fbfa8, phase: 14, tr: 32, min: 1000},
-  {key: 'arex', label: 'AREX', line: '공항철도', z: -130, o: -1180 - 12 * KTX_G, st: AREX_ST, sign: '#0090d2', stripe: 0x0090d2, nose: 0xe9f4fb, seat: 0x0090d2, phase: 23, tr: 28, min: 500}];
+  {key: 'arex', label: 'AREX', line: '공항철도', z: -130, o: -1180 - 12 * KTX_G, st: AREX_ST, sign: '#0090d2', stripe: 0x0090d2, nose: 0xe9f4fb, seat: 0x0090d2, phase: 23, tr: 28, min: 500,
+    gaps: [...Array(12).fill(KTX_G), 180, KTX_G]}]; // 인천공항2터미널 is just along from 1터미널, at the airport too
+for (const L of HSR) { const g = L.gaps || L.st.map(() => KTX_G); L.pre = [0]; for (let i = 1; i < g.length; i++) L.pre.push(L.pre[i - 1] + g[i - 1]); L.cycle = g.reduce((a, b) => a + b, 0); }
 const hsrIdx = (L, m) => ((m % L.st.length) + L.st.length) % L.st.length;
 const hsrName = (L, m) => { const [ko, en] = L.st[hsrIdx(L, m)]; return lang === 'en' ? en : /역$/.test(ko) ? ko : ko + '역'; };
 const ktxName = m => hsrName(HSR[0], m);
 const ktxStation = x => KTX_O + KTX_G * Math.round((x - KTX_O) / KTX_G);
 const hsrO = L => L.o ?? KTX_O; // where the line's station number 0 is
-const hsrStation = (L, x) => hsrO(L) + KTX_G * Math.round((x - hsrO(L)) / KTX_G);
-const hsrNearest = (L, i, x) => { const n = L.st.length, O = hsrO(L); return O + KTX_G * (Math.round((x - O - i * KTX_G) / (KTX_G * n)) * n + i); }; // the nearest station number i
+// where station number i is: every 1024 blocks, unless the line says otherwise (L.gaps)
+function hsrPos(L, i) { const n = L.st.length, c = Math.floor(i / n), r = i - c * n; return hsrO(L) + c * L.cycle + L.pre[r]; }
+function hsrIdxNear(L, x) { const i0 = Math.round((x - hsrO(L)) / (L.cycle / L.st.length)); let best = i0; for (let i = i0 - 2; i <= i0 + 2; i++) if (Math.abs(hsrPos(L, i) - x) < Math.abs(hsrPos(L, best) - x)) best = i; return best; }
+const hsrStation = (L, x) => hsrPos(L, hsrIdxNear(L, x));
+const hsrNearest = (L, i, x) => hsrO(L) + Math.round((x - hsrO(L) - L.pre[i]) / L.cycle) * L.cycle + L.pre[i]; // the nearest station number i
 const ktxTrack = dir => dir > 0 ? 3 : -2;   // the middle of each track, across from the line
 const ktxPlat = dir => dir > 0 ? 6.5 : -5.5; // and of its platform
 function buildKTX(cx, cz, inC, set, fillUnder) {
@@ -9925,7 +9930,7 @@ function addrLine() {
     if (dim !== 'o') return '';
     const ap = airportAt(P.x, P.z);
     if (ap) return `  · ✈ ${apName(ap)}`;
-    { const L = ktxRide ? ktxRide.L : HSR.find(L => Math.abs(P.z - L.z) <= 10 && P.y > KTX_Y && Math.abs(P.x - hsrStation(L, P.x)) <= 30); if (L) return `  · 🚄 ${L.label} ${hsrName(L, Math.round((P.x - hsrO(L)) / KTX_G))}`; }
+    { const L = ktxRide ? ktxRide.L : HSR.find(L => Math.abs(P.z - L.z) <= 10 && P.y > KTX_Y && Math.abs(P.x - hsrStation(L, P.x)) <= 30); if (L) return `  · 🚄 ${L.label} ${hsrName(L, hsrIdxNear(L, P.x))}`; }
     for (const axis of ['x', 'z']) { // underground in a station or on a train
       const across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z, L = subLine(across), Y = SUB[axis].y;
       if (Math.abs(across - L) <= 7 && P.y > Y && P.y < Y + 7) return `  · 🚇 ${subLabel(axis, L)}${Math.abs(along - subStation(along)) <= 14 ? ' ' + subName(axis, L, Math.round((subStation(along) - SUB_O) / SUB_ST)) : ''}`;
@@ -10178,8 +10183,13 @@ CMDS.pay = CMDS['송금'] = a => {
 // 배달 알바: a delivery job. Take the food to the address before the time's up; late deliveries get half
 const MENU = [['치킨', 'fried chicken'], ['피자', 'pizza'], ['짜장면', 'jajangmyeon'], ['떡볶이', 'tteokbokki'], ['족발', 'jokbal'], ['김밥', 'kimbap'], ['햄버거', 'burgers']];
 CMDS.job = CMDS.delivery = CMDS['배달'] = CMDS['알바'] = a => {
-  if (/^(quit|stop|cancel)$/i.test((a || '').trim())) { if (!job) return 'You have no delivery'; job = null; updateInfo(); return 'Delivery cancelled'; }
-  if (job) return `🛵 You're delivering ${job.food} to ${job.addr} (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m)`;
+  const q = (a || '').trim().toLowerCase();
+  if (/^(quit|stop|cancel|그만)$/i.test(q)) { if (!job) return 'You have no job right now'; endJob(); return 'Job finished'; }
+  if (job) return job.kind && job.kind !== 'delivery' ? `${job.label} (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m). /job quit to stop` : `🛵 You're delivering ${job.food} to ${job.addr} (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m)`;
+  if (/^(taxi|택시)/.test(q)) return startTaxi();
+  if (/^(bus|버스)/.test(q)) return startBusJob();
+  if (/^(pilot|plane|비행기|조종사|파일럿)/.test(q)) return startPilot(q.replace(/^\S+\s*/, ''));
+  if (q && !/^(delivery|배달)/.test(q)) return 'Jobs: /job (배달 delivery), /job taxi, /job bus, /job pilot';
   if (dim !== 'o') return 'Delivery jobs are in the big world';
   for (let k = 0; k < 300; k++) {
     const axis = Math.random() < .5 ? 'x' : 'z', across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z;
@@ -10196,6 +10206,10 @@ CMDS.job = CMDS.delivery = CMDS['배달'] = CMDS['알바'] = a => {
 };
 function jobLine() {
   if (!job) return '';
+  if (job.kind && job.kind !== 'delivery') {
+    const dx = job.x - P.x, dz = job.z - P.z; let rel = Math.atan2(-dx, -dz) - P.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+    return `\n${job.label} ${['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][((Math.round(rel / (Math.PI / 4)) % 8) + 8) % 8]} ${Math.round(Math.hypot(dx, dz))} m`;
+  }
   const dx = job.x - P.x, dz = job.z - P.z, d = Math.hypot(dx, dz);
   let rel = Math.atan2(-dx, -dz) - P.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
   const arrow = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][((Math.round(rel / (Math.PI / 4)) % 8) + 8) % 8];
@@ -10207,7 +10221,8 @@ function updateMoney(dt) {
   const h = (6 + tod * 24) % 24;
   if (prevHour !== null && prevHour < 7 && h >= 7 && !dead) addWon(10000, '☀️ Good morning! 용돈');
   prevHour = h;
-  if (job) {
+  updateJobs(dt);
+  if (job && (!job.kind || job.kind === 'delivery')) {
     job.t -= dt;
     if (Math.hypot(job.x - P.x, job.z - P.z) < 6 && Math.abs(P.y - job.y) < 6) {
       const late = job.t < 0, pay = late ? Math.round(job.pay / 200) * 100 : job.pay, food = job.food;
@@ -10405,8 +10420,8 @@ const KTX_DW = 15, KTX_TR = 22, KTX_T = KTX_DW + KTX_TR, KTX_L = 56;
 const ktxTrains = new Map();
 function ktxAt(L, dir, j, t) {
   const TR = L.tr || KTX_TR, T = KTX_DW + TR, tt = t + (dir > 0 ? 0 : T / 2) + L.phase, cyc = Math.floor(tt / T), p = tt - cyc * T, m = j + cyc;
-  const u = p < KTX_DW ? 0 : (p - KTX_DW) / TR, s = KTX_G * (1 - Math.cos(Math.PI * u)) / 2;
-  return {a: hsrO(L) + dir * (KTX_G * m + s), st: dir * m, dwell: p < KTX_DW, p, cyc, v: p < KTX_DW ? 0 : KTX_G * Math.PI / 2 / TR * Math.sin(Math.PI * u)};
+  const u = p < KTX_DW ? 0 : (p - KTX_DW) / TR, a0 = hsrPos(L, dir * m), a1 = hsrPos(L, dir * m + dir), gap = Math.abs(a1 - a0);
+  return {a: a0 + (a1 - a0) * (1 - Math.cos(Math.PI * u)) / 2, st: dir * m, dwell: p < KTX_DW, p, cyc, v: p < KTX_DW ? 0 : gap * Math.PI / 2 / TR * Math.sin(Math.PI * u)};
 }
 function makeKTX(L, dir) {
   const g = new THREE.Group(), M = (k, c, basic) => cMat('hsr' + k, () => basic ? new THREE.MeshBasicMaterial({color: c}) : new THREE.MeshLambertMaterial({color: c}));
@@ -10439,7 +10454,7 @@ function updateKTX(dt) {
   if (dim === 'o') for (const L of HSR) {
     if (Math.abs(P.z - L.z) > 220) continue;
     for (const dir of [1, -1]) {
-      const cyc = ktxAt(L, dir, 0, t).cyc, m0 = Math.round(dir * (P.x - hsrO(L)) / KTX_G);
+      const cyc = ktxAt(L, dir, 0, t).cyc, m0 = dir * hsrIdxNear(L, P.x);
       for (let m = m0 - 1; m <= m0 + 1; m++) {
         const j = m - cyc, k = L.key + dir + '_' + j, tr = ktxAt(L, dir, j, t);
         if (Math.abs(tr.a - P.x) > 400) continue;
@@ -10461,11 +10476,11 @@ function updateKTX(dt) {
   if ((ktxSignT -= dt) <= 0) {
     ktxSignT = 1.5;
     const ws = new Set();
-    if (dim === 'o') for (const L of HSR) if (Math.abs(P.z - L.z) < 300) for (let S = hsrStation(L, P.x) - KTX_G; S <= P.x + KTX_G; S += KTX_G) {
+    if (dim === 'o') for (const L of HSR) if (Math.abs(P.z - L.z) < 300) for (let i = hsrIdxNear(L, P.x) - 1, S = hsrPos(L, i); i <= hsrIdxNear(L, P.x) + 1; i++, S = hsrPos(L, i)) {
       if (Math.abs(S - P.x) > 400) continue;
       const k = L.key + S + lang; ws.add(k);
       if (ktxSigns.has(k)) continue;
-      const grp = new THREE.Group(), m = Math.round((S - hsrO(L)) / KTX_G), tex = hangulTex(`${lineLabel({kind: 'hsr', L})} ${hsrName(L, m)}`, L.sign, 768, 128);
+      const grp = new THREE.Group(), m = i, tex = hangulTex(`${lineLabel({kind: 'hsr', L})} ${hsrName(L, m)}`, L.sign, 768, 128);
       for (const [x, y, z, ry, w] of [[S, KTX_Y + 5.5, L.z + 8.97, Math.PI, 8], [S, KTX_Y + 5.5, L.z - 7.97, 0, 8], [S - 20, KTX_Y + 5.5, L.z + 8.97, Math.PI, 8], [S + 20, KTX_Y + 5.5, L.z - 7.97, 0, 8],
         [S + 31 + (KTX_Y - ROAD_Y), ROAD_Y + 3.5, L.z + 9.1, 0, 6], [S - 31 - (KTX_Y - ROAD_Y), ROAD_Y + 3.5, L.z - 9.1, Math.PI, 6]]) {
         const s = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.4), new THREE.MeshBasicMaterial({map: tex, side: THREE.DoubleSide})); s.position.set(x, y, z); s.rotation.y = ry; grp.add(s);
@@ -10505,7 +10520,7 @@ function leaveKTX(force) {
   const tr = ktxAt(o.L, o.dir, o.j, serverNow() / 1000);
   if (!tr.dwell) { toast(lang === 'en' ? 'The doors are closed: wait for the next station' : '문이 닫혔어요. 다음 역에서 내리세요', 1800); return; }
   ktxRide = null; $('#bExit').hidden = true;
-  const S = hsrO(o.L) + KTX_G * tr.st;
+  const S = hsrPos(o.L, tr.st);
   P.x = Math.max(S - 26, Math.min(S + 26, tr.a + r.off)); P.z = o.L.z + ktxPlat(o.dir); P.y = KTX_Y + 2.05; P.vx = P.vy = P.vz = 0; st.fallY = null;
   toast(lang === 'en' ? `You got off at ${hsrName(o.L, tr.st)}` : `${hsrName(o.L, tr.st)}에서 내렸어요`, 2000);
 }
@@ -10583,6 +10598,118 @@ function updateTransfers(dt) {
   xferT = .15;
   for (const m of [subSigns, ktxSigns]) for (const g of m.values()) if (g && g.userData.doors) for (const d of g.userData.doors)
     if (Math.abs(P.x - d.x) < .9 && Math.abs(P.z - d.z) < .9 && Math.abs(P.y - d.y) < 1.5) { xferCool = 2; goTransfer(d.t, d.key); return; }
+}
+
+/* ---------- more jobs: taxi driver, bus driver, pilot ---------- */
+// /job taxi: you get an orange 택시 (or use the car you're in); pick up the waving passenger, drive them to their
+// address and get the meter fare (₩4,800 to start), then the next one. /job bus: you drive a Seoul city bus along
+// its route, stopping at the next four bus stops (₩3,000 a stop and a bonus at the end). /job pilot: at an airport,
+// fly a little jet to the other airport and land on its runway (₩150,000 to 김포, ₩600,000 to 제주).
+function spawnJobCar(key, color) {
+  const r = roadPointNear(P.x, P.z, ''), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), dir = (r.axis === 'x' ? fx : fz) >= 0 ? 1 : -1;
+  const along = r.axis === 'x' ? P.x : P.z, across = r.line + LANE[r.axis][dir > 0 ? 0 : 1], mi = MODELS.findIndex(m => m.key === key || m.name === key);
+  const x = r.axis === 'x' ? along : across, z = r.axis === 'x' ? across : along;
+  const c = addCar(x, roadH(r.axis, r.line, Math.floor(along)) + 1, z, laneYaw(r.axis, dir), color, false, 0, Math.max(0, mi));
+  c.jobCar = true; enterCar(c);
+  return c;
+}
+function taxiSign(c) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(.9, .32), new THREE.MeshBasicMaterial({map: hangulTex('TAXI', '#f2b705', 256, 96), side: THREE.DoubleSide}));
+  m.position.set(0, c.m.Ht + .22, 0); m.rotation.y = Math.PI / 2; c.g.add(m);
+}
+// a road spot some way off, on the pavement edge
+function roadSpot(min, max) {
+  for (let k = 0; k < 200; k++) {
+    const axis = Math.random() < .5 ? 'x' : 'z', across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z;
+    const line = nearLine(across + (Math.random() - .5) * max * 2), a = along + (Math.random() - .5) * max * 2, side = Math.random() < .5 ? 1 : -1;
+    if (Math.abs(a - nearLine(a)) < 10 || airportAt(axis === 'x' ? a : line, axis === 'x' ? line : a, 20) || heightAt(axis === 'x' ? a : line, axis === 'x' ? line : a) <= WATER) continue;
+    const ac = line + (side > 0 ? 3.5 : -2.5), x = axis === 'x' ? a : ac, z = axis === 'x' ? ac : a, d = Math.hypot(x - P.x, z - P.z);
+    if (d >= min && d <= max) return {axis, line, a, side, x, z, y: roadH(axis, line, Math.floor(a)) + 1, addr: roadAddr(axis, line, a, ac)};
+  }
+  return null;
+}
+function nextTaxiFare() {
+  const s = roadSpot(60, 220);
+  if (!s) return false;
+  const p = makePed(s.axis, s.line, s.side, s.a, 1); p.g.position.set(s.x, s.y, s.z);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .5), new THREE.MeshBasicMaterial({map: hangulTex('🚕 택시!', '#f2b705', 256, 96), side: THREE.DoubleSide})); sign.position.set(0, 2.6, 0); p.g.add(sign);
+  Object.assign(job, {stage: 'pickup', x: s.x, z: s.z, y: s.y, ped: p, addr: s.addr, label: lang === 'en' ? `🚕 Pick up the passenger at ${s.addr}` : `🚕 손님 태우기: ${s.addr}`});
+  toast(lang === 'en' ? `🚕 Someone's waving for a taxi at ${s.addr}` : `🚕 ${s.addr}에서 손님이 택시를 불렀어요`, 3000);
+  return true;
+}
+function startTaxi() {
+  if (dim !== 'o') return 'Taxis drive in the big world';
+  if (!driving) { const c = spawnJobCar('Hyundai Sonata', 9); taxiSign(c); }
+  job = {kind: 'taxi'};
+  if (!nextTaxiFare()) { job = null; return 'No passengers around here. Try near the roads'; }
+  return null;
+}
+function startBusJob() {
+  if (dim !== 'o') return 'Buses drive in the big world';
+  if (!driving || !driving.m.city) { const r = roadPointNear(P.x, P.z, ''), br = busRoute(r.axis, r.line); const c = spawnJobCar('citybus', br.color); busSigns(c, r.axis, r.line); }
+  const c = driving, r = roadPointNear(c.x, c.z, ''), fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), dir = (r.axis === 'x' ? fx : fz) >= 0 ? 1 : -1, along = r.axis === 'x' ? c.x : c.z;
+  const stops = [];
+  for (let s = ROAD_O + BUS_OFF + ROAD_G * (dir > 0 ? Math.ceil((along + 10 - ROAD_O - BUS_OFF) / ROAD_G) : Math.floor((along - 10 - ROAD_O - BUS_OFF) / ROAD_G)); stops.length < 4 && Math.abs(s - along) < 2000; s += dir * ROAD_G) if (busStopAt(r.axis, r.line, s)) stops.push(s);
+  if (!stops.length) return 'No bus stops ahead on this road';
+  job = {kind: 'bus', axis: r.axis, line: r.line, dir, stops, i: 0, route: busRoute(r.axis, r.line).no};
+  busTarget();
+  toast(lang === 'en' ? `🚌 You're driving bus ${job.route}! Stop at the next ${stops.length} bus stops` : `🚌 ${job.route}번 버스 운전 시작! 다음 정류장 ${stops.length}곳에 서세요`, 3500);
+  return null;
+}
+function busTarget() {
+  const s = job.stops[job.i], ac = job.line + LANE[job.axis][job.dir > 0 ? 0 : 1];
+  job.x = job.axis === 'x' ? s : ac; job.z = job.axis === 'x' ? ac : s; job.y = roadH(job.axis, job.line, s) + 1;
+  job.label = lang === 'en' ? `🚌 Bus ${job.route}: stop ${job.i + 1}/${job.stops.length} · ${roadName(job.axis, job.line)}` : `🚌 ${job.route}번: 정류장 ${job.i + 1}/${job.stops.length} · ${roadName(job.axis, job.line)}`;
+}
+const PILOT_PAY = {gmp: 150000, cju: 600000, icn: 150000};
+function startPilot(q) {
+  const A = dim === 'o' ? airportAt(P.x, P.z, 10) : null;
+  if (!A) return 'Pilots start at an airport: /tp incheon airport';
+  const B = (q && airportByName(q)) || AIRPORTS.find(b => b !== A && (A.key !== 'icn' || b.key === 'gmp')) || AIRPORTS.find(b => b !== A);
+  if (B === A) return `You're already at ${apName(A)}`;
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat();
+  const pl = addPlane(A.rwX0 + 16, ROAD_Y + 1, A.rwZ, -Math.PI / 2);
+  for (const ch of pl.g.children) if (ch !== pl.prop) ch.visible = false; // dressed as a little airliner
+  pl.prop.visible = false;
+  const jet = makeAirliner(LIVERIES[AIRPORTS.indexOf(B) % 4]); jet.scale.setScalar(.22); jet.rotation.y = Math.PI / 2; jet.position.y = .8; pl.g.add(jet);
+  board(pl);
+  const pay = (A.key === 'cju' || B.key === 'cju') ? 600000 : PILOT_PAY[B.key];
+  job = {kind: 'pilot', to: B, plane: pl, pay, x: (B.rwX0 + B.rwX1) / 2, z: B.rwZ, y: ROAD_Y + 1, label: lang === 'en' ? `✈ Fly to ${apName(B)} and land on its runway` : `✈ ${apName(B)}까지 비행해서 활주로에 착륙하세요`};
+  toast(lang === 'en' ? `✈ Captain! Take off and fly to ${apName(B)} (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m). W speeds up, arrows steer` : `✈ 기장님! ${apName(B)}까지 비행하세요 (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m). W 가속, 방향키 조종`, 4500);
+  return null;
+}
+function endJob() { if (job && job.ped) scene.remove(job.ped.g); job = null; updateInfo(); }
+function updateJobs(dt) {
+  if (!job || job.kind === 'delivery' || !job.kind) return;
+  const near = (r, v) => Math.hypot(job.x - (driving ? driving.x : P.x), job.z - (driving ? driving.z : P.z)) < r && (!driving || Math.abs(driving.speed) < v);
+  if (job.kind === 'taxi' && driving) {
+    if (job.stage === 'pickup' && near(6, 1.2)) {
+      scene.remove(job.ped.g); job.ped = null;
+      const s = roadSpot(220, 650);
+      if (!s) { endJob(); return; }
+      Object.assign(job, {stage: 'ride', from: [job.x, job.z], x: s.x, z: s.z, y: s.y, addr: s.addr, label: lang === 'en' ? `🚕 Take the passenger to ${s.addr}` : `🚕 손님 목적지: ${s.addr}`});
+      toast(lang === 'en' ? `"${s.addr}, please!"` : `"${s.addr}로 가주세요!"`, 3000); tone(700, 900, .1, .05, 'sine');
+    } else if (job.stage === 'ride' && near(8, 1.2)) {
+      const d = Math.hypot(job.x - job.from[0], job.z - job.from[1]), fare = 4800 + 100 * Math.floor(d / 40), tip = Math.random() < .4 ? 1000 * (1 + Math.floor(Math.random() * 3)) : 0;
+      addWon(fare + tip, lang === 'en' ? `🚕 Fare${tip ? ' and a tip' : ''}! "Thank you!"` : `🚕 택시 요금${tip ? ' + 팁' : ''}! "감사합니다!"`);
+      if (!nextTaxiFare()) { endJob(); return; }
+    }
+  }
+  if (!job) return;
+  if (job.kind === 'bus' && driving && driving.m.city && near(7, 1)) {
+    const n = 2 + Math.floor(Math.random() * 6);
+    addWon(3000, lang === 'en' ? `🚌 Stop ${job.i + 1}: ${n} passengers got on` : `🚌 정류장 ${job.i + 1}: 승객 ${n}명 탑승`);
+    tone(1046, 1046, .1, .05, 'sine'); tone(784, 784, .12, .05, 'sine', null, .12);
+    if (++job.i >= job.stops.length) { addWon(10000, lang === 'en' ? '🚌 Route finished! Bonus' : '🚌 운행 완료! 보너스'); endJob(); return; }
+    busTarget();
+  }
+  if (!job) return;
+  if (job.kind === 'pilot' && riding === job.plane) {
+    const pl = riding, B = job.to;
+    if (pl.x >= B.rwX0 && pl.x <= B.rwX1 && Math.abs(pl.z - B.rwZ) <= 13 && pl.speed < 8 && planeHits(pl.x, pl.y - .08, pl.z)) {
+      const pay = job.pay; endJob(); addWon(pay, lang === 'en' ? `✈ Smooth landing at ${apName(B)}, captain!` : `✈ ${apName(B)} 착륙 성공! 기장님 수고하셨어요`);
+    }
+  }
 }
 
 /* ---------- 고속버스: express buses from the 고속버스터미널 ---------- */
