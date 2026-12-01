@@ -328,6 +328,15 @@ build on it, fly over it. The world saves in the browser.
   `/tp incheon airport` (or 김포공항, 제주공항) takes you to the terminal; there, `/flight jeju` buys a ticket (₩89,000
   to Jeju, ₩55,000 to Gimpo) and you fly: takeoff roll, climbing into the clouds, the descent, touchdown and the
   arrivals hall at the other end.
+- **KTX (고속열차)**: an elevated high-speed line runs east–west across the world at z = 360, over the roads and
+  highways, through the hills and over the sea, with a station every 1024 blocks — 서울, 광명, 천안아산, 오송, 대전,
+  김천구미, 동대구, 신경주, 울산, 부산 (then round again). Each has platforms under a canopy and stairs down to the street.
+  White-and-blue KTX-산천 trains run on a timetable at up to about 300 km/h; right-click one on the platform to ride.
+  Each stretch costs the real fare difference (서울→부산 ₩59,800 in all), paid as the train leaves a station.
+  `/tp ktx 서울` (or `/tp 대전`, `/tp 부산`) takes you to a KTX platform.
+- **고속버스 (express buses)**: the 고속버스터미널 by 고속터미널 station has doors, ticket counters and bays out the
+  back. There, `/고속버스 부산` (or 천안, 대전, 대구, 경주, 울산) buys a ticket at the real 우등 fare and you ride an express
+  coach down 경부고속도로, arriving in that city right by its KTX station.
 - **Landmarks by the stations**: next to each station that has one stands the real building — 롯데월드타워 (555 m of
   tapering glass with its crown) and Lotte World Mall by 잠실, the golden 63빌딩 by 여의도, 국회의사당 with its green
   dome, the glass wave of 서울시청 with the old one in front, 경복궁 with 광화문 and 근정전, the silver DDP, the old
