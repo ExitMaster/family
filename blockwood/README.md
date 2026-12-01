@@ -334,6 +334,9 @@ build on it, fly over it. The world saves in the browser.
   White-and-blue KTX-산천 trains run on a timetable at up to about 300 km/h; right-click one on the platform to ride.
   Each stretch costs the real fare difference (서울→부산 ₩59,800 in all), paid as the train leaves a station.
   `/tp ktx 서울` (or `/tp 대전`, `/tp 부산`) takes you to a KTX platform.
+- **SRT**: a second high-speed line at z = 872 from **수서**: 수서, 동탄, 평택지제, 천안아산, 오송, 대전, 김천구미, 동대구,
+  신경주, 울산, 부산, with purple station signs and SRT trains (purple noses, gold stripe) at the real SRT fares
+  (수서→부산 ₩52,600). `/tp 수서` or `/tp srt 부산` takes you to an SRT platform (`/tp ktx 부산` for the KTX one).
 - **고속버스 (express buses)**: the 고속버스터미널 by 고속터미널 station has doors, ticket counters and bays out the
   back. There, `/고속버스 부산` (or 천안, 대전, 대구, 경주, 울산) buys a ticket at the real 우등 fare and you ride an express
   coach down 경부고속도로, arriving in that city right by its KTX station.

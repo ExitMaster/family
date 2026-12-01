@@ -320,7 +320,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Eat</dt><dd>Right click while holding food (Survival)</dd>
       <dt>Villagers</dt><dd>Right click a villager to trade for emeralds (Survival)</dd>
       <dt>Money</dt><dd><code>/money</code> shows your ₩. <code>/job</code> gives you a delivery, <code>/buy</code> and <code>/sell</code> at a store, <code>/buy car tesla model y l</code>, <code>/pay NAME 5000</code></dd>
-      <dt>KTX</dt><dd><code>/tp ktx 서울</code>, wait on the platform and right-click the train. Each stretch is paid as it leaves; <kbd>Shift</kbd> gets off at a station</dd>
+      <dt>KTX · SRT</dt><dd><code>/tp ktx 서울</code> or <code>/tp 수서</code> (SRT), wait on the platform and right-click the train. Each stretch is paid as it leaves; <kbd>Shift</kbd> gets off at a station</dd>
       <dt>Express bus</dt><dd>At the 고속버스터미널 (<code>/tp 고속터미널</code>), <code>/고속버스 부산</code> buys a ticket down 경부고속도로</dd>
       <dt>Airport</dt><dd><code>/tp incheon airport</code>, then <code>/flight jeju</code> (or 김포) buys a ticket and flies you there</dd>
       <dt>Subway</dt><dd>Take the stairs down from the street (or type <code>/subway</code>), wait on the platform and right-click the train to get on. <kbd>W</kbd>/<kbd>S</kbd> walk inside, <kbd>Shift</kbd> gets off at a station</dd>
@@ -7719,28 +7719,33 @@ function buildAirports(cx, cz, inC, set, at, fillUnder) {
     }
   }
 }
-/* ---------- KTX (고속열차): the high-speed line ---------- */
-// One elevated line runs east–west across the whole world at z = 360, high over the roads and the highways, through
-// the hills in tunnels and over the sea on pillars. Every 1024 blocks there's a station, the real ones of the 경부선
-// from 서울 to 부산 (then round again): a wide deck with a platform each side under a canopy, and stairs down to the
-// street at each end.
+/* ---------- KTX and SRT (고속열차): the high-speed lines ---------- */
+// Two elevated lines run east–west across the whole world, high over the roads and the highways, through the hills in
+// tunnels and over the sea on pillars: the KTX 경부선 at z = 360 from 서울 to 부산, and the SRT at z = 872 from 수서 to
+// 부산. Every 1024 blocks there's a station (then the line goes round its stations again): a wide deck with a
+// platform each side under a canopy, and stairs down to the street at each end.
 const KTX_Z = 360, KTX_Y = ROAD_Y + 18, KTX_G = 1024, KTX_O = 40;
 const KTX_ST = [['서울', 'Seoul', 0], ['광명', 'Gwangmyeong', 8400], ['천안아산', 'Cheonan-Asan', 14100], ['오송', 'Osong', 18500], ['대전', 'Daejeon', 23700],
   ['김천구미', 'Gimcheon-Gumi', 33500], ['동대구', 'Dongdaegu', 43500], ['신경주', 'Singyeongju', 49300], ['울산', 'Ulsan', 53700], ['부산', 'Busan', 59800]]; // name, English, fare from 서울
-const ktxIdx = m => ((m % KTX_ST.length) + KTX_ST.length) % KTX_ST.length;
-const ktxName = m => lang === 'en' ? KTX_ST[ktxIdx(m)][1] : KTX_ST[ktxIdx(m)][0] + '역';
+const SRT_ST = [['수서', 'Suseo', 0], ['동탄', 'Dongtan', 7000], ['평택지제', 'Pyeongtaek-Jije', 8400], ['천안아산', 'Cheonan-Asan', 10500], ['오송', 'Osong', 15700],
+  ['대전', 'Daejeon', 21700], ['김천구미', 'Gimcheon-Gumi', 30900], ['동대구', 'Dongdaegu', 40400], ['신경주', 'Singyeongju', 46500], ['울산', 'Ulsan', 50600], ['부산', 'Busan', 52600]]; // fares from 수서
+const HSR = [{key: 'ktx', label: 'KTX', z: KTX_Z, st: KTX_ST, sign: '#0b3d91', stripe: 0x0b3d91, nose: 0xf3f5f7, seat: 0x0b3d91},
+  {key: 'srt', label: 'SRT', z: 872, st: SRT_ST, sign: '#5b2a86', stripe: 0xc9a227, nose: 0x5b2a86, seat: 0x5b2a86}];
+const hsrIdx = (L, m) => ((m % L.st.length) + L.st.length) % L.st.length;
+const hsrName = (L, m) => lang === 'en' ? L.st[hsrIdx(L, m)][1] : L.st[hsrIdx(L, m)][0] + '역';
+const ktxName = m => hsrName(HSR[0], m);
 const ktxStation = x => KTX_O + KTX_G * Math.round((x - KTX_O) / KTX_G);
-const ktxTrack = dir => dir > 0 ? 3 : -2;   // the middle of each track, across from z = 360
+const ktxTrack = dir => dir > 0 ? 3 : -2;   // the middle of each track, across from the line
 const ktxPlat = dir => dir > 0 ? 6.5 : -5.5; // and of its platform
 function buildKTX(cx, cz, inC, set, fillUnder) {
   const ox = cx * CS, oz = cz * CS, Y = KTX_Y, N = KTX_Y - ROAD_Y; // N steps down to the street
-  if (KTX_Z + 10 < oz || KTX_Z - 10 >= oz + CS) return;
-  for (let x = ox; x < ox + CS; x++) {
-    const S = ktxStation(x), dx = x - S, st = Math.abs(dx) <= 30, hw = st ? 9 : 5;
-    for (let w = -9; w <= 9; w++) {
-      const z = KTX_Z + w, aw = Math.abs(w);
-      if (!inC(x, z)) continue;
-      if (aw <= hw) {
+  for (const L of HSR) {
+    if (L.z + 10 < oz || L.z - 10 >= oz + CS) continue;
+    for (let x = ox; x < ox + CS; x++) {
+      const S = ktxStation(x), dx = x - S, st = Math.abs(dx) <= 30, hw = st ? 9 : 5;
+      for (let w = -9; w <= 9; w++) {
+        const z = L.z + w, aw = Math.abs(w);
+        if (!inC(x, z) || aw > hw) continue;
         set(x, Y - 1, z, B2.smooth_stone);
         const rail = w === 1 || w === 4 || w === -1 || w === -4;
         set(x, Y, z, st && aw >= 5 ? B2.smooth_stone : rail ? B2.iron_block : aw <= 4 ? B2.gravel : B2.smooth_stone);
@@ -7754,18 +7759,18 @@ function buildKTX(cx, cz, inC, set, fillUnder) {
         const pil = st ? aw === 7 && ((dx % 16) + 16) % 16 === 8 : (w === 0 || w === -1) && ((x % 32) + 32) % 32 < 2;
         if (pil && Math.abs(x - nearLine(x)) > 5 && Math.abs(x - nearHwy(x)) > 14) fillUnder(x, Y - 1, z, H);
       }
-    }
-    // the stairs down to the street: + side after the station, - side before it
-    for (const s of [1, -1]) {
-      const k = dx * s - 30;
-      if (k < 1 || k > N + 2) continue;
-      for (const ww of [6, 7, 5, 8]) {
-        const z = KTX_Z + s * ww - (s < 0 ? 1 : 0);
-        if (!inC(x, z)) continue;
-        if (ww === 5 || ww === 8) { if (k <= N) { const tp = Y + 1 - k; for (let y = tp + 1; y <= tp + 2; y++) set(x, y, z, B2.quartz); } continue; }
-        const tp = k <= N ? Y + 1 - k : ROAD_Y;
-        set(x, tp, z, B2.smooth_stone); fillUnder(x, tp, z, H);
-        for (let y = tp + 1; y <= tp + 4; y++) set(x, y, z, AIR);
+      // the stairs down to the street: + side after the station, - side before it
+      for (const s of [1, -1]) {
+        const k = dx * s - 30;
+        if (k < 1 || k > N + 2) continue;
+        for (const ww of [6, 7, 5, 8]) {
+          const z = L.z + s * ww - (s < 0 ? 1 : 0);
+          if (!inC(x, z)) continue;
+          if (ww === 5 || ww === 8) { if (k <= N) { const tp = Y + 1 - k; for (let y = tp + 1; y <= tp + 2; y++) set(x, y, z, B2.quartz); } continue; }
+          const tp = k <= N ? Y + 1 - k : ROAD_Y;
+          set(x, tp, z, B2.smooth_stone); fillUnder(x, tp, z, H);
+          for (let y = tp + 1; y <= tp + 4; y++) set(x, y, z, AIR);
+        }
       }
     }
   }
@@ -8020,7 +8025,7 @@ function garageSpec(axis, line, j) {
   if (hash2(j * 7 + (axis === 'x' ? 1 : 2), line, 777) > .8) return null;
   if (subIs(line) && Math.abs(along - subStation(along)) < 64) return null; // the subway station's stairs are here
   if (airportAt(axis === 'x' ? along : line, axis === 'x' ? line : along, 30)) return null; // the airport
-  if (axis === 'z' && Math.abs(along - KTX_Z) < 34) return null; // the KTX line overhead
+  if (axis === 'z' && HSR.some(L => Math.abs(along - L.z) < 34)) return null; // the KTX or SRT line overhead
   const s = hash2(j, line * 3 + (axis === 'x' ? 5 : 9), 778) < .5 ? -1 : 1, F = roadH(axis, line, along);
   { const [hx, hz] = axis === 'x' ? [along, line + s * 12] : [line + s * 12, along], hg = heightAt(hx, hz); if (hg <= WATER + 1 || hg > F + 8 || onHighway(hx, hz, 12) || landmarkAt(hx, hz, 14)) return null; } // not on the sea, and not inside a mountain
   const kr = hash2(j, line * 11 + (axis === 'x' ? 3 : 7), 781);
@@ -9922,7 +9927,7 @@ function addrLine() {
     if (dim !== 'o') return '';
     const ap = airportAt(P.x, P.z);
     if (ap) return `  · ✈ ${apName(ap)}`;
-    if (ktxRide || (Math.abs(P.z - KTX_Z) <= 10 && P.y > KTX_Y && Math.abs(P.x - ktxStation(P.x)) <= 30)) return `  · 🚄 KTX ${ktxName(Math.round((P.x - KTX_O) / KTX_G))}`;
+    { const L = ktxRide ? ktxRide.L : HSR.find(L => Math.abs(P.z - L.z) <= 10 && P.y > KTX_Y && Math.abs(P.x - ktxStation(P.x)) <= 30); if (L) return `  · 🚄 ${L.label} ${hsrName(L, Math.round((P.x - KTX_O) / KTX_G))}`; }
     for (const axis of ['x', 'z']) { // underground in a station or on a train
       const across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z, L = subLine(across), Y = SUB[axis].y;
       if (Math.abs(across - L) <= 7 && P.y > Y && P.y < Y + 7) return `  · 🚇 ${subLabel(axis, L)}${Math.abs(along - subStation(along)) <= 14 ? ' ' + subName(axis, L, Math.round((subStation(along) - SUB_O) / SUB_ST)) : ''}`;
@@ -10368,11 +10373,21 @@ function endFlight(force) {
 // /tp incheon airport, /tp 제주공항, /tp gimpo airport
 CMDS.tpKtx = CMDS.tp;
 CMDS.tp = arg => {
-  const q = (arg || '').trim().replace(/^ktx\s*/i, '').replace(/역$|\s*station$/i, '').toLowerCase(), i = KTX_ST.findIndex(s => s[0] === q || s[1].toLowerCase() === q);
-  if (i >= 0 && dim === 'o' && (/^ktx/i.test((arg || '').trim()) || !findStation(q) || i === 9)) {
-    const S = KTX_O + KTX_G * (Math.round((P.x - KTX_O - i * KTX_G) / (KTX_G * KTX_ST.length)) * KTX_ST.length + i);
-    goTo(S + 6, KTX_Y + 2, KTX_Z + ktxPlat(1)); P.fly = false;
-    return lang === 'en' ? `Whoosh! KTX ${ktxName(i)}` : `KTX ${ktxName(i)}에 왔어요!`;
+  const raw = (arg || '').trim(), pre = (raw.match(/^(ktx|srt)\s*/i) || [])[1], q = raw.replace(/^(ktx|srt)\s*/i, '').replace(/역$|\s*station$/i, '').toLowerCase();
+  if (dim === 'o' && q) {
+    let best = null;
+    for (const L of HSR) {
+      if (pre && pre.toLowerCase() !== L.key) continue;
+      const i = L.st.findIndex(s => s[0] === q || s[1].toLowerCase() === q);
+      if (i < 0) continue;
+      const n = L.st.length, S = KTX_O + KTX_G * (Math.round((P.x - KTX_O - i * KTX_G) / (KTX_G * n)) * n + i), d = Math.abs(S - P.x) + Math.abs(L.z - P.z);
+      if (!best || d < best.d) best = {L, S, i, d};
+    }
+    // a name that's also a subway station (서울, 수서…) goes to the subway unless you say ktx or srt, except 수서 and 부산
+    if (best && (pre || !findStation(q) || /^(수서|suseo|부산|busan)$/.test(q))) {
+      goTo(best.S + 6, KTX_Y + 2, best.L.z + ktxPlat(1)); P.fly = false;
+      return lang === 'en' ? `Whoosh! ${best.L.label} ${hsrName(best.L, best.i)}` : `${best.L.label} ${hsrName(best.L, best.i)}에 왔어요!`;
+    }
   }
   return CMDS.tpKtx(arg);
 };
@@ -10383,60 +10398,64 @@ CMDS.tp = arg => {
   return CMDS.tpSt(arg);
 };
 
-/* ---------- KTX trains ---------- */
-// White KTX-산천 trains with a blue stripe and a sloping nose at each end, five cars long. Like the subway they run to a
-// timetable from the clock (15 s at each station, 22 s for the 1024 blocks to the next one, up to about 300 km/h),
-// so everyone sees the same trains. Right-click one on the platform to get on; each stretch costs the real fare
-// difference (서울→부산 is ₩59,800 in all), paid as the train leaves a station. Shift gets off at a station.
+/* ---------- KTX and SRT trains ---------- */
+// Five-car high-speed trains with a sloping nose at each end: KTX-산천 white with a blue stripe, SRT with a purple nose
+// and a gold stripe. Like the subway they run to a timetable from the clock (15 s at each station, 22 s for the 1024
+// blocks to the next one, up to about 300 km/h), so everyone sees the same trains. Right-click one on the platform to
+// get on; each stretch costs the real fare difference, paid as the train leaves a station. Shift gets off at a station.
 const KTX_DW = 15, KTX_TR = 22, KTX_T = KTX_DW + KTX_TR, KTX_L = 56;
 const ktxTrains = new Map();
-function ktxAt(dir, j, t) {
-  const tt = t + (dir > 0 ? 0 : KTX_T / 2), cyc = Math.floor(tt / KTX_T), p = tt - cyc * KTX_T, m = j + cyc;
+function ktxAt(L, dir, j, t) {
+  const tt = t + (dir > 0 ? 0 : KTX_T / 2) + (L.key === 'srt' ? 9 : 0), cyc = Math.floor(tt / KTX_T), p = tt - cyc * KTX_T, m = j + cyc;
   const u = p < KTX_DW ? 0 : (p - KTX_DW) / KTX_TR, s = KTX_G * (1 - Math.cos(Math.PI * u)) / 2;
-  return {a: KTX_O + dir * (KTX_G * m + s), st: dir * m, dwell: p < KTX_DW, p, v: p < KTX_DW ? 0 : KTX_G * Math.PI / 2 / KTX_TR * Math.sin(Math.PI * u)};
+  return {a: KTX_O + dir * (KTX_G * m + s), st: dir * m, dwell: p < KTX_DW, p, cyc, v: p < KTX_DW ? 0 : KTX_G * Math.PI / 2 / KTX_TR * Math.sin(Math.PI * u)};
 }
-function makeKTX(dir) {
-  const g = new THREE.Group(), M = (k, c, basic) => cMat('ktx' + k, () => basic ? new THREE.MeshBasicMaterial({color: c}) : new THREE.MeshLambertMaterial({color: c}));
-  const white = M('w', 0xf3f5f7), blue = M('b', 0x0b3d91), grey = M('g', 0x7d8792), win = M('win', 0x1b2430), head = M('h', 0xfff6d8, true), tail = M('t', 0xff3030, true);
+function makeKTX(L, dir) {
+  const g = new THREE.Group(), M = (k, c, basic) => cMat('hsr' + k, () => basic ? new THREE.MeshBasicMaterial({color: c}) : new THREE.MeshLambertMaterial({color: c}));
+  const white = M('w', 0xf3f5f7), stripe = M('s' + L.key, L.stripe), noseM = M('n' + L.key, L.nose), grey = M('g', 0x7d8792), win = M('win', 0x1b2430), seat = M('seat' + L.key, L.seat);
+  const head = M('h', 0xfff6d8, true), tail = M('t', 0xff3030, true);
   const b = (m, sx, sy, sz, x, y, z) => { const o = new THREE.Mesh(boxG, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); g.add(o); return o; };
   const cars = [9, 10, 10, 10, 9], doors = [];
   let x = -(cars.reduce((a, c) => a + c, 0) + (cars.length - 1) * .3) / 2;
   cars.forEach((len, i) => {
-    const cx = x + len / 2;
-    b(white, len, 3.3, 3, cx, 2.05, 0); b(grey, len + .02, .5, 3.04, cx, .65, 0);
-    b(blue, len + .02, .32, 3.06, cx, 1.35, 0); b(win, len - 1.4, .7, 3.06, cx, 2.55, 0);
+    const cx = x + len / 2, end = i === 0 || i === cars.length - 1;
+    b(end ? noseM : white, len, 3.3, 3, cx, 2.05, 0); b(grey, len + .02, .5, 3.04, cx, .65, 0);
+    b(stripe, len + .02, .32, 3.06, cx, 1.35, 0); b(win, len - 1.4, .7, 3.06, cx, 2.55, 0);
     for (const dz of [-1, 1]) doors.push([b(M('door', 0xd8dde2), .9, 2.2, .05, cx + len / 2 - 1, 1.95, dz * 1.53), dz]);
     b(grey, len - .1, .1, 2.8, cx, 1, 0); // the floor inside
-    for (const dz of [-1, 1]) for (let r = -len / 2 + 1.5; r < len / 2 - 1.5; r += 1.6) b(blue, .6, .9, .6, cx + r, 1.45, dz * .9); // seats
+    for (const dz of [-1, 1]) for (let r = -len / 2 + 1.5; r < len / 2 - 1.5; r += 1.6) b(seat, .6, .9, .6, cx + r, 1.45, dz * .9); // seats
     x += len + .3;
   });
-  // the noses: tapering wedges with the cab window and the lights
-  for (const e of [-1, 1]) {
-    const ex = e * (KTX_L / 2 - 4.5);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), white); nose.scale.set(4.5, 1.6, 3); nose.rotation.z = -e * Math.PI / 2; nose.position.set(ex + e * .1, 2.05, 0); nose.scale.set(1.6, 4.5, 1.5); g.add(nose);
-    b(blue, .3, .32, 2.2, ex + e * 2.2, 1.35, 0); b(win, .2, .5, 1.6, ex + e * 3.0, 2.6, 0);
+  for (const e of [-1, 1]) { // the noses: a long tapering dome with the cab window and the lights
+    const ex = e * (KTX_L / 2 - 4.5), nose = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), noseM);
+    nose.rotation.z = -e * Math.PI / 2; nose.position.set(ex + e * .1, 2.05, 0); nose.scale.set(1.6, 4.5, 1.5); g.add(nose);
+    b(stripe, .3, .32, 2.2, ex + e * 2.2, 1.35, 0); b(win, .2, .5, 1.6, ex + e * 3.0, 2.6, 0);
     for (const dz of [-.8, .8]) b(e === dir ? head : tail, .15, .2, .4, ex + e * 3.9, 1.1, dz);
   }
   return {g, doors};
 }
-let ktxSignT = 0, ktxSigns = new Map();
+let ktxSignT = 0;
+const ktxSigns = new Map();
 function updateKTX(dt) {
   const want = new Set(), t = serverNow() / 1000;
-  if (dim === 'o' && Math.abs(P.z - KTX_Z) < 220) for (const dir of [1, -1]) {
-    const cyc = Math.floor((t + (dir > 0 ? 0 : KTX_T / 2)) / KTX_T), m0 = Math.round(dir * (P.x - KTX_O) / KTX_G);
-    for (let m = m0 - 1; m <= m0 + 1; m++) {
-      const j = m - cyc, k = dir + '_' + j, tr = ktxAt(dir, j, t);
-      if (Math.abs(tr.a - P.x) > 400) continue;
-      want.add(k);
-      let o = ktxTrains.get(k);
-      if (!o) { o = {k, dir, j, ...makeKTX(dir)}; scene.add(o.g); ktxTrains.set(k, o); }
-      o.g.position.set(tr.a, KTX_Y + 1, KTX_Z + ktxTrack(dir));
-      const open = tr.dwell && tr.p > 1.5 && tr.p < KTX_DW - 1.5, pz = dir > 0 ? 1 : -1;
-      if (open !== o.open) { o.open = open; for (const [d, dz] of o.doors) d.material = open && dz === pz ? cMat('subOpen', () => new THREE.MeshBasicMaterial({color: 0x0b0d10})) : cMat('ktxdoor', () => new THREE.MeshLambertMaterial({color: 0xd8dde2})); }
-      const d = Math.hypot(tr.a - P.x, KTX_Z - P.z);
-      if (d < 120 && !tr.dwell && (o.rumT = (o.rumT || 0) - dt) <= 0) { o.rumT = .35; noise(.45, 'lowpass', 150 + tr.v * 4, 1, Math.min(.6, tr.v / 60) * (1 - d / 120), [tr.a, KTX_Y + 2, KTX_Z]); }
-      if (d < 80 && tr.dwell && o.was === false) [988, 1319, 1568].forEach((f, i) => tone(f, f, .25, .05, 'sine', [tr.a, KTX_Y + 3, KTX_Z], i * .2));
-      o.was = tr.dwell;
+  if (dim === 'o') for (const L of HSR) {
+    if (Math.abs(P.z - L.z) > 220) continue;
+    for (const dir of [1, -1]) {
+      const cyc = ktxAt(L, dir, 0, t).cyc, m0 = Math.round(dir * (P.x - KTX_O) / KTX_G);
+      for (let m = m0 - 1; m <= m0 + 1; m++) {
+        const j = m - cyc, k = L.key + dir + '_' + j, tr = ktxAt(L, dir, j, t);
+        if (Math.abs(tr.a - P.x) > 400) continue;
+        want.add(k);
+        let o = ktxTrains.get(k);
+        if (!o) { o = {k, L, dir, j, ...makeKTX(L, dir)}; scene.add(o.g); ktxTrains.set(k, o); }
+        o.g.position.set(tr.a, KTX_Y + 1, L.z + ktxTrack(dir));
+        const open = tr.dwell && tr.p > 1.5 && tr.p < KTX_DW - 1.5, pz = dir > 0 ? 1 : -1;
+        if (open !== o.open) { o.open = open; for (const [d, dz] of o.doors) d.material = open && dz === pz ? cMat('subOpen', () => new THREE.MeshBasicMaterial({color: 0x0b0d10})) : cMat('hsrdoor', () => new THREE.MeshLambertMaterial({color: 0xd8dde2})); }
+        const d = Math.hypot(tr.a - P.x, L.z - P.z);
+        if (d < 120 && !tr.dwell && (o.rumT = (o.rumT || 0) - dt) <= 0) { o.rumT = .35; noise(.45, 'lowpass', 150 + tr.v * 4, 1, Math.min(.6, tr.v / 60) * (1 - d / 120), [tr.a, KTX_Y + 2, L.z]); }
+        if (d < 80 && tr.dwell && o.was === false) [988, 1319, 1568].forEach((f, i) => tone(f, f, .25, .05, 'sine', [tr.a, KTX_Y + 3, L.z], i * .2));
+        o.was = tr.dwell;
+      }
     }
   }
   for (const [k, o] of ktxTrains) if (!want.has(k) && !(ktxRide && ktxRide.k === k)) { scene.remove(o.g); ktxTrains.delete(k); }
@@ -10444,13 +10463,13 @@ function updateKTX(dt) {
   if ((ktxSignT -= dt) <= 0) {
     ktxSignT = 1.5;
     const ws = new Set();
-    if (dim === 'o' && Math.abs(P.z - KTX_Z) < 300) for (let S = ktxStation(P.x) - KTX_G; S <= P.x + KTX_G; S += KTX_G) {
+    if (dim === 'o') for (const L of HSR) if (Math.abs(P.z - L.z) < 300) for (let S = ktxStation(P.x) - KTX_G; S <= P.x + KTX_G; S += KTX_G) {
       if (Math.abs(S - P.x) > 400) continue;
-      const k = S + lang; ws.add(k);
+      const k = L.key + S + lang; ws.add(k);
       if (ktxSigns.has(k)) continue;
-      const grp = new THREE.Group(), m = Math.round((S - KTX_O) / KTX_G), tex = hangulTex(`KTX ${ktxName(m)}`, '#0b3d91', 768, 128);
-      for (const [x, y, z, ry, w] of [[S, KTX_Y + 5.5, KTX_Z + 8.97, Math.PI, 8], [S, KTX_Y + 5.5, KTX_Z - 7.97, 0, 8], [S - 20, KTX_Y + 5.5, KTX_Z + 8.97, Math.PI, 8], [S + 20, KTX_Y + 5.5, KTX_Z - 7.97, 0, 8],
-        [S + 31 + (KTX_Y - ROAD_Y), ROAD_Y + 3.5, KTX_Z + 9.1, 0, 6], [S - 31 - (KTX_Y - ROAD_Y), ROAD_Y + 3.5, KTX_Z - 9.1, Math.PI, 6]]) {
+      const grp = new THREE.Group(), m = Math.round((S - KTX_O) / KTX_G), tex = hangulTex(`${L.label} ${hsrName(L, m)}`, L.sign, 768, 128);
+      for (const [x, y, z, ry, w] of [[S, KTX_Y + 5.5, L.z + 8.97, Math.PI, 8], [S, KTX_Y + 5.5, L.z - 7.97, 0, 8], [S - 20, KTX_Y + 5.5, L.z + 8.97, Math.PI, 8], [S + 20, KTX_Y + 5.5, L.z - 7.97, 0, 8],
+        [S + 31 + (KTX_Y - ROAD_Y), ROAD_Y + 3.5, L.z + 9.1, 0, 6], [S - 31 - (KTX_Y - ROAD_Y), ROAD_Y + 3.5, L.z - 9.1, Math.PI, 6]]) {
         const s = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.4), new THREE.MeshBasicMaterial({map: tex, side: THREE.DoubleSide})); s.position.set(x, y, z); s.rotation.y = ry; grp.add(s);
       }
       scene.add(grp); ktxSigns.set(k, grp);
@@ -10462,20 +10481,21 @@ function ktxNear() {
   if (dim !== 'o' || Math.abs(P.y - (KTX_Y + 2)) > 2) return null;
   const t = serverNow() / 1000;
   for (const o of ktxTrains.values()) {
-    const tr = ktxAt(o.dir, o.j, t);
+    const tr = ktxAt(o.L, o.dir, o.j, t);
     if (Math.abs(P.x - tr.a) > KTX_L / 2) continue;
-    if (Math.abs(P.z - (KTX_Z + ktxPlat(o.dir))) <= 2 || Math.abs(P.z - (KTX_Z + ktxTrack(o.dir))) <= 1.8) return {o, tr};
+    if (Math.abs(P.z - (o.L.z + ktxPlat(o.dir))) <= 2 || Math.abs(P.z - (o.L.z + ktxTrack(o.dir))) <= 1.8) return {o, tr};
   }
   return null;
 }
 function boardKTX() {
   const n = ktxNear();
   if (!n) return false;
-  if (!n.tr.dwell) { toast('Wait for the KTX to stop and open its doors', 1600); return true; }
-  const {o, tr} = n;
-  ktxRide = {k: o.k, off: Math.max(-KTX_L / 2 + 5, Math.min(KTX_L / 2 - 5, P.x - tr.a)), wasDwell: true, st: tr.st};
+  const {o, tr} = n, L = o.L;
+  if (!tr.dwell) { toast(`Wait for the ${L.label} to stop and open its doors`, 1600); return true; }
+  ktxRide = {k: o.k, L, off: Math.max(-KTX_L / 2 + 5, Math.min(KTX_L / 2 - 5, P.x - tr.a)), wasDwell: true, st: tr.st};
   P.fly = false; held = null; $('#bExit').hidden = !TOUCH; P.yaw = o.dir > 0 ? -Math.PI / 2 + .6 : Math.PI / 2 + .6;
-  toast(lang === 'en' ? `You're on the KTX towards ${ktxName(tr.st + o.dir * 3)}. Each stop is paid as we leave. Shift gets off at a station` : `KTX ${ktxName(tr.st + o.dir * 3)} 방면 열차에 탔어요! 출발할 때마다 요금이 나가요. Shift 내리기`, 4000);
+  const to = hsrName(L, tr.st + o.dir * 3);
+  toast(lang === 'en' ? `You're on the ${L.label} towards ${to}. Each stop is paid as we leave. Shift gets off at a station` : `${L.label} ${to} 방면 열차에 탔어요! 출발할 때마다 요금이 나가요. Shift 내리기`, 4000);
   return true;
 }
 function leaveKTX(force) {
@@ -10483,27 +10503,27 @@ function leaveKTX(force) {
   if (!r) return;
   const o = ktxTrains.get(r.k);
   if (force || !o) { ktxRide = null; $('#bExit').hidden = true; return; }
-  const tr = ktxAt(o.dir, o.j, serverNow() / 1000);
+  const tr = ktxAt(o.L, o.dir, o.j, serverNow() / 1000);
   if (!tr.dwell) { toast(lang === 'en' ? 'The doors are closed: wait for the next station' : '문이 닫혔어요. 다음 역에서 내리세요', 1800); return; }
   ktxRide = null; $('#bExit').hidden = true;
   const S = KTX_O + KTX_G * tr.st;
-  P.x = Math.max(S - 26, Math.min(S + 26, tr.a + r.off)); P.z = KTX_Z + ktxPlat(o.dir); P.y = KTX_Y + 2.05; P.vx = P.vy = P.vz = 0; st.fallY = null;
-  toast(lang === 'en' ? `You got off at ${ktxName(tr.st)}` : `${ktxName(tr.st)}에서 내렸어요`, 2000);
+  P.x = Math.max(S - 26, Math.min(S + 26, tr.a + r.off)); P.z = o.L.z + ktxPlat(o.dir); P.y = KTX_Y + 2.05; P.vx = P.vy = P.vz = 0; st.fallY = null;
+  toast(lang === 'en' ? `You got off at ${hsrName(o.L, tr.st)}` : `${hsrName(o.L, tr.st)}에서 내렸어요`, 2000);
 }
 function rideKTX(dt) {
   const o = ktxTrains.get(ktxRide.k);
   if (!o || dim !== 'o') { leaveKTX(true); return; }
-  const tr = ktxAt(o.dir, o.j, serverNow() / 1000), r = ktxRide;
+  const L = o.L, tr = ktxAt(L, o.dir, o.j, serverNow() / 1000), r = ktxRide;
   const walk = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y;
   if (walk) r.off = Math.max(-KTX_L / 2 + 5, Math.min(KTX_L / 2 - 5, r.off + walk * Math.sign(-Math.sin(P.yaw) || 1) * 3 * dt));
-  P.x = tr.a + r.off; P.z = KTX_Z + ktxTrack(o.dir) + .4; P.y = KTX_Y + 2; P.vx = P.vy = P.vz = 0; st.fallY = null;
+  P.x = tr.a + r.off; P.z = L.z + ktxTrack(o.dir) + .4; P.y = KTX_Y + 2; P.vx = P.vy = P.vz = 0; st.fallY = null;
   if (tr.dwell && !r.wasDwell) {
-    toast(lang === 'en' ? `This stop is ${ktxName(tr.st)}` : `이번 역은 ${ktxName(tr.st)}입니다`, 3000); [784, 988, 1175].forEach((f, i) => tone(f, f, .25, .05, 'triangle', null, i * .2));
+    toast(lang === 'en' ? `This stop is ${hsrName(L, tr.st)}` : `이번 역은 ${hsrName(L, tr.st)}입니다`, 3000); [784, 988, 1175].forEach((f, i) => tone(f, f, .25, .05, 'triangle', null, i * .2));
     if (r.broke) { r.broke = false; leaveKTX(); toast(lang === 'en' ? 'Not enough money for the next stretch, so you got off here' : '잔액이 부족해서 여기서 내렸어요', 3000); return; }
   }
   if (!tr.dwell && r.wasDwell) { // leaving a station: pay for this stretch
-    const a = KTX_ST[ktxIdx(tr.st)][2], b = KTX_ST[ktxIdx(tr.st + o.dir)][2], fare = Math.max(8400, Math.abs(b - a));
-    if (won >= fare) { won -= fare; saveWon(); updateInfo(); toast(`삑! KTX ${ktxName(tr.st)} → ${ktxName(tr.st + o.dir)} ${fmtWon(fare)} · 💰 ${fmtWon(won)}`, 2600); }
+    const a = L.st[hsrIdx(L, tr.st)][2], b = L.st[hsrIdx(L, tr.st + o.dir)][2], fare = Math.max(7000, Math.abs(b - a));
+    if (won >= fare) { won -= fare; saveWon(); updateInfo(); toast(`삑! ${L.label} ${hsrName(L, tr.st)} → ${hsrName(L, tr.st + o.dir)} ${fmtWon(fare)} · 💰 ${fmtWon(won)}`, 2600); }
     else { r.broke = true; toast('잔액이 부족합니다: you can ride to the next station, then you have to get off', 3000); }
   }
   r.wasDwell = tr.dwell;
