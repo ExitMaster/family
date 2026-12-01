@@ -365,6 +365,16 @@ build on it, fly over it. The world saves in the browser.
   bonus at the end). `/job pilot` at an airport puts you in a little jet on the runway: fly to the other airport and
   land on its runway (₩150,000 to 김포, ₩600,000 to or from 제주). `/job quit` stops. The taxi, bus or jet you're
   given goes away when the job ends (it isn't saved and can't be picked up), so it's not a free car in Survival.
+- **Police and firefighters**: `/job police` gives you a white 경찰 patrol car with a flashing red-and-blue light bar
+  and a siren. A speeding car marked 🚨 is out on the roads (it even runs red lights): catch up and stay close for a
+  couple of seconds and it pulls over (₩30,000), then the next call comes. `/job fire` gives you a red 119 fire engine
+  with a ladder: a building somewhere is burning (flames and smoke); drive there, stop close by and the hose puts it
+  out (₩50,000), then the next fire.
+- **Traffic rules**: speed limits like in Korea (50 km/h in town, 100 km/h on the highways; shown under your money).
+  과속 단속 cameras (a pole with a camera over the road and a red 50 sign) stand along the town roads, and every
+  highway gantry has one: drive past more than 10 km/h too fast and there's a flash and a fine (₩40,000 / ₩70,000 /
+  ₩100,000). Driving into a crossing on red is a ₩60,000 신호위반 fine. Autopilot now keeps to the limit (W can still
+  push it faster, at your own risk). Police cars and fire engines on a job are let off, like real emergency vehicles.
 - **Seoul road names**: every road is named after a real Seoul road (테헤란로, 강남대로, 세종대로…), with blue
   street-name signs at the crossings, and the info line shows your road address, like 📍 도산대로 33.
 - **Top speed**: Teslas (and other cars without a top speed of their own) go up to about 200 km/h now, and the
