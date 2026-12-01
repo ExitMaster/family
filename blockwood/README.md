@@ -307,9 +307,10 @@ build on it, fly over it. The world saves in the browser.
   get on, W/S walk inside, Shift gets off at a station; you hear "이번 역은 … 입니다" and "다음 역은 … 입니다".
   `/subway` takes you down to the nearest platform.
 - **Every station**: each line has all its real stations in order (2호선's 43 round the loop, 9호선 from 개화 to
-  중앙보훈병원, 7호선 from 장암 to 석남, 3호선, 신분당선 and 1호선 from 소요산 to 인천). Every station is a **transfer
-  station** (환승): stairs go down from the upper line's platforms to a passage onto the lower line's platforms.
-  `/tp 판교`, `/tp city hall`, `/tp 서울역`… takes you to the nearest station with that name, and `/tp maple xi`
+  중앙보훈병원, 7호선 from 장암 to 석남, 3호선, 신분당선 and 1호선 from 소요산 to 인천). Transfers (환승) are the **real** ones: wherever a station has the same name on another line — 교대
+  (2·3호선), 고속터미널 (3·7·9호선), 시청, 종로3가, 신도림, 서울역 (1호선 ↔ KTX), 수서 (3호선 ↔ SRT), 용산, 청량리,
+  상봉, 천안아산 (KTX ↔ SRT)… — its platforms have 환승 gates with the other line's colour; walk into one and you come
+  out on that line's platform. `/tp 판교`, `/tp city hall`, `/tp 서울역`… takes you to the nearest station with that name, and `/tp maple xi`
   to the nearest Maple Xi (메이플자이) apartment.
 - **City buses**: about one car in five is a Seoul bus, blue (three-digit routes) or green (four-digit), with its
   route number on the front, sides and back. Bus stops with a glass shelter, a bench and a sign stand half way between
@@ -341,6 +342,9 @@ build on it, fly over it. The world saves in the browser.
   오송, 공주, 익산, 정읍, 광주송정, 나주, 목포; 용산→목포 ₩52,800) at z = 1384, and **SRT 호남선** from 수서 (수서, 동탄,
   평택지제, 천안아산, 오송, 공주, 익산, 정읍, 광주송정, 나주, 목포; ₩47,300) at z = 1896. `/tp 광주송정`, `/tp ktx 목포`,
   `/tp srt 목포`, `/tp ktx 용산`.
+- **강릉선 KTX** from 서울 to 강릉 (서울, 청량리, 상봉, 양평, 만종, 횡성, 둔내, 평창, 진부, 강릉; ₩27,600) at z = 2408, and
+  **ITX-청춘** from 용산 to 춘천 (용산, 왕십리, 청량리, 상봉, 퇴계원, 평내호평, 청평, 가평, 남춘천, 춘천; ₩8,300), slower, in
+  teal, at z = 2920. `/tp 강릉`, `/tp itx 춘천`.
 - **고속버스 (express buses)**: the 고속버스터미널 by 고속터미널 station has doors, ticket counters and bays out the
   back. There, `/고속버스 부산` (or 천안, 대전, 대구, 경주, 울산, and 광주 and 목포 on 호남고속도로) buys a ticket at the real 우등 fare and you ride an express
   coach down 경부고속도로, arriving in that city right by its KTX station.
