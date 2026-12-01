@@ -1211,6 +1211,7 @@ function burst(x, y, z, b, col) {
 const HW = .3, PHGT = 1.8, EYE = 1.62, DAY = 600;
 const P = {x: 0, y: 40, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -.15, onGround: false, fly: false};
 let subRide = null; // riding a subway train
+let won = 100000; // your money
 let tod = .08, sel = 0, RD = TOUCH ? 4 : 6, mode = 'c'; // mode: 'c' creative, 's' survival
 const INV = 63; // 9 hotbar slots + a 54-slot backpack
 let invs = {c: creativeInv(), s: Array(INV).fill(null)}, inv = invs.c, hand = null, invOpen = false, dead = false, spawnPt = null;
@@ -1513,7 +1514,7 @@ function clock() {
 }
 function updateInfo() {
   const f = Math.floor;
-  infoEl.textContent = `X ${f(P.x)}  Y ${f(P.y)}  Z ${f(P.z)}\n${mode === 's' ? 'Survival · ' : ''}${clock()}${addrLine()}${limitedName() ? `  · ${Math.ceil(limitLeft() / 60)} min left today` : ''}${godMode ? '  · god mode' : ''}${speedMul > 1 ? `  · speed ×${speedMul}` : ''}${jumpMul > 1 ? `  · jump ×${jumpMul}` : ''}${P.fly ? (flyLeft > 0 ? `  · flying (${Math.ceil(flyLeft)}s left)` : '  · flying') : ''}${mount ? `  · riding a ${kindName(mount.kind).toLowerCase()} (${TOUCH ? 'Exit button' : 'Shift'} to get off)` : ''}${passenger ? `  · riding in ${passenger.t ? 'a ' + passenger.t.c.m.name : ownerName(passenger.owner) + "'s " + (seatCar(passenger) || {m: {name: 'car'}}).m.name} (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${driving && autoPark ? '  · AUTOPARK' : ''}${driving ? `  · ${driving.borrow ? ownerName(driving.borrow.owner) + "'s " : ''}${driving.m.name} ${Math.round(Math.abs(driving.speed) * 3.6)} km/h · battery ${Math.ceil(driving.bat ?? 100)}%${driving.speed < -.3 ? ' (reverse)' : ''} (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${riding ? `  · airplane ${Math.round(riding.speed * 3.6)} km/h (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${dim === 'n' ? '  · the Nether' : dim === 'e' ? '  · the End' : dim === 'w' ? `  · a world made of ${nameOf(dreamMat).toLowerCase()}` : dim === 'b' ? `  · OneBlock: ${obPhase(obN).n}, ${obN} broken` : dim === 'a' ? `  · ASMR mode${P.y > 3 ? ` · ${Math.floor(P.y - 2)} blocks up` : ''}` : Math.abs(P.x) > FAR / 4 ? '  · other side of the world' : ''}${S.on ? '' : '  · muted'}${mp.on ? `  · room ${mp.room} (${avatars.size + 1})` : ''}`;
+  infoEl.textContent = `X ${f(P.x)}  Y ${f(P.y)}  Z ${f(P.z)}\n${mode === 's' ? 'Survival · ' : ''}${clock()}${addrLine()}${limitedName() ? `  · ${Math.ceil(limitLeft() / 60)} min left today` : ''}${godMode ? '  · god mode' : ''}${speedMul > 1 ? `  · speed ×${speedMul}` : ''}${jumpMul > 1 ? `  · jump ×${jumpMul}` : ''}${P.fly ? (flyLeft > 0 ? `  · flying (${Math.ceil(flyLeft)}s left)` : '  · flying') : ''}${mount ? `  · riding a ${kindName(mount.kind).toLowerCase()} (${TOUCH ? 'Exit button' : 'Shift'} to get off)` : ''}${passenger ? `  · riding in ${passenger.t ? 'a ' + passenger.t.c.m.name : ownerName(passenger.owner) + "'s " + (seatCar(passenger) || {m: {name: 'car'}}).m.name} (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${driving && autoPark ? '  · AUTOPARK' : ''}${driving ? `  · ${driving.borrow ? ownerName(driving.borrow.owner) + "'s " : ''}${driving.m.name} ${Math.round(Math.abs(driving.speed) * 3.6)} km/h · battery ${Math.ceil(driving.bat ?? 100)}%${driving.speed < -.3 ? ' (reverse)' : ''} (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${riding ? `  · airplane ${Math.round(riding.speed * 3.6)} km/h (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${dim === 'n' ? '  · the Nether' : dim === 'e' ? '  · the End' : dim === 'w' ? `  · a world made of ${nameOf(dreamMat).toLowerCase()}` : dim === 'b' ? `  · OneBlock: ${obPhase(obN).n}, ${obN} broken` : dim === 'a' ? `  · ASMR mode${P.y > 3 ? ` · ${Math.floor(P.y - 2)} blocks up` : ''}` : Math.abs(P.x) > FAR / 4 ? '  · other side of the world' : ''}${S.on ? '' : '  · muted'}${mp.on ? `  · room ${mp.room} (${avatars.size + 1})` : ''}${typeof won === 'number' ? walletLine() : ''}`;
 }
 
 /* ---------- save / load ---------- */
@@ -3831,6 +3832,7 @@ function mpOnFx(s) {
   else if (ok(v.a) && v.a.length === 7) shootArrow(v.a[0], v.a[1], v.a[2], v.a[3], v.a[4], v.a[5], Math.max(0, Math.min(20, v.a[6])), true);
   else if (ok(v.b) && v.b.length === 3) blast(v.b[0], v.b[1], v.b[2], false);
   else if (v.life === 1) gotLife(typeof v.by === 'string' ? v.by.slice(0, 12) : 'A friend');
+  else if (Number.isFinite(v.pay) && v.pay > 0 && v.pay <= 1e10) gotMoney(Math.floor(v.pay), typeof v.by === 'string' ? v.by.slice(0, 12) : null);
 }
 
 /* ---------- multiplayer (same Firebase rooms as Jetpack Jump) ---------- */
@@ -6190,6 +6192,7 @@ const ADMIN = {
     if (!name) return 'Type /give NAME COUNT, like /give diamond block 64 or /give iron sword';
     const id = idByName(name);
     if (!id) return `There's nothing called ${name}`;
+    if (mode === 's' && MODEL_BY_ITEM[id]) { const m = MODEL_BY_ITEM[id], pr = carPrice(m); return `In Survival you buy cars: /buy car ${m.name.toLowerCase()} — ${fmtWon(pr)} (${fmtMan(pr)})`; }
     const n = Math.max(1, Math.min(4000, num ? parseInt(num, 10) : (maxOf(id) > 1 ? 64 : 1)));
     give(id, n);
     return `Gave you ${n} × ${nameOf(id).toLowerCase()}`;
@@ -6845,7 +6848,7 @@ function modelIcon(m) {
     g.fillStyle = '#9a9ea6'; for (const a of m.axles) g.fillRect(X(a) - .5, Y(m.r) - .5, 1, 1);
   };
 }
-for (const m of MODELS) { item(m.item, m.name, modelIcon(m), {max: 1}); PALETTE.push(m.item); RECIPES.push([m.item, 1, [[IRONI, m.big ? 12 : 8], [GLASS, 4], [COALI, 4]]]); }
+for (const m of MODELS) { item(m.item, m.name, modelIcon(m), {max: 1}); PALETTE.push(m.item); } // no recipes: in Survival you buy cars (/buy car)
 let carHum = null, carView = 0, hornT = 0;
 const carGeos = {};
 // an outline: rounded through the points, except the sharp ones
@@ -7927,10 +7930,13 @@ function carBattery(c, dt) {
   c.fillT = (c.fillT || 0) - dt;
   if (c.fillT <= 0) { c.fillT = .3; c.atPump = nearPump(c); }
   if (!c.atPump || c.bat >= 100) return;
-  const was = Math.floor(c.bat / 10);
-  c.bat = Math.min(100, c.bat + 3 * dt); // about 30 seconds from empty to full
+  if (won <= 0) { if (!c.broke) { c.broke = true; toast(`잔액이 부족합니다: charging costs ₩300 a percent. Try /job`, 3000); } return; }
+  c.broke = false;
+  const was = Math.floor(c.bat / 10), add = Math.min(100 - c.bat, 3 * dt);
+  c.bat += add; // about 30 seconds from empty to full
+  c.owe = (c.owe || 0) + add * 300; if (c.owe >= 1000 || c.bat >= 100) { won = Math.max(0, won - Math.round(c.owe)); c.owe = 0; saveWon(); }
   if (c.bat >= 15) c.lowWarned = false;
-  if (Math.floor(c.bat / 10) !== was) { toast(c.bat >= 100 ? 'Full! Battery 100%' : `Filling up… ${Math.floor(c.bat)}%`, 1200); tone(700 + c.bat * 4, 700 + c.bat * 4, .06, .05, 'sine'); }
+  if (Math.floor(c.bat / 10) !== was) { toast(c.bat >= 100 ? `Full! Battery 100% · 💰 ${fmtWon(won)}` : `Charging… ${Math.floor(c.bat)}% (₩300/%) · 💰 ${fmtWon(won)}`, 1200); tone(700 + c.bat * 4, 700 + c.bat * 4, .06, .05, 'sine'); }
 }
 
 /* ---------- only a few garages have a car ---------- */
@@ -8554,6 +8560,7 @@ function startElevRide(bx, bz, y0, y1, label) {
 const seatCar = ps => ps.t ? (traffic.includes(ps.t) ? ps.t.c : null) : findCar(ps.owner, ps.id);
 function rideTraffic(t) {
   if (!t) return;
+  if (t.bus && !payFare(1500, lang === 'en' ? 'Bus' : '버스')) return;
   if (mount) dismount();
   const seat = t.c.m.seats.length > 1 ? 0 : -1;
   passenger = {t, seat, lost: 0}; P.fly = false; P.yaw = t.c.yaw; P.pitch = -.15; mine.on = false; held = null;
@@ -9436,6 +9443,7 @@ function boardTrain() {
   const n = trainNear();
   if (!n) return false;
   if (!n.tr.dwell) { toast('Wait for the train to stop and open its doors', 1600); return true; }
+  if (!payFare(1400, lang === 'en' ? 'Subway' : '지하철')) return true;
   const {o, tr} = n, along = o.axis === 'x' ? P.x : P.z;
   subRide = {k: o.k, off: Math.max(-TRAIN_L / 2 + 1, Math.min(TRAIN_L / 2 - 1, along - tr.a)), wasDwell: true};
   P.fly = false; held = null; $('#bExit').hidden = !TOUCH;
@@ -9713,6 +9721,149 @@ CMDS.tp = arg => {
   return CMDS.tpCars(arg);
 };
 
+/* ---------- money (원, ₩) ---------- */
+// Your wallet is yours, not the world's: it's kept on this computer and goes with you into every world and room.
+// You start with ₩100,000 and get ₩10,000 용돈 (pocket money) every morning at 7:00. Earn more with 배달 delivery
+// jobs (/job) or by selling things at a store (/sell). The subway costs ₩1,400 and the bus ₩1,500 (삑!),
+// charging your car costs ₩300 a percent, and stores sell snacks and blocks (/buy). /buy car … gets you a new car at
+// its real price, /pay sends money to a friend in your room, and /money shows what you've got.
+const WON_KEY = 'blockwood.won.v1';
+try { const v = JSON.parse(localStorage.getItem(WON_KEY) || 'null'); if (v && Number.isFinite(v.won)) won = Math.max(0, Math.floor(v.won)); } catch (e) {}
+const fmtWon = n => '₩' + Math.floor(n).toLocaleString('ko-KR');
+function saveWon() { try { localStorage.setItem(WON_KEY, JSON.stringify({won})); } catch (e) {} }
+function addWon(n, why) {
+  won = Math.max(0, Math.floor(won + n)); saveWon(); updateInfo();
+  if (why) toast(`${why} ${n >= 0 ? '+' : '−'}${fmtWon(Math.abs(n))} · 💰 ${fmtWon(won)}`, 2600);
+  if (n > 0) [880, 1175].forEach((f, i) => tone(f, f, .12, .05, 'sine', null, i * .09));
+}
+// paying a fare with your T-money card: 삑! (or not, if your wallet's empty)
+function payFare(n, what) {
+  if (won < n) { toast(`잔액이 부족합니다: the ${what} costs ${fmtWon(n)} and you have ${fmtWon(won)}. Try /job`, 3000); tone(300, 220, .25, .08, 'square'); return false; }
+  won -= n; saveWon(); updateInfo();
+  toast(`삑! ${what} ${fmtWon(n)} · 💰 ${fmtWon(won)}`, 1800); tone(1760, 1760, .08, .06, 'sine');
+  return true;
+}
+function gotMoney(n, by) { addWon(n, `💸 ${by || 'A friend'} sent you`); }
+// what's near you: a store (or a gas station's shop) to buy and sell at
+function nearKind(kinds, r) {
+  if (dim !== 'o') return null;
+  for (const axis of ['x', 'z']) {
+    const across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z;
+    for (let line = nearLine(across - r - 20); line <= across + r + 20; line += ROAD_G) for (let j = Math.floor((along - r - 20) / GSLOT); j <= Math.floor((along + r + 20) / GSLOT); j++) {
+      const g = garageSpec(axis, line, j);
+      if (!g || !kinds.includes(g.kind)) continue;
+      const [x, z] = gCell(g, 0, 8);
+      if (Math.hypot(x - P.x, z - P.z) < r) return g;
+    }
+  }
+  return null;
+}
+// the shop: snacks you eat right away, and blocks for building
+const SNACKS = [['삼각김밥', 'triangle kimbap', 1200, 4], ['컵라면', 'cup ramen', 1500, 5], ['바나나우유', 'banana milk', 1700, 2], ['김밥', 'kimbap', 3500, 6],
+  ['떡볶이', 'tteokbokki', 4500, 6], ['붕어빵', 'bungeoppang', 1000, 2], ['호떡', 'hotteok', 1500, 3], ['치킨', 'fried chicken', 20000, 20]];
+const SHOP = () => [['횃불', 'torch', TORCH, 16, 2000], ['나무판자', 'planks', PLANKS, 64, 8000], ['유리', 'glass', GLASS, 32, 10000], ['벽돌', 'bricks', BRICK, 64, 15000],
+  ['석재 벽돌', 'stone bricks', SBRICK, 64, 12000], ['TNT', 'tnt', TNT, 4, 20000], ['표지판', 'sign', SIGN, 4, 3000]];
+const SELL = () => [['석탄', 'coal', COALI, 500], ['철', 'iron', IRONI, 3000], ['금', 'gold', GOLDI, 15000], ['에메랄드', 'emerald', EMERALD, 20000],
+  ['원목', 'log', LOG, 300], ['조약돌', 'cobblestone', COBBLE, 50], ['사과', 'apple', APPLE, 800], ['다이아몬드', 'diamond', B2.diamond_ore, 50000], ['다이아몬드 블록', 'diamond block', B2.diamond_block, 450000], ['루비', 'ruby', B2.ruby_ore, 30000], ['금광석', 'gold ore', B2.gold_ore, 12000], ['금 블록', 'gold block', B2.gold_block, 135000]].filter(r => r[2] !== undefined);
+// a real price for every car (in won): the Teslas at their Korean prices, the rest roughly by brand
+const CAR_PRICES = {'Tesla Model Y L': 70000000, 'Tesla Model Y': 52990000, 'Tesla Model 3': 52990000, 'Tesla Model S': 132990000, 'Tesla Model X': 142990000, 'Tesla Cybertruck': 145000000};
+const fmtMan = n => n >= 1e4 ? `${(n / 1e4).toLocaleString('ko-KR')}만원` : `${n}원`; // 7000만원
+function carPrice(m) {
+  const n = m.name;
+  if (CAR_PRICES[n]) return CAR_PRICES[n];
+  const base = /Ferrari|Lamborghini/.test(n) ? 420e6 : /Porsche/.test(n) ? 160e6 : /Roadster|Plaid|Cybertruck|Semi/.test(n) ? 150e6 : /Mercedes|BMW|Audi/.test(n) ? 90e6 : /Tesla/.test(n) ? 58e6 :
+    /Bus/.test(n) ? 250e6 : /Hyundai|Kia|Genesis/.test(n) ? 42e6 : 45e6;
+  return Math.round(base * (.85 + hash2(m.i, 3, 909) * .4) / 10000) * 10000;
+}
+const match = (q, ko, en) => { q = q.toLowerCase().replace(/\s+/g, ''); return q && (ko.replace(/\s+/g, '') === q || en.replace(/\s+/g, '') === q || en.replace(/\s+/g, '').startsWith(q)); };
+CMDS.money = CMDS.wallet = CMDS['돈'] = () => `💰 ${fmtWon(won)}${job ? ` · 🛵 delivering ${job.food} to ${job.addr}` : ''}`;
+CMDS.buy = CMDS['구매'] = a => {
+  const q = (a || '').trim();
+  if (/^car\s+|^차\s+/i.test(q)) {
+    const id = idByName(q.replace(/^car\s+|^차\s+/i, '')), m = id && MODEL_BY_ITEM[id];
+    if (!m) return 'Which car? Like /buy car tesla model y';
+    const pr = carPrice(m);
+    if (won < pr) return `A ${m.name} costs ${fmtWon(pr)} (${fmtMan(pr)}). You have ${fmtWon(won)}: ${fmtMan(pr - won)} to go. Keep saving!`;
+    addWon(-pr, `🚗 You bought a ${m.name}!`); give(m.item, 1); return null;
+  }
+  if (!nearKind(['store', 'gas'], 30)) return 'Go to a store (편의점, 마트) or a gas station to buy things. Cars: /buy car tesla model y';
+  if (!q) return '🏪 ' + SNACKS.map(s => `${s[0]} ${fmtWon(s[2])}`).join(' · ') + ' | ' + SHOP().map(s => `${s[0]} ×${s[3]} ${fmtWon(s[4])}`).join(' · ') + ' — type /buy 삼각김밥';
+  const sn = SNACKS.find(s => match(q, s[0], s[1]));
+  if (sn) {
+    if (won < sn[2]) return `${sn[0]} costs ${fmtWon(sn[2])}. You have ${fmtWon(won)}`;
+    addWon(-sn[2], `🍙 ${sn[0]} (${sn[1]})`); st.food = Math.min(20, st.food + sn[3]); noise(.3, 'bandpass', 700, 1.5, .7); return null;
+  }
+  const it = SHOP().find(s => match(q, s[0], s[1]));
+  if (it) { if (won < it[4]) return `${it[0]} ×${it[3]} costs ${fmtWon(it[4])}. You have ${fmtWon(won)}`; addWon(-it[4], `🛒 ${it[0]} ×${it[3]}`); give(it[2], it[3]); return null; }
+  return `This shop doesn't sell "${q}". Type /buy to see what it has`;
+};
+CMDS.prices = () => CMDS.buy('');
+CMDS.sell = CMDS['판매'] = a => {
+  const q = (a || '').trim(), list = SELL();
+  if (!q) return '💱 ' + list.map(r => `${r[0]} ${fmtWon(r[3])}`).join(' · ') + ' — type /sell iron 10 (or /sell iron all) at a store';
+  if (!nearKind(['store', 'gas'], 30)) return 'Go to a store (편의점, 마트) or a gas station to sell things';
+  const parts = q.split(/\s+/), last = parts[parts.length - 1], all = /^all$|^다$/i.test(last), num = /^\d+$/.test(last) ? +last : null;
+  const name = (all || num !== null ? parts.slice(0, -1) : parts).join(' '), r = list.find(r => match(name, r[0], r[1]));
+  if (!r) return `Nobody buys "${name}" here. Type /sell to see the prices`;
+  const have = countOf(r[2]), n = all ? have : Math.min(have, num ?? 1);
+  if (!n) return `You don't have any ${r[1]}`;
+  take(r[2], n); renderHotbar(); if (invOpen) renderInv(); saveDirty = true;
+  addWon(n * r[3], `💱 Sold ${n} ${r[1]}`); return null;
+};
+CMDS.pay = CMDS['송금'] = a => {
+  const m = (a || '').trim().match(/^(.+?)\s+([\d,]+)$/);
+  if (!m) return 'Type /pay NAME AMOUNT, like /pay mina 5000';
+  const amt = +m[2].replace(/,/g, '');
+  if (!(amt > 0)) return 'Send at least ₩1';
+  if (amt > won) return `You only have ${fmtWon(won)}`;
+  if (!mp.on) return 'Sending money works in a multiplayer room';
+  const f = friendList().find(f => f.a.name.toLowerCase().startsWith(m[1].toLowerCase()));
+  if (!f) return `Nobody called ${m[1]} is in the room`;
+  quiet(mp.fb.push(R('/fx/' + f.id), {pay: amt, by: mp.name}));
+  addWon(-amt, `💸 Sent to ${f.a.name}`); return null;
+};
+// 배달 알바: a delivery job. Take the food to the address before the time's up; late deliveries get half
+let job = null, prevHour = null;
+const MENU = [['치킨', 'fried chicken'], ['피자', 'pizza'], ['짜장면', 'jajangmyeon'], ['떡볶이', 'tteokbokki'], ['족발', 'jokbal'], ['김밥', 'kimbap'], ['햄버거', 'burgers']];
+CMDS.job = CMDS.delivery = CMDS['배달'] = CMDS['알바'] = a => {
+  if (/^(quit|stop|cancel)$/i.test((a || '').trim())) { if (!job) return 'You have no delivery'; job = null; updateInfo(); return 'Delivery cancelled'; }
+  if (job) return `🛵 You're delivering ${job.food} to ${job.addr} (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m)`;
+  if (dim !== 'o') return 'Delivery jobs are in the big world';
+  for (let k = 0; k < 300; k++) {
+    const axis = Math.random() < .5 ? 'x' : 'z', across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z;
+    const line = nearLine(across + (Math.random() - .5) * 700), j = Math.floor((along + (Math.random() - .5) * 700) / GSLOT), g = garageSpec(axis, line, j);
+    if (!g || !['house', 'apt', 'store', 'school', 'cave', 'garage'].includes(g.kind)) continue;
+    const [x, z] = gCell(g, 0, 4), d = Math.hypot(x - P.x, z - P.z);
+    if (d < 100 || d > 450) continue;
+    const [fk, fe] = MENU[Math.floor(Math.random() * MENU.length)], pay = 3000 + Math.round(d * 20 / 100) * 100;
+    job = {x: x + .5, z: z + .5, y: g.F + 1, addr: roadAddr(g.axis, g.line, g.along, g.line + g.s * 5), food: lang === 'en' ? fe : fk, pay, t: Math.round(d / 3 + 60)};
+    tone(660, 990, .15, .06, 'sine'); updateInfo();
+    return `🛵 New order! Take ${job.food} to ${job.addr} (${Math.round(d)} m) in ${job.t}s. Pay: ${fmtWon(pay)}`;
+  }
+  return 'No orders right now. Try again in a moment';
+};
+function jobLine() {
+  if (!job) return '';
+  const dx = job.x - P.x, dz = job.z - P.z, d = Math.hypot(dx, dz);
+  let rel = Math.atan2(-dx, -dz) - P.yaw; rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+  const arrow = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'][((Math.round(rel / (Math.PI / 4)) % 8) + 8) % 8];
+  return `\n🛵 ${job.food} → ${job.addr} ${arrow} ${Math.round(d)} m · ${job.t > 0 ? Math.ceil(job.t) + 's' : 'late!'}`;
+}
+const walletLine = () => `\n💰 ${fmtWon(won)}${jobLine()}`;
+function updateMoney(dt) {
+  // 용돈 every morning at 7:00
+  const h = (6 + tod * 24) % 24;
+  if (prevHour !== null && prevHour < 7 && h >= 7 && !dead) addWon(10000, '☀️ Good morning! 용돈');
+  prevHour = h;
+  if (job) {
+    job.t -= dt;
+    if (Math.hypot(job.x - P.x, job.z - P.z) < 6 && Math.abs(P.y - job.y) < 6) {
+      const late = job.t < 0, pay = late ? Math.round(job.pay / 200) * 100 : job.pay, food = job.food;
+      job = null; addWon(pay, late ? `🛵 Delivered ${food}, but late…` : `🛵 배달 완료! ${food} delivered`);
+    }
+  }
+}
+
 /* ---------- main loop ---------- */
 let last = performance.now(), frame = 0;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -9727,7 +9878,7 @@ function loop(now) {
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();
-    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); rainbowRoad(dt); teslaScreen(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
+    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateMoney(dt); rainbowRoad(dt); teslaScreen(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b); held.t = .22; } }
     updateMobs(dt); updatePets(dt); updateClones(dt); secretLife(dt); updateTNT(dt); updatePlanes(dt); updateCars(dt); updateEnd(dt); updateArrows(dt); updateBow(dt); mpTick(dt);
     if (dim === 'b' && frame % 30 === 0 && getBlock(0, OB_Y, 0) === AIR) nextOneBlock();

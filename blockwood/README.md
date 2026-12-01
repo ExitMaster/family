@@ -314,6 +314,13 @@ build on it, fly over it. The world saves in the browser.
 - **City buses**: about one car in five is a Seoul bus, blue (three-digit routes) or green (four-digit), with its
   route number on the front, sides and back. Bus stops with a glass shelter, a bench and a sign stand half way between
   the crossings; buses stop at each one. Right-click a bus to ride.
+- **Money (원, ₩)**: your wallet is kept on your computer and goes with you into every world and room. You start with
+  ₩100,000 and get ₩10,000 용돈 every morning at 7:00. Earn more with **배달 delivery jobs** (`/job`: take the food to
+  the road address shown under your money, with an arrow pointing the way) or by selling ores at a store (`/sell iron
+  all`). Spend it at a store or gas station (`/buy` lists snacks like 삼각김밥 and 떡볶이, and blocks), on the subway
+  (₩1,400, 삑!), the bus (₩1,500) and charging (₩300 a percent). Cars cost their real prices — a Tesla Model Y L is
+  ₩70,000,000 (7,000만원), so in Survival you have to save up and `/buy car tesla model y l` (cars can't be crafted or
+  /given in Survival any more). `/pay NAME 5000` sends money to a friend in your room, `/money` shows your wallet.
 - **Seoul road names**: every road is named after a real Seoul road (테헤란로, 강남대로, 세종대로…), with blue
   street-name signs at the crossings, and the info line shows your road address, like 📍 도산대로 33.
 - **Top speed**: Teslas (and other cars without a top speed of their own) go up to about 200 km/h now, and the
