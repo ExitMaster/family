@@ -307,6 +307,10 @@ build on it, fly over it. The world saves in the browser.
   the clock (8 s at each station, 20 s between), so everyone in a room sees the same trains. Right-click a train to
   get on, W/S walk inside, Shift gets off at a station; you hear "이번 역은 … 입니다" and "다음 역은 … 입니다".
   `/subway` takes you down to the nearest platform.
+- **Which way the trains go**: every subway, KTX, SRT, ITX and AREX train has orange LED boards on the front, back
+  and sides showing where it's going (중앙보훈병원행, 급행 개화행, KTX 부산행; 2호선 says 외선순환 or 내선순환), each platform
+  has a board with the way its trains go and the next station (중앙보훈병원행 · 다음 종합운동장), and when you get on you're
+  told the train's destination and the next stop.
 - **급행 (express) trains** on 1호선 and 9호선: red-banded trains marked 급행 that only stop at the express stations
   (9호선: 개화, 김포공항, 마곡나루, 가양, 염창, 당산, 여의도, 노량진, 동작, 고속터미널, 신논현, 선정릉, 봉은사, 종합운동장, 석촌,
   올림픽공원, 중앙보훈병원; 1호선: the big stations like 청량리, 서울역, 용산, 신도림, 부평, 안양, 수원, 천안…) and run fast between
