@@ -3912,6 +3912,8 @@ function mpOnFx(s) {
   else if (ok(v.b) && v.b.length === 3) blast(v.b[0], v.b[1], v.b[2], false);
   else if (v.life === 1) gotLife(typeof v.by === 'string' ? v.by.slice(0, 12) : 'A friend');
   else if (Number.isFinite(v.pay) && v.pay > 0 && v.pay <= 1e10) gotMoney(Math.floor(v.pay), typeof v.by === 'string' ? v.by.slice(0, 12) : null);
+  else if (Array.isArray(v.hail)) gotHail(v);
+  else if (Number.isFinite(v.taxiEnd)) gotTaxiEnd(v);
 }
 
 /* ---------- multiplayer (same Firebase rooms as Jetpack Jump) ---------- */
@@ -4030,7 +4032,7 @@ mpJoin.addEventListener('click', () => mp.on ? mpLeave() : mpJoinRoom());
 for (const el of [mpName, mpRoom]) el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') mpJoin.click(); });
 
 function hashStr(t) { let h = 0; for (const ch of t || '') h = Math.imul(h, 31) + ch.codePointAt(0) | 0; return h; }
-const mpMe = () => ({n: mp.name, c: mp.color, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(2), pitch: +P.pitch.toFixed(2), d: here(), s: mode === 's' && !dead ? 1 : 0, v: pvp ? 1 : 0, k: dead ? (ghost ? 2 : 1) : 0, r: mount ? +rideOff().toFixed(2) : 0, cb: driving && driving.borrow ? driving.borrow.owner : 0, cv: driving ? [driving.color, +driving.yaw.toFixed(2), +driving.steer.toFixed(2), +driving.speed.toFixed(1), driving.brake ? 1 : 0, +driving.y.toFixed(2), driving.id, driving.mi, doorMask(driving), driving.lightsOff ? 1 : 0] : 0, rc: passenger && !passenger.t ? [passenger.owner, passenger.id, passenger.seat] : 0, t: mp.fb.serverTimestamp()});
+const mpMe = () => ({tx: job && job.kind === 'taxi' && driving ? (job.real ? 2 : 1) : 0, n: mp.name, c: mp.color, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(2), pitch: +P.pitch.toFixed(2), d: here(), s: mode === 's' && !dead ? 1 : 0, v: pvp ? 1 : 0, k: dead ? (ghost ? 2 : 1) : 0, r: mount ? +rideOff().toFixed(2) : 0, cb: driving && driving.borrow ? driving.borrow.owner : 0, cv: driving ? [driving.color, +driving.yaw.toFixed(2), +driving.steer.toFixed(2), +driving.speed.toFixed(1), driving.brake ? 1 : 0, +driving.y.toFixed(2), driving.id, driving.mi, doorMask(driving), driving.lightsOff ? 1 : 0] : 0, rc: passenger && !passenger.t ? [passenger.owner, passenger.id, passenger.seat] : 0, t: mp.fb.serverTimestamp()});
 // every block change in a shared world goes to the room (called from setBlock)
 function mpSendEdit(x, y, z, b) { quiet(mp.fb.set(R(`/edits/${here()}_${x}_${y}_${z}`), b)); }
 function mpApplyEdit(key, v) {
@@ -4078,6 +4080,7 @@ function mpTick(dt) {
     const p = a.p, vis = !!p && p.d === here() && Date.now() - a.seen < 60000;
     a.g.visible = vis;
     if (a.car) a.car.g.visible = vis;
+    if (a.car && p && p.tx && !a.car.taxiSign) { a.car.taxiSign = true; taxiSign(a.car); }
     if (!vis) continue;
     if (Math.hypot(p.x - a.x, p.z - a.z) > 10) { a.x = p.x; a.y = p.y; a.z = p.z; }
     const k = Math.min(1, 10 * dt), ox = a.x, oz = a.z;
@@ -7648,7 +7651,7 @@ const SUB_LINES = {
   {n: '7호선', ne: 'Line 7', color: '#747f00', hex: 0x747f00, st: [['장암', 'Jangam'], ['도봉산', 'Dobongsan'], ['수락산', 'Suraksan'], ['마들', 'Madeul'], ['노원', 'Nowon'], ['중계', 'Junggye'], ['하계', 'Hagye'], ['공릉', 'Gongneung'], ['태릉입구', 'Taereung'], ['먹골', 'Meokgol'], ['중화', 'Junghwa'], ['상봉', 'Sangbong'], ['면목', 'Myeonmok'], ['사가정', 'Sagajeong'], ['용마산', 'Yongmasan'], ['중곡', 'Junggok'], ['군자', 'Gunja'], ['어린이대공원', 'Children\'s Grand Park'], ['건대입구', 'Konkuk Univ.'], ['뚝섬유원지', 'Ttukseom Resort'], ['청담', 'Cheongdam'], ['강남구청', 'Gangnam-gu Office'], ['학동', 'Hakdong'], ['논현', 'Nonhyeon'], ['반포', 'Banpo'], ['고속터미널', 'Express Bus Terminal'], ['내방', 'Naebang'], ['이수', 'Isu'], ['남성', 'Namseong'], ['숭실대입구', 'Soongsil Univ.'], ['상도', 'Sangdo'], ['장승배기', 'Jangseungbaegi'], ['신대방삼거리', 'Sindaebang Samgeori'], ['보라매', 'Boramae'], ['신풍', 'Sinpung'], ['대림', 'Daerim'], ['남구로', 'Namguro'], ['가산디지털단지', 'Gasan Digital Complex'], ['철산', 'Cheolsan'], ['광명사거리', 'Gwangmyeong Sageori'], ['천왕', 'Cheonwang'], ['온수', 'Onsu'], ['까치울', 'Kkachiul'], ['부천종합운동장', 'Bucheon Stadium'], ['춘의', 'Chunui'], ['신중동', 'Sinjung-dong'], ['부천시청', 'Bucheon City Hall'], ['상동', 'Sang-dong'], ['삼산체육관', 'Samsan Gymnasium'], ['굴포천', 'Gulpocheon'], ['부평구청', 'Bupyeong-gu Office'], ['산곡', 'Sangok'], ['석남', 'Seongnam']]}],
   z: [{n: '3호선', ne: 'Line 3', color: '#ef7c1c', hex: 0xef7c1c, st: [['교대', 'Seoul Nat\'l Univ. of Education'], ['고속터미널', 'Express Bus Terminal'], ['잠원', 'Jamwon'], ['신사', 'Sinsa'], ['압구정', 'Apgujeong'], ['옥수', 'Oksu'], ['금호', 'Geumho'], ['약수', 'Yaksu'], ['동대입구', 'Dongguk Univ.'], ['충무로', 'Chungmuro'], ['을지로3가', 'Euljiro 3-ga'], ['종로3가', 'Jongno 3-ga'], ['안국', 'Anguk'], ['경복궁', 'Gyeongbokgung'], ['독립문', 'Dongnimmun'], ['무악재', 'Muakjae'], ['홍제', 'Hongje'], ['녹번', 'Nokbeon'], ['불광', 'Bulgwang'], ['연신내', 'Yeonsinnae'], ['구파발', 'Gupabal'], ['지축', 'Jichuk'], ['삼송', 'Samsong'], ['원흥', 'Wonheung'], ['원당', 'Wondang'], ['화정', 'Hwajeong'], ['대곡', 'Daegok'], ['백석', 'Baekseok'], ['마두', 'Madu'], ['정발산', 'Jeongbalsan'], ['주엽', 'Juyeop'], ['대화', 'Daehwa'], ['오금', 'Ogeum'], ['경찰병원', 'National Police Hospital'], ['가락시장', 'Garak Market'], ['수서', 'Suseo'], ['일원', 'Irwon'], ['대청', 'Daecheong'], ['학여울', 'Hangnyeoul'], ['대치', 'Daechi'], ['도곡', 'Dogok'], ['매봉', 'Maebong'], ['양재', 'Yangjae'], ['남부터미널', 'Nambu Bus Terminal']]},
   {n: '신분당선', ne: 'Shinbundang Line', color: '#d4003b', hex: 0xd4003b, st: [['신사', 'Sinsa'], ['논현', 'Nonhyeon'], ['신논현', 'Sinnonhyeon'], ['강남', 'Gangnam'], ['양재', 'Yangjae'], ['양재시민의숲', 'Yangjae Citizen\'s Forest'], ['청계산입구', 'Cheonggyesan'], ['판교', 'Pangyo'], ['정자', 'Jeongja'], ['미금', 'Migeum'], ['동천', 'Dongcheon'], ['수지구청', 'Suji-gu Office'], ['성복', 'Seongbok'], ['상현', 'Sanghyeon'], ['광교중앙', 'Gwanggyo Jungang'], ['광교', 'Gwanggyo']]},
-  {n: '1호선', ne: 'Line 1', color: '#0052a4', hex: 0x0052a4, st: [['소요산', 'Soyosan'], ['동두천', 'Dongducheon'], ['보산', 'Bosan'], ['동두천중앙', 'Dongducheon Jungang'], ['지행', 'Jihaeng'], ['덕정', 'Deokjeong'], ['덕계', 'Deokgye'], ['양주', 'Yangju'], ['녹양', 'Nogyang'], ['가능', 'Ganeung'], ['의정부', 'Uijeongbu'], ['회룡', 'Hoeryong'], ['망월사', 'Mangwolsa'], ['도봉산', 'Dobongsan'], ['도봉', 'Dobong'], ['방학', 'Banghak'], ['창동', 'Chang-dong'], ['녹천', 'Nokcheon'], ['월계', 'Wolgye'], ['광운대', 'Kwangwoon Univ.'], ['석계', 'Seokgye'], ['신이문', 'Sinimun'], ['외대앞', 'Hankuk Univ. of Foreign Studies'], ['회기', 'Hoegi'], ['청량리', 'Cheongnyangni'], ['제기동', 'Jegi-dong'], ['신설동', 'Sinseol-dong'], ['동묘앞', 'Dongmyo'], ['동대문', 'Dongdaemun'], ['종로5가', 'Jongno 5-ga'], ['종로3가', 'Jongno 3-ga'], ['종각', 'Jonggak'], ['시청', 'City Hall'], ['서울역', 'Seoul Station'], ['남영', 'Namyeong'], ['용산', 'Yongsan'], ['노량진', 'Noryangjin'], ['대방', 'Daebang'], ['신길', 'Singil'], ['영등포', 'Yeongdeungpo'], ['신도림', 'Sindorim'], ['구로', 'Guro'], ['구일', 'Guil'], ['개봉', 'Gaebong'], ['오류동', 'Oryu-dong'], ['온수', 'Onsu'], ['역곡', 'Yeokgok'], ['소사', 'Sosa'], ['부천', 'Bucheon'], ['중동', 'Jung-dong'], ['송내', 'Songnae'], ['부개', 'Bugae'], ['부평', 'Bupyeong'], ['백운', 'Baegun'], ['동암', 'Dongam'], ['간석', 'Ganseok'], ['주안', 'Juan'], ['도화', 'Dohwa'], ['제물포', 'Jemulpo'], ['도원', 'Dowon'], ['동인천', 'Dongincheon'], ['인천', 'Incheon']]}]};
+  {n: '1호선', ne: 'Line 1', color: '#0052a4', hex: 0x0052a4, st: [['소요산', 'Soyosan'], ['동두천', 'Dongducheon'], ['보산', 'Bosan'], ['동두천중앙', 'Dongducheon Jungang'], ['지행', 'Jihaeng'], ['덕정', 'Deokjeong'], ['덕계', 'Deokgye'], ['양주', 'Yangju'], ['녹양', 'Nogyang'], ['가능', 'Ganeung'], ['의정부', 'Uijeongbu'], ['회룡', 'Hoeryong'], ['망월사', 'Mangwolsa'], ['도봉산', 'Dobongsan'], ['도봉', 'Dobong'], ['방학', 'Banghak'], ['창동', 'Chang-dong'], ['녹천', 'Nokcheon'], ['월계', 'Wolgye'], ['광운대', 'Kwangwoon Univ.'], ['석계', 'Seokgye'], ['신이문', 'Sinimun'], ['외대앞', 'Hankuk Univ. of Foreign Studies'], ['회기', 'Hoegi'], ['청량리', 'Cheongnyangni'], ['제기동', 'Jegi-dong'], ['신설동', 'Sinseol-dong'], ['동묘앞', 'Dongmyo'], ['동대문', 'Dongdaemun'], ['종로5가', 'Jongno 5-ga'], ['종로3가', 'Jongno 3-ga'], ['종각', 'Jonggak'], ['시청', 'City Hall'], ['서울역', 'Seoul Station'], ['남영', 'Namyeong'], ['용산', 'Yongsan'], ['노량진', 'Noryangjin'], ['대방', 'Daebang'], ['신길', 'Singil'], ['영등포', 'Yeongdeungpo'], ['신도림', 'Sindorim'], ['구로', 'Guro'], ['구일', 'Guil'], ['개봉', 'Gaebong'], ['오류동', 'Oryu-dong'], ['온수', 'Onsu'], ['역곡', 'Yeokgok'], ['소사', 'Sosa'], ['부천', 'Bucheon'], ['중동', 'Jung-dong'], ['송내', 'Songnae'], ['부개', 'Bugae'], ['부평', 'Bupyeong'], ['백운', 'Baegun'], ['동암', 'Dongam'], ['간석', 'Ganseok'], ['주안', 'Juan'], ['도화', 'Dohwa'], ['제물포', 'Jemulpo'], ['도원', 'Dowon'], ['동인천', 'Dongincheon'], ['인천', 'Incheon'], ['가산디지털단지', 'Gasan Digital Complex'], ['독산', 'Doksan'], ['금천구청', 'Geumcheon-gu Office'], ['석수', 'Seoksu'], ['관악', 'Gwanak'], ['안양', 'Anyang'], ['명학', 'Myeonghak'], ['금정', 'Geumjeong'], ['군포', 'Gunpo'], ['당정', 'Dangjeong'], ['의왕', 'Uiwang'], ['성균관대', 'Sungkyunkwan Univ.'], ['화서', 'Hwaseo'], ['수원', 'Suwon'], ['세류', 'Seryu'], ['병점', 'Byeongjeom'], ['세마', 'Sema'], ['오산대', 'Osan College'], ['오산', 'Osan'], ['진위', 'Jinwi'], ['송탄', 'Songtan'], ['서정리', 'Seojeong-ri'], ['평택지제', 'Pyeongtaek-Jije'], ['평택', 'Pyeongtaek'], ['성환', 'Seonghwan'], ['직산', 'Jiksan'], ['두정', 'Dujeong'], ['천안', 'Cheonan'], ['봉명', 'Bongmyeong'], ['쌍용', 'Ssangyong'], ['아산', 'Asan'], ['탕정', 'Tangjeong'], ['배방', 'Baebang'], ['온양온천', 'Onyang Oncheon'], ['신창', 'Sinchang'], ['연천', 'Yeoncheon'], ['전곡', 'Jeongok'], ['청산', 'Cheongsan']]}]};
 const subL = (axis, line) => { const l = SUB_LINES[axis], i = ((Math.round((line - SUB_O) / SUB_G) % l.length) + l.length) % l.length; return l[i]; };
 const subLabel = (axis, line) => lang === 'en' ? subL(axis, line).ne : subL(axis, line).n;
 const subLine = v => SUB_G * Math.round((v - SUB_O) / SUB_G) + SUB_O;     // the nearest subway road
@@ -10751,7 +10754,7 @@ function endJob() {
 function updateJobs(dt) {
   if (!job || job.kind === 'delivery' || !job.kind) return;
   const near = (r, v) => Math.hypot(job.x - (driving ? driving.x : P.x), job.z - (driving ? driving.z : P.z)) < r && (!driving || Math.abs(driving.speed) < v);
-  if (job.kind === 'taxi' && driving) {
+  if (job.kind === 'taxi' && driving && !friendTaxiStep(dt)) {
     if (job.stage === 'pickup' && near(6, 1.2)) {
       scene.remove(job.ped.g); job.ped = null;
       const s = roadSpot(220, 650);
@@ -10968,6 +10971,7 @@ CMDS.taxi = CMDS['택시'] = a => {
   if (!(a || '').trim()) return 'Where to? Like /taxi 강남역, /taxi school, /taxi maple xi or /taxi 300 -120';
   const dst = taxiDest(a);
   if (!dst) return `The taxi doesn't know "${a}". Try a station, school, mart, park, apartment, maple xi, home or X Z`;
+  if (hailFriendTaxi(dst)) return null;
   const c = spawnJobCar('Hyundai Sonata', 9); taxiSign(c);
   const legs = planRoute(c, dst);
   if (!legs) { removeCar(c); return "The taxi can't find a road there from here"; }
@@ -10992,7 +10996,62 @@ function updateTaxiRide(dt) {
   toast(paid < fare ? `🚕 The fare was ${fmtWon(fare)} but you only had ${fmtWon(paid)}…` : arrived ? (lang === 'en' ? `🚕 ${r.dest}! The fare is ${fmtWon(fare)}. Thank you!` : `🚕 ${r.dest} 도착! 요금 ${fmtWon(fare)}입니다. 감사합니다!`) : (lang === 'en' ? `🚕 You got out early. The fare is ${fmtWon(fare)}` : `🚕 중간에 내렸어요. 요금 ${fmtWon(fare)}입니다`), 3500);
   tone(1760, 1760, .08, .06, 'sine');
 }
-const taxiLine = () => taxiRide ? `\n🚕 → ${taxiRide.dest} · ${lang === 'en' ? 'meter' : '미터기'} ${fmtWon(taxiFare(taxiRide.dist))}` : '';
+const taxiLine = () => myHail && !passenger ? `\n🚕 ${lang === 'en' ? `Waiting for ${myHail.name}'s taxi…` : `${myHail.name}님의 택시를 기다리는 중…`}` : taxiRide ? `\n🚕 → ${taxiRide.dest} · ${lang === 'en' ? 'meter' : '미터기'} ${fmtWon(taxiFare(taxiRide.dist))}` : '';
+
+/* ---------- taxis with friends ---------- */
+// In a room, a friend doing /job taxi is a taxi on call (their car shows its TAXI sign to everyone). /taxi 강남역 then
+// calls their taxi instead of a computer one: they get your spot and where you're going, drive to you, you right-click
+// their car to get in, and when they stop at your destination the meter's fare goes from your wallet to theirs.
+let myHail = null; // the friend's taxi you called: {uid, name, dest, at}
+function hailFriendTaxi(dst) {
+  if (!mp.on) return false;
+  const f = friendList().find(f => f.here && f.a.p && f.a.p.tx === 1);
+  if (!f) return false;
+  quiet(mp.fb.push(R('/fx/' + f.id), {hail: [+P.x.toFixed(1), +P.z.toFixed(1), +dst.x.toFixed(1), +dst.z.toFixed(1)], tn: String(dst.name).slice(0, 30), by: mp.name, uid: mp.uid}));
+  myHail = {uid: f.id, name: f.a.name, dest: dst.name, at: performance.now()};
+  toast(lang === 'en' ? `🚕 You called ${f.a.name}'s taxi! Wait here, and right-click their car when it pulls up` : `🚕 ${f.a.name}님의 택시를 불렀어요! 여기서 기다렸다가 차가 오면 우클릭해서 타세요`, 4500);
+  return true;
+}
+// the driver gets the call
+function gotHail(v) {
+  if (!job || job.kind !== 'taxi' || job.real || !Array.isArray(v.hail) || v.hail.length !== 4 || !v.hail.every(Number.isFinite) || typeof v.uid !== 'string') return;
+  if (job.ped) { scene.remove(job.ped.g); job.ped = null; }
+  const name = typeof v.by === 'string' ? v.by.slice(0, 12) : 'A friend', [x, z, dx, dz] = v.hail;
+  job.real = {uid: v.uid, name, dest: [dx, dz], destName: typeof v.tn === 'string' ? v.tn.slice(0, 30) : `X ${Math.round(dx)} Z ${Math.round(dz)}`};
+  Object.assign(job, {stage: 'pickup', x, z, label: lang === 'en' ? `🚕 Pick up ${name} (they called you!)` : `🚕 친구 손님 ${name}님을 태우세요!`});
+  toast(lang === 'en' ? `📞 ${name} called your taxi! Go and pick them up` : `📞 ${name}님이 택시를 불렀어요! 데리러 가세요`, 4000); tone(880, 1175, .15, .06, 'sine');
+}
+// the driver's side of a ride with a friend; returns true while it's handling the job
+function friendTaxiStep(dt) {
+  const r = job.real;
+  if (!r) return false;
+  const a = avatars.get(r.uid), aboard = !!(a && a.p && Array.isArray(a.p.rc) && a.p.rc[0] === mp.uid && driving && a.p.rc[1] === driving.id);
+  if (!a || !a.p) { toast(lang === 'en' ? `${r.name} left the room` : `${r.name}님이 방을 나갔어요`, 2500); job.real = null; if (!nextTaxiFare()) endJob(); return true; }
+  if (job.stage === 'pickup') {
+    job.x = a.p.x; job.z = a.p.z; // they might walk about
+    if (aboard) { Object.assign(job, {stage: 'ride', dist: 0, x: r.dest[0], z: r.dest[1], label: lang === 'en' ? `🚕 Take ${r.name} to ${r.destName}` : `🚕 ${r.name}님 목적지: ${r.destName}`}); toast(lang === 'en' ? `"${r.destName}, please!"` : `"${r.destName}로 가주세요!"`, 2500); }
+    return true;
+  }
+  job.dist = (job.dist || 0) + Math.abs(driving ? driving.speed : 0) * dt;
+  const there = driving && Math.hypot(job.x - driving.x, job.z - driving.z) < 10 && Math.abs(driving.speed) < 1.2;
+  if (there || !aboard) { // arrived, or they got out early: they pay the meter
+    const fare = taxiFare(job.dist || 0);
+    quiet(mp.fb.push(R('/fx/' + r.uid), {taxiEnd: fare, by: mp.name}));
+    toast(lang === 'en' ? `🚕 ${there ? 'Arrived' : `${r.name} got out`}! The fare is ${fmtWon(fare)}` : `🚕 ${there ? '도착' : `${r.name}님 하차`}! 요금 ${fmtWon(fare)}`, 3000);
+    job.real = null;
+    if (!nextTaxiFare()) endJob();
+  }
+  return true;
+}
+// the passenger pays when the ride ends
+function gotTaxiEnd(v) {
+  const fare = Math.max(0, Math.min(1e7, Math.floor(v.taxiEnd))), by = typeof v.by === 'string' ? v.by.slice(0, 12) : 'The driver', paid = Math.min(fare, won);
+  won -= paid; saveWon(); updateInfo();
+  if (myHail) quiet(mp.fb.push(R('/fx/' + myHail.uid), {pay: paid, by: mp.name}));
+  myHail = null;
+  if (passenger && !passenger.t) leaveSeat();
+  toast(lang === 'en' ? `🚕 ${by}'s taxi: you paid ${fmtWon(paid)}. Thank you!` : `🚕 ${by}님 택시 요금 ${fmtWon(paid)}을 냈어요. 감사합니다!`, 3500);
+}
 
 /* ---------- 고속버스: express buses from the 고속버스터미널 ---------- */
 // At a 고속버스터미널 (센트럴시티, by 고속터미널 station), /고속버스 부산 buys a ticket (real 우등 fares) and you ride an

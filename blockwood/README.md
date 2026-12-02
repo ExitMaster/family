@@ -307,7 +307,8 @@ build on it, fly over it. The world saves in the browser.
   get on, W/S walk inside, Shift gets off at a station; you hear "이번 역은 … 입니다" and "다음 역은 … 입니다".
   `/subway` takes you down to the nearest platform.
 - **Every station**: each line has all its real stations in order (2호선's 43 round the loop, 9호선 from 개화 to
-  중앙보훈병원, 7호선 from 장암 to 석남, 3호선, 신분당선 and 1호선 from 소요산 to 인천). Transfers (환승) are the **real** ones: wherever a station has the same name on another line — 교대
+  중앙보훈병원, 7호선 from 장암 to 석남, 3호선, 신분당선 and 1호선 from 소요산 to 인천, plus its 경부선 branch out of Seoul — 가산디지털단지, 독산, 금천구청, 석수, 관악, 안양, 금정, 수원,
+  병점, 오산, 평택, 천안, 온양온천 … 신창 — and the new 청산, 전곡, 연천). Transfers (환승) are the **real** ones: wherever a station has the same name on another line — 교대
   (2·3호선), 고속터미널 (3·7·9호선), 시청, 종로3가, 신도림, 서울역 (1호선 ↔ KTX), 수서 (3호선 ↔ SRT), 용산, 청량리,
   상봉, 천안아산 (KTX ↔ SRT)… — its platforms have 환승 gates with the other line's colour; walk into one and you come
   out on that line's platform. `/tp 판교`, `/tp city hall`, `/tp 서울역`… takes you to the nearest station with that name, and `/tp maple xi`
@@ -363,6 +364,10 @@ build on it, fly over it. The world saves in the browser.
   택시 that drives you there by itself, stopping at red lights. The meter runs like Seoul's (₩4,800 for the first
   1.6 km, then ₩100 every 131 m; shown under your money) and you pay when you arrive, or when you get out early with
   Shift. Then the taxi drives off.
+- **Taxis with friends**: in a room, a friend doing `/job taxi` is a taxi on call (everyone sees the TAXI sign on
+  their car). Your `/taxi 강남역` then calls *their* taxi instead of a computer one: they get your spot and your
+  destination, drive to you, you right-click their car to get in, and when they stop at your destination (or you get
+  out early) the meter's fare goes from your wallet to theirs.
 - **More jobs**: `/job taxi` gives you an orange 택시 with a TAXI sign (or uses the car you're in): drive to the
   waving passenger, stop, take them to their road address and get the meter fare (from ₩4,800, sometimes a tip), then
   the next one. `/job bus` puts you in a city bus on its route: stop at the next four bus stops (₩3,000 each, ₩10,000
