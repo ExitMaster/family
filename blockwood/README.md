@@ -299,7 +299,7 @@ build on it, fly over it. The world saves in the browser.
   **Highway traffic** drives in all three lanes each way and overtakes slow trucks. Every town road has an on-ramp up
   and an off-ramp down on both sides. At **출퇴근 시간 (rush hour)**, 7:00–9:30 and 17:30–20:00, there are twice as
   many cars and they crawl along.
-- **Subway**: every other road has a subway line under it — 20 lines in all. Under the roads along x: 2호선, 9호선, 7호선,
+- **Subway**: every other road has a subway line under it — 26 lines in all, with 부산's. Under the roads along x: 2호선, 9호선, 7호선,
   5호선, 8호선, 경의중앙선, 우이신설선, 신림선, 인천1호선 and 인천2호선 take turns; deeper, under the roads along z: 3호선,
   신분당선, 1호선, 4호선, 6호선, 수인분당선, 경춘선, 서해선, GTX-A and 김포골드라인. Each has its real colour and all its real stations, in and outside Seoul. Every 256
   blocks there's a station with its real name (강남, 마곡나루, 청담… / 교대, 판교, 서울역…) with two platforms, a yellow safety
@@ -311,6 +311,10 @@ build on it, fly over it. The world saves in the browser.
   and sides showing where it's going (중앙보훈병원행, 급행 개화행, KTX 부산행; 2호선 says 외선순환 or 내선순환), each platform
   has a board with the way its trains go and the next station (중앙보훈병원행 · 다음 종합운동장), and when you get on you're
   told the train's destination and the next stop.
+- **부산 subway**: 부산1호선 (orange, 다대포해수욕장–노포), 부산2호선 (green, 장산–양산), 부산3호선 (수영–대저), 부산4호선
+  (미남–안평), 동해선 (부전–태화강) and 부산김해경전철 (사상–가야대) with all their real stations. Their transfers stay in 부산
+  (서면 1·2호선, 연산 1·3호선, 사상 2호선·경전철…), and 부산역 connects to the KTX and SRT 부산 — but 부산 시청 isn't a transfer
+  to 서울 시청. `/tp 해운대`, `/tp 서면`, `/tp 노포`.
 - **급행 (express) trains** on 1호선 and 9호선: red-banded trains marked 급행 that only stop at the express stations
   (9호선: 개화, 김포공항, 마곡나루, 가양, 염창, 당산, 여의도, 노량진, 동작, 고속터미널, 신논현, 선정릉, 봉은사, 종합운동장, 석촌,
   올림픽공원, 중앙보훈병원; 1호선: the big stations like 청량리, 서울역, 용산, 신도림, 부평, 안양, 수원, 천안…) and run fast between
