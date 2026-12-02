@@ -307,6 +307,10 @@ build on it, fly over it. The world saves in the browser.
   the clock (8 s at each station, 20 s between), so everyone in a room sees the same trains. Right-click a train to
   get on, W/S walk inside, Shift gets off at a station; you hear "이번 역은 … 입니다" and "다음 역은 … 입니다".
   `/subway` takes you down to the nearest platform.
+- **급행 (express) trains** on 1호선 and 9호선: red-banded trains marked 급행 that only stop at the express stations
+  (9호선: 개화, 김포공항, 마곡나루, 가양, 염창, 당산, 여의도, 노량진, 동작, 고속터미널, 신논현, 선정릉, 봉은사, 종합운동장, 석촌,
+  올림픽공원, 중앙보훈병원; 1호선: the big stations like 청량리, 서울역, 용산, 신도림, 부평, 안양, 수원, 천안…) and run fast between
+  them. They pull in half a beat after the all-stop train has left, so a platform never has two trains at once.
 - **Every station**: each line has all its real stations in order (2호선's 43 round the loop, 9호선 from 개화 to
   중앙보훈병원, 7호선 from 장암 to 석남, 3호선, 신분당선 and 1호선 from 소요산 to 인천, plus its 경부선 branch out of Seoul — 가산디지털단지, 독산, 금천구청, 석수, 관악, 안양, 금정, 수원,
   병점, 오산, 평택, 천안, 온양온천 … 신창 — and the new 청산, 전곡, 연천). Transfers (환승) are the **real** ones: wherever a station has the same name on another line — 교대
