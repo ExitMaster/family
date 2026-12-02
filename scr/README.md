@@ -40,6 +40,28 @@ The **2026 Tesla Roadster** can **fly** 🚀 — hold **FLY** (or **Shift**) to 
 thrusters and lift off, then steer around in the air (it can soar over water, buildings
 and the new **skyscrapers** downtown). Let go to float back down.
 
+## Chat, commands, Survival, PvP, day and night, weather (like Blockwood)
+
+- **Chat:** press `T` (or `/` to start a command, or tap 💬). In a multiplayer room
+  everyone sees it, and the chat says when someone joins or leaves.
+- **Commands:** `/help`, `/who`, `/tp NAME` (or `/tp X Z`), `/follow NAME`, `/unfollow`,
+  `/home` (or `/spawn`), `/day`, `/night`, `/time`, `/weather clear|rain|storm|snow`,
+  `/survival`, `/creative`, `/heal`, `/kill`, `/pvp on|off`, `/kick NAME`, `/unkick NAME`,
+  `/clear`. Only the room's host (👑, whoever has been in the room longest) can kick.
+- **Survival** (`/survival`, or the switch in the pause menu): 10 hearts at the top of the
+  screen. A plane crash costs 4, a splash 3, a car crash 2 and a hard landing 1 to 3.
+  After 8 quiet seconds you heal a heart every 4 seconds. At 0 you die and wake up at
+  Home Field with full hearts. `/creative` turns it off.
+- **PvP** (on unless you turn it off with `/pvp off` or the pause menu): in a room, your
+  missiles (`S`) lock onto friends' planes too. A hit shoots them down (Survival: costs
+  them 4 hearts) and gives you +500. Nobody can shoot a player who has PvP off.
+- **Day and night:** a whole day takes 16 minutes. At night the sky goes dark blue, the
+  stars and the moon come out and the city's windows light up. `/day` and `/night` change
+  it for the whole room.
+- **Weather:** every few minutes it may turn to rain, a thunderstorm (lightning flashes and
+  thunder) or snow, then clear up again. The room's host decides the weather for everyone,
+  and `/weather` changes it.
+
 ## Multiplayer
 
 Play together, like Jump: tap **👥 Multiplayer** (top left), pick a nickname and a

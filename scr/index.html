@@ -118,6 +118,7 @@ body{
 #mpDock{position:fixed;left:12px;top:100px;z-index:25;display:flex;flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none;max-width:62vw}
 #mpDock .iconbtn{pointer-events:auto;width:auto;padding:0 10px;font-size:13px}
 #mpDock.side{left:auto;right:12px;top:62px;align-items:flex-end}
+#mpDock #btn-chat{width:38px;padding:0}
 #mpList{font:600 12px/1.4 var(--hud);color:var(--hud-fg);background:var(--glass);border-radius:10px;padding:6px 9px}
 #mpList b{color:var(--gold)}
 #mpList{display:flex;flex-direction:column;gap:4px}
@@ -139,6 +140,20 @@ body{
 #mpMsg{font-size:13px;margin:6px 0 0;min-height:1.2em}
 #mpWho{font-size:14px;margin:8px 0 0;padding:0;list-style:none}
 #mpWho li{padding:3px 0;border-top:1px dashed rgba(27,35,64,.25)}
+#hearts{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:26;font-size:18px;letter-spacing:1px;pointer-events:none;filter:drop-shadow(0 2px 0 rgba(0,0,0,.35));white-space:nowrap}
+#hearts.low{animation:hb .8s ease-in-out infinite}
+@keyframes hb{50%{transform:translateX(-50%) scale(1.08)}}
+#hurtFlash{position:fixed;inset:0;z-index:24;pointer-events:none;background:radial-gradient(ellipse at center,rgba(255,40,40,0) 40%,rgba(220,0,0,.55));opacity:0;transition:opacity .5s}
+#hurtFlash.on{opacity:1;transition:none}
+#chatLog{position:fixed;left:12px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:26;max-width:min(440px,64vw);max-height:32vh;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:3px;pointer-events:none}
+#chatLog div{font:600 13px/1.35 var(--hud);color:#fff;background:rgba(16,22,48,.62);border-radius:8px;padding:3px 8px;width:fit-content;max-width:100%;overflow-wrap:anywhere;transition:opacity 1s}
+#chatLog div.old{opacity:0}
+#chatLog.open div.old{opacity:1}
+#chatLog div b{color:var(--gold)}
+#chatLog div.sys{color:#bfe6ff;font-style:italic}
+#chatBar{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:70;width:min(560px,calc(100vw - 24px));display:flex;gap:6px}
+#chatBar input{flex:1;padding:11px 12px;border-radius:12px;border:2px solid var(--gold);background:rgba(16,22,48,.92);color:#fff;font:600 16px var(--hud);outline:none}
+#chatBar button{border:0;border-radius:12px;background:var(--gold);color:var(--ink);font:700 15px var(--hud);padding:0 14px;cursor:pointer}
 #toast{position:absolute;left:0;right:0;top:26%;text-align:center;font:400 clamp(24px,6vw,34px)/1.1 var(--display);color:var(--gold);-webkit-text-stroke:1.2px var(--ink);text-shadow:0 3px 0 var(--ink);opacity:0}
 #toast.show{animation:pop 1.1s ease-out forwards}
 #toast.warn{color:var(--coral)}
@@ -221,7 +236,10 @@ kbd{font:600 12px/1 var(--hud);background:var(--paper-2);border:1px solid rgba(2
 
 <canvas id="game" aria-label="Sky Coin Rush game view"></canvas>
 
-<div id="mpDock"><button class="iconbtn" id="btn-mp" aria-label="Multiplayer">👥 Multiplayer</button><div id="mpList" hidden></div></div>
+<div id="hearts" hidden></div><div id="hurtFlash"></div>
+<div id="chatLog" aria-live="polite"></div>
+<div id="chatBar" hidden><input id="chatIn" maxlength="120" placeholder="Say something, or /help" autocomplete="off" enterkeyhint="send"><button id="chatSend">Send</button></div>
+<div id="mpDock"><div style="display:flex;gap:6px"><button class="iconbtn" id="btn-mp" aria-label="Multiplayer">👥 Multiplayer</button><button class="iconbtn" id="btn-chat" aria-label="Chat (T)">💬</button></div><div id="mpList" hidden></div></div>
 <div id="mp" hidden>
   <div class="box">
     <h2>Multiplayer</h2>
@@ -436,6 +454,8 @@ kbd{font:600 12px/1 var(--hud);background:var(--paper-2);border:1px solid rgba(2
       <h2>Paused</h2>
       <label class="toggle"><input type="checkbox" id="invert-pause"> Pilot-style controls: push down to climb</label>
       <label class="toggle"><input type="checkbox" id="sound-pause"> Sound</label>
+      <label class="toggle"><input type="checkbox" id="surv-pause"> Survival: 10 hearts, crashes hurt, and you can die</label>
+      <label class="toggle"><input type="checkbox" id="pvp-pause"> PvP: friends in your room can shoot your plane down</label>
       <div class="btns">
         <button class="btn" id="btn-resume">Resume</button>
         <button class="btn secondary" id="btn-restart">Restart flight</button>
@@ -546,6 +566,7 @@ const sfx = (() => {
     coin(chain){ const b = 880 * Math.pow(2, Math.min(chain, 12) / 12); tone(b, 0.07, 'square', 0.05); tone(b * 1.5, 0.16, 'square', 0.045, 0.055); },
     ring(){ noise(0.6, 0.3, 400, 3500, 'bandpass'); tone(523, 0.35, 'triangle', 0.1, 0, 1046); },
     boom(){ noise(1.4, 0.9, 700, 40); tone(60, 1.0, 'sine', 0.35, 0, 28); },
+    thunder(){ noise(2.6, 0.8, 420, 30); tone(40, 2.0, 'sine', 0.3, 0.05, 22); noise(1.2, 0.35, 900, 120, 'lowpass', 0.25); },
     missile(){ noise(0.9, 0.35, 3500, 500, 'bandpass'); tone(220, 0.4, 'sawtooth', 0.04, 0, 660); },
     chime(){ tone(784, 0.5, 'sine', 0.08); tone(622, 0.8, 'sine', 0.08, 0.35); },
     applause(){ for (let i = 0; i < 40; i++) noise(0.05, 0.05 + Math.random() * 0.08, 2600, 1400, 'bandpass', Math.random() * 1.8); },
@@ -2569,7 +2590,7 @@ function boot(hot){
   // the plane nearest the middle of your view, or else the closest one to (x, y, z)
   function lockTarget(x, y, z, dir){
     let best = null, bc = LOCK_COS, near = null, nd = LOCK_RANGE;
-    for (const a of aiPlanes){
+    for (const a of aiPlanes.concat(mpTargets())){
       if (!a.def) continue;
       const dx = a.x - x, dy = a.y - y, dz = a.z - z, d = Math.hypot(dx, dy, dz);
       if (d > LOCK_RANGE || d < 25) continue;
@@ -2594,7 +2615,7 @@ function boot(hot){
   }
   // shooting at a plane makes it fire straight back, and its two nearest wingmen come after you too
   function provoke(a){
-    if (!a) return;
+    if (!a || a.ghost) return;
     const near = aiPlanes.filter(p => p.def && p !== a && !(p.angryT > 0))
       .sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z)).slice(0, 2);
     if (!(a.angryT > 0)) a.shotT = 0.4;
@@ -2685,6 +2706,8 @@ function boot(hot){
       for (const p of aiPlanes){
         if (p.def && segDist(m.prev, m.pos, p.x, p.y, p.z) < HIT_R){ hitPlane(p, live); gone = true; break; }
       }
+      // PvP: a missile that reaches a friend's plane hits them (their game takes the damage)
+      if (!gone && a && a.ghost && segDist(m.prev, m.pos, a.x, a.y, a.z) < HIT_R + 6){ explode(a.x, a.y, a.z, true); mpHit(a); gone = true; }
       if (!gone && (m.pos.y < Math.max(groundAt(m.pos.x, m.pos.z), 0) + 0.5 || m.life <= 0)){ explode(m.pos.x, m.pos.y, m.pos.z, false); gone = true; }
       if (gone){ m.life = 0; m.g.visible = false; continue; }
       m.puffT -= dt;
@@ -3830,6 +3853,7 @@ function boot(hot){
     if (inWater){ sfx.splash(); burst(F.x, 0.3, F.z, 0xe6f4ff, 18, 1.4); }
     else { sfx.hit(); burst(F.x, F.y, F.z, 0xb7a998, 18, 1.4); }
     toast(msg || (inWater ? 'Splash!' : 'Crash!'), 'warn');
+    hurt(inWater ? 3 : 4, msg ? msg.replace(/!$/, '') : inWater ? 'Crashed into the water' : 'Crashed the plane');
   }
   function respawnFree(){
     // put the plane back in the sky right above where it went down
@@ -4113,6 +4137,7 @@ function boot(hot){
     skyMat.uniforms.low.value.copy(skyMat.uniforms.mid.value);
     scene.fog.far = Math.min(3000 + F.y * 2.5, 12500);
     scene.fog.near = Math.min(300 + F.y * 0.6, scene.fog.far * 0.45);
+    applyWorld(dt);   // time of day and the weather
     sky.position.copy(camera.position);
     // under the water: everything fades into blue close by
     const camUnder = camera.position.y < 0 && groundAt(camera.position.x, camera.position.z) < 0;
@@ -5393,7 +5418,7 @@ function boot(hot){
     // crashing the rental car into a car or a building costs a 1,000-point repair fee
     const crash = what => {
       if (c.taxi || Math.abs(c.speed) < 4 || t - c.crashT < 2) return false;
-      c.crashT = t; c.warnT = t; sfx.hit();
+      c.crashT = t; c.warnT = t; sfx.hit(); hurt(2, 'Crashed into ' + what);
       const fee = Math.min(Math.floor(score), 1000); score -= fee; saveProgress();
       toast('CRASH into ' + what + '! Repair fee: -' + fee.toLocaleString() + ' points', 'warn');
       return true;
@@ -5432,7 +5457,7 @@ function boot(hot){
         if (!c.air && c.vy > 4 && t - (c.jumpT || -9) > 4){ c.jumpT = t; toast('Wheee! 🚗💨', ''); }
         c.air = true; c.vy -= GRAV * dt; c.y = fly;
       } else {
-        if (c.air && c.vy < -9){ sfx.hit(); c.speed *= 0.85; }
+        if (c.air && c.vy < -9){ sfx.hit(); c.speed *= 0.85; hurt(c.vy < -20 ? 3 : 1, 'Landed too hard'); }
         c.air = false; c.y = gy;
         c.vy = clamp(c.speed * (groundAt(c.x, c.z) - groundAt(c.x - fx * 3 * Math.sign(c.speed || 1), c.z - fz * 3 * Math.sign(c.speed || 1))) / 3 * Math.sign(c.speed || 1), -25, 25);
       }
@@ -6826,6 +6851,7 @@ function boot(hot){
     syncJump();
     try { mpTick(dt); } catch(e){ console.warn('multiplayer', e); }
     { const side = state === 'ride' || state === 'island'; if (side !== MP.side){ MP.side = side; $('mpDock').classList.toggle('side', side); } }
+    worldTick(dt);
     if (parkPending){ parkPending = false; finishParkLots(); }
     if (state === 'ride'){ updateRide(dt); renderer.render(rideScene, camera); return; }
     if (state === 'island'){ updateIsland(dt); renderer.render(isleScene, camera); return; }
@@ -6886,10 +6912,25 @@ function boot(hot){
     const { ref, set, onValue, onDisconnect, serverTimestamp } = MP.fb;
     MP.name = name; MP.room = code;
     const myRef = ref(MP.db, 'rooms/' + code + '/scr/' + MP.uid);
-    try { await set(myRef, Object.assign({ n: name, t: serverTimestamp() }, mpMine())); }
+    try {
+      const kicked = await MP.fb.get(ref(MP.db, 'rooms/' + code + '/scrkick/' + MP.uid));
+      if (kicked.exists()){ mpMsg('You were kicked out of room ' + code + ' by ' + ((kicked.val() || {}).by || 'the host') + '. Try another room.'); MP.room = null; $('mpJoin').disabled = false; return; }
+      await set(myRef, Object.assign({ n: name, t: serverTimestamp(), j: serverTimestamp(), pv: MP.pvp ? 1 : 0 }, mpMine()));
+    }
     catch(e){ mpMsg('The server said no: ' + (e.message || e)); MP.room = null; $('mpJoin').disabled = false; return; }
     onDisconnect(myRef).remove();
-    MP.unsub = onValue(ref(MP.db, 'rooms/' + code + '/scr'), s => { const v = s.val() || {}; delete v[MP.uid]; MP.others = v; mpWho(); });
+    MP.known = null;
+    MP.unsub = onValue(ref(MP.db, 'rooms/' + code + '/scr'), s => {
+      const v = s.val() || {}; MP.me = v[MP.uid]; delete v[MP.uid];
+      // say who came and who went
+      if (MP.known){
+        for (const id in v) if (!MP.known[id]) chatSys('👋 ' + (v[id].n || 'Someone') + ' joined the room');
+        for (const id in MP.known) if (!v[id]) chatSys('👋 ' + MP.known[id] + ' left the room');
+      }
+      MP.known = {}; for (const id in v) MP.known[id] = v[id].n || 'Someone';
+      MP.others = v; mpWho();
+    });
+    mpRoomListen(code);
     $('mpJoin').hidden = true; $('mpJoin').disabled = false; $('mpLeave').hidden = false;
     $('mpName').disabled = $('mpRoom').disabled = true;
     $('btn-mp').textContent = '👥 ' + code;
@@ -6901,6 +6942,7 @@ function boot(hot){
     const { ref, remove } = MP.fb;
     remove(ref(MP.db, 'rooms/' + MP.room + '/scr/' + MP.uid)).catch(() => {});
     if (MP.unsub) MP.unsub();
+    (MP.subs || []).forEach(f => { try { f(); } catch(e){} }); MP.subs = [];
     MP.room = null; MP.others = {}; MP.follow = null;
     for (const id of [...MP.ghosts.keys()]) mpDrop(id);
     $('mpJoin').hidden = false; $('mpLeave').hidden = true;
@@ -7084,7 +7126,7 @@ function boot(hot){
       MP.sendT = mine.x === undefined ? 1 : 0.15;
       const { ref, update, serverTimestamp } = MP.fb;
       const clear = { p: null, k: null, c: null, x: null, y: null, z: null, q: null, yw: null, s: null, g: null, w: null, st: null };
-      update(ref(MP.db, 'rooms/' + MP.room + '/scr/' + MP.uid), Object.assign(clear, mine, { n: MP.name, t: serverTimestamp() })).catch(() => {});
+      update(ref(MP.db, 'rooms/' + MP.room + '/scr/' + MP.uid), Object.assign(clear, mine, { n: MP.name, t: serverTimestamp(), pv: MP.pvp ? 1 : 0 })).catch(() => {});
     }
     MP.listT -= dt; if (MP.listT <= 0){ MP.listT = 1; mpWho(); }
     // keep each copy where its player is, smoothly
@@ -7121,6 +7163,344 @@ function boot(hot){
       g.root.visible = true;
     }
     for (const id of [...MP.ghosts.keys()]) if (!seen.has(id)) mpDrop(id);
+  }
+
+  /* ---------------- Like Blockwood: chat and commands, Survival, PvP, day and night, weather ---------------- */
+  // ---- chat ----
+  const chatLog = $('chatLog');
+  function chatLine(name, text, sys){
+    const d = document.createElement('div');
+    if (sys) d.className = 'sys';
+    if (name){ const b = document.createElement('b'); b.textContent = name + ': '; d.appendChild(b); }
+    d.appendChild(document.createTextNode(text));
+    chatLog.appendChild(d);
+    while (chatLog.children.length > 40) chatLog.firstChild.remove();
+    setTimeout(() => d.classList.add('old'), 12000);
+  }
+  const chatSys = text => chatLine('', text, true);
+  function mpSay(text, sys){
+    if (!MP.room) return false;
+    const { ref, push, serverTimestamp } = MP.fb;
+    push(ref(MP.db, 'rooms/' + MP.room + '/scrchat'), { n: sys ? '' : MP.name, m: String(text).slice(0, 140), s: sys ? 1 : 0, t: serverTimestamp() }).catch(() => {});
+    return true;
+  }
+  function openChat(start){
+    for (const k in keys) keys[k] = false;
+    stick.id = null; stickEl.hidden = true;
+    $('chatBar').hidden = false; chatLog.classList.add('open');
+    const inp = $('chatIn'); inp.value = start || ''; try { inp.focus(); } catch(e){}
+  }
+  function closeChat(){ $('chatBar').hidden = true; chatLog.classList.remove('open'); $('chatIn').blur(); }
+  function sendChat(){
+    const text = $('chatIn').value.trim(); closeChat();
+    if (!text) return;
+    if (text[0] === '/'){ chatLine('', text, true); runCommand(text); return; }
+    if (!mpSay(text)) chatLine(MP.name || 'You', text + '  (only you can see this: join a room with 👥 to chat)');
+  }
+  $('chatIn').addEventListener('keydown', e => {
+    if (e.key === 'Enter'){ e.preventDefault(); sendChat(); }
+    else if (e.key === 'Escape'){ e.preventDefault(); closeChat(); }
+    e.stopPropagation();
+  });
+  $('chatSend').addEventListener('click', sendChat);
+  $('btn-chat').addEventListener('click', e => { e.currentTarget.blur(); if ($('chatBar').hidden) openChat(''); else closeChat(); });
+  window.addEventListener('keydown', e => {
+    if (e.target && e.target.tagName === 'INPUT') return;
+    if (!$('chatBar').hidden || !$('mp').hidden || e.repeat) return;
+    if (state === 'ride' && ride.curb && e.code === 'KeyT') return;   // T is the taxi at the curb
+    if (e.code === 'KeyT' || e.code === 'Slash'){ e.preventDefault(); e.stopImmediatePropagation(); openChat(e.code === 'Slash' ? '/' : ''); }
+  }, true);
+
+  // ---- the room: chat, PvP hits, kicks and the shared time and weather ----
+  function mpRoomListen(code){
+    const { ref, onChildAdded, onValue, query, limitToLast, remove } = MP.fb, base = 'rooms/' + code + '/';
+    MP.subs = [];
+    let first = true; setTimeout(() => { first = false; }, 1500);
+    MP.subs.push(onChildAdded(query(ref(MP.db, base + 'scrchat'), limitToLast(12)), s => {
+      const c = s.val() || {}; chatLine(c.s ? '' : (c.n || '?'), c.m || '', !!c.s);
+      if (!first && !c.s && c.n !== MP.name) sfx.warn();
+    }));
+    const hitsRef = ref(MP.db, base + 'scrhits/' + MP.uid);
+    remove(hitsRef).catch(() => {});
+    MP.subs.push(onChildAdded(hitsRef, s => { const h = s.val() || {}; remove(s.ref).catch(() => {}); mpGotHit(h.f || 'someone'); }));
+    MP.subs.push(onValue(ref(MP.db, base + 'scrkick/' + MP.uid), s => {
+      if (!s.exists()) return;
+      const by = (s.val() || {}).by || 'the host';
+      chatSys('🚪 You were kicked out of the room by ' + by); toast('Kicked out by ' + by, 'warn'); mpLeave();
+    }));
+    MP.subs.push(onValue(ref(MP.db, base + 'scrworld'), s => {
+      const w = s.val();
+      if (!w){ setTime(tod()); setWeather(WX.weather, true); return; }   // first one here: share my sky
+      if (typeof w.b === 'number' && typeof w.at === 'number'){ WX.base = w.b; WX.at = w.at; }
+      if (w.w && w.w !== WX.weather){ WX.weather = w.w; if (!first) toast(WX_NAMES[w.w] || w.w, 'info'); }
+      WX.nextWx = w.nx || WX.nextWx;
+    }));
+  }
+  // the room's host is whoever has been in it the longest
+  function mpHostId(){
+    let best = MP.uid, bj = (MP.me && MP.me.j) || Infinity;
+    for (const id in MP.others){ const j = MP.others[id].j || Infinity; if (j < bj){ bj = j; best = id; } }
+    return best;
+  }
+  const amHost = () => !MP.room || mpHostId() === MP.uid;
+  function findPlayer(name){
+    const q = String(name || '').toLowerCase(); if (!q) return null;
+    const ids = Object.keys(MP.others);
+    return ids.find(id => (MP.others[id].n || '').toLowerCase() === q) || ids.find(id => (MP.others[id].n || '').toLowerCase().startsWith(q)) || null;
+  }
+
+  // ---- PvP ----
+  MP.pvp = store.get('scr.pvp', true) !== false;
+  MP.targets = [];
+  const mpTargetsNone = [];
+  function mpTargets(){
+    if (!MP.room || !MP.pvp || state !== 'play' || F.ride) return mpTargetsNone;
+    MP.targets.length = 0;
+    for (const [id, g] of MP.ghosts){
+      const o = MP.others[id];
+      if (!o || o.m !== 'plane' || !o.pv || !g.root.visible) continue;
+      if (!g.pvp) g.pvp = { ghost: id, def: true, gen: 1, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, speed: 0 };
+      const T = g.pvp; mpFw.set(0, 0, -1).applyQuaternion(g.q);
+      T.x = g.pos.x; T.y = g.pos.y; T.z = g.pos.z; T.yaw = Math.atan2(-mpFw.x, -mpFw.z); T.pitch = Math.asin(clamp(mpFw.y, -1, 1)); T.speed = g.vel.length();
+      MP.targets.push(T);
+    }
+    return MP.targets;
+  }
+  function mpHit(T){
+    const o = MP.others[T.ghost]; if (!o || !MP.room) return;
+    const { ref, push, serverTimestamp } = MP.fb;
+    push(ref(MP.db, 'rooms/' + MP.room + '/scrhits/' + T.ghost), { f: MP.name, t: serverTimestamp() }).catch(() => {});
+    score += 500; toast('💥 You hit ' + (o.n || 'them') + '! +500', ''); sfx.boom();
+    mpSay('💥 ' + MP.name + ' hit ' + (o.n || 'someone') + ' with a missile', true);
+  }
+  function mpGotHit(from){
+    if (!MP.pvp) return;
+    if (state !== 'play' || F.drive || F.cruise || F.ride || !planeRoot.visible || F.crashT > 0) return;
+    explode(F.x, F.y, F.z, true); shake = REDUCED ? 0.2 : 0.9;
+    if (SURV.on){ sfx.hit(); toast('💥 Hit by ' + from + '!', 'warn'); hurt(4, 'Shot down by ' + from); }
+    else crashFree(false, 'Shot down by ' + from + '!');
+  }
+  function setPvp(on, quiet){
+    MP.pvp = !!on; store.set('scr.pvp', MP.pvp); $('pvp-pause').checked = MP.pvp;
+    if (!quiet) chatSys(MP.pvp ? '⚔️ PvP is on: friends in your room can shoot you, and you them' : '🕊️ PvP is off: nobody can shoot you');
+    MP.sendT = 0;
+  }
+  $('pvp-pause').checked = MP.pvp;
+  $('pvp-pause').addEventListener('change', e => setPvp(e.target.checked));
+
+  // ---- Survival ----
+  const SURV = { on: store.get('scr.survival', false) === true, hp: 10, lastHurt: -99, regen: 0, dead: false };
+  function heartsHud(){
+    const el = $('hearts'), show = SURV.on && (state === 'play' || state === 'paused');
+    el.hidden = !show; if (!show) return;
+    const v = '❤️'.repeat(SURV.hp) + '🖤'.repeat(10 - SURV.hp);
+    if (el._v !== v){ el._v = v; el.textContent = v; }
+    el.classList.toggle('low', SURV.hp <= 3);
+  }
+  function hurt(n, why){
+    if (!SURV.on || SURV.dead || !(n > 0)) return;
+    SURV.hp = Math.max(0, SURV.hp - n); SURV.lastHurt = t; SURV.regen = 0;
+    const fl = $('hurtFlash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 60);
+    heartsHud();
+    if (SURV.hp <= 0) die(why || 'Ouch');
+  }
+  function die(why){
+    SURV.dead = true; sfx.hit();
+    toast('💀 You died! ' + why, 'warn'); chatSys('💀 You died: ' + why);
+    mpSay('💀 ' + MP.name + ' died: ' + why, true);
+    setTimeout(() => fadeTo(() => {
+      const sp = carSpot(airportOfCell(0, 0));
+      startWorld(sp.x, sp.z, sp.yaw, 'You respawned at Home Field with full hearts');
+      SURV.hp = 10; SURV.dead = false; heartsHud();
+    }), 900);
+  }
+  function setSurvival(on, quiet){
+    SURV.on = !!on; store.set('scr.survival', SURV.on); $('surv-pause').checked = SURV.on;
+    SURV.hp = 10; SURV.dead = false; heartsHud();
+    if (!quiet) chatSys(SURV.on ? '❤️ Survival mode: 10 hearts. Crashes and missiles hurt; rest a while to heal' : '✨ Creative mode: no hearts, nothing can hurt you');
+  }
+  $('surv-pause').checked = SURV.on;
+  $('surv-pause').addEventListener('change', e => setSurvival(e.target.checked));
+
+  // ---- day and night, and the weather ----
+  const DAY_MS = 16 * 60000;   // one whole day, sunrise to sunrise, is 16 minutes
+  const WX = { base: 0.3, at: Date.now(), weather: 'clear', wk: 0, nextWx: 0, flash: 0, thunderT: -1, night: 0 };
+  const WX_NAMES = { clear: '☀️ The sky is clearing up', rain: '🌧️ It started to rain', storm: '⛈️ A thunderstorm is coming!', snow: '❄️ It started to snow' };
+  const nowMs = () => Date.now() + (MP.offset || 0);
+  const tod = () => (((WX.base + (nowMs() - WX.at) / DAY_MS) % 1) + 1) % 1;   // 0 midnight, 0.25 sunrise, 0.5 noon
+  function setTime(v){
+    WX.base = v; WX.at = nowMs();
+    if (MP.room){ const { ref, update } = MP.fb; update(ref(MP.db, 'rooms/' + MP.room + '/scrworld'), { b: WX.base, at: WX.at }).catch(() => {}); }
+  }
+  function setWeather(w, quiet){
+    WX.weather = w; WX.nextWx = nowMs() + (4 + Math.random() * 5) * 60000;
+    if (!quiet) toast(WX_NAMES[w] || w, 'info');
+    if (MP.room){ const { ref, update } = MP.fb; update(ref(MP.db, 'rooms/' + MP.room + '/scrworld'), { w, nx: WX.nextWx }).catch(() => {}); }
+  }
+  const timeName = v => { const h = Math.floor(v * 24), m = Math.floor((v * 24 - h) * 60); return (h % 12 || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' am' : ' pm'); };
+  // rain and snow: streaks that fall round the camera
+  const RAIN_N = 1800, rainPos = new Float32Array(RAIN_N * 6);
+  const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+  const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xcfe0f0, transparent: true, opacity: 0.55, fog: false, depthWrite: false }));
+  rain.frustumCulled = false; rain.visible = false; scene.add(rain);
+  for (let i = 0; i < RAIN_N; i++){ rainPos[i * 6] = rnd(-70, 70); rainPos[i * 6 + 1] = rnd(-40, 50); rainPos[i * 6 + 2] = rnd(-70, 70); }
+  const NIGHT_TOP = new THREE.Color(0x02061a), NIGHT_MID = new THREE.Color(0x0d1530), MOON = new THREE.Color(0xdfe8ff);
+  const RAIN_SKY = new THREE.Color(0x7d8894), STORM_SKY = new THREE.Color(0x3c434d), FLASH = new THREE.Color(0xe8f0ff), NIGHT_HEMI = new THREE.Color(0x5868a0);
+  // the city's windows light up at night
+  const cityNight = (() => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 64, 128);
+    for (let r = 0; r < 8; r++) for (let k = 0; k < 4; k++) if (Math.random() < 0.6){ g.fillStyle = Math.random() < 0.8 ? '#ffd890' : '#bfe6ff'; g.fillRect(5 + k * 15, 6 + r * 15, 9, 9); }
+    return new THREE.CanvasTexture(c);
+  })();
+  city.material.emissiveMap = cityNight; city.material.emissive = new THREE.Color(0x000000); city.material.needsUpdate = true;
+  function applyWorld(dt){
+    const v = tod(), sunH = Math.sin((v - 0.25) * Math.PI * 2);
+    const nk = clamp((0.12 - sunH) / 0.32, 0, 1); WX.night = nk;
+    const wantWk = WX.weather === 'storm' ? 1 : WX.weather === 'rain' || WX.weather === 'snow' ? 0.55 : 0;
+    WX.wk += (wantWk - WX.wk) * Math.min(1, dt * 0.4);
+    const wk = WX.wk, U = skyMat.uniforms;
+    // clouds and rain grey the sky, then night darkens it
+    if (wk > 0.01){ const gc = WX.weather === 'storm' ? STORM_SKY : RAIN_SKY; U.top.value.lerp(gc, wk * 0.75); U.mid.value.lerp(gc, wk * 0.7); }
+    U.top.value.lerp(NIGHT_TOP, nk * 0.95); U.mid.value.lerp(NIGHT_MID, nk * 0.92);
+    // lightning in a storm
+    if (WX.weather === 'storm' && wk > 0.6 && Math.random() < dt * 0.12){ WX.flash = 1; WX.thunderT = 0.4 + Math.random() * 1.6; }
+    if (WX.thunderT > 0 && (WX.thunderT -= dt) <= 0) sfx.thunder();
+    WX.flash = Math.max(0, WX.flash - dt * 3.5);
+    const fl = WX.flash > 0 ? (Math.random() < 0.7 ? WX.flash : WX.flash * 0.3) : 0;
+    if (fl > 0){ U.mid.value.lerp(FLASH, fl * 0.8); U.top.value.lerp(FLASH, fl * 0.5); }
+    U.low.value.copy(U.mid.value); scene.fog.color.copy(U.mid.value);
+    if (wk > 0.01){ scene.fog.far *= 1 - wk * 0.65; scene.fog.near *= 1 - wk * 0.8; }
+    hemi.intensity *= (1 - nk * 0.72) * (1 - wk * 0.3); hemi.intensity += fl * 1.6;
+    hemi.color.lerp(NIGHT_HEMI, nk * 0.6);
+    sunLight.intensity *= (1 - nk * 0.88) * (1 - wk * 0.6);
+    // the moon takes the sun's place at night
+    sunMat.color.lerp(MOON, nk); sunGlowMat.color.copy(sunMat.color); sunGlowMat.opacity = 0.22 * (1 - wk);
+    sun.scale.setScalar(1 - nk * 0.4); sunDisc.visible = sunGlow.visible = wk < 0.85;
+    // stars at night (and always high up)
+    const so = Math.max(stars.material.opacity, nk * 0.95 * (1 - wk));
+    stars.material.opacity = so; stars.visible = so > 0.01; stars.position.copy(camera.position);
+    city.material.emissive.setRGB(nk * 0.95, nk * 0.95, nk * 0.95);
+    // rain (or snow) round the camera
+    const wet = wk > 0.04 && camera.position.y > 0 && camera.position.y < 2500;
+    rain.visible = wet;
+    if (wet){
+      const snow = WX.weather === 'snow', sp = snow ? 4 : 38, len = snow ? 0.25 : 2.2;
+      rain.material.color.setHex(snow ? 0xffffff : 0xcfe0f0); rain.material.opacity = (snow ? 0.9 : 0.5) * Math.min(1, wk * 1.6);
+      const n = Math.floor(RAIN_N * Math.min(1, wk * 1.2));
+      for (let i = 0; i < RAIN_N; i++){
+        const k = i * 6;
+        if (i >= n){ rainPos[k + 1] = rainPos[k + 4] = -9999; continue; }
+        let y = rainPos[k + 1] - sp * dt;
+        if (y < -40 || y > 60) y += 90;
+        const wob = snow ? Math.sin(t * 2 + i) * 0.03 : 0;
+        rainPos[k] += wob; rainPos[k + 1] = y;
+        rainPos[k + 3] = rainPos[k] + (snow ? 0.15 : 0.35); rainPos[k + 4] = y + len; rainPos[k + 5] = rainPos[k + 2];
+      }
+      rainGeo.attributes.position.needsUpdate = true;
+      rain.position.copy(camera.position);
+    }
+  }
+  function worldTick(dt){
+    heartsHud();
+    // Survival: after 8 quiet seconds you heal a heart every 4 seconds
+    if (SURV.on && !SURV.dead && SURV.hp < 10 && t - SURV.lastHurt > 8 && (state === 'play' || state === 'ride' || state === 'island')){
+      SURV.regen += dt; if (SURV.regen > 4){ SURV.regen = 0; SURV.hp++; heartsHud(); }
+    }
+    // the weather changes by itself every few minutes (the room's host decides for everyone)
+    if (amHost() && nowMs() > WX.nextWx){
+      if (!WX.nextWx){ WX.nextWx = nowMs() + (3 + Math.random() * 4) * 60000; return; }
+      const r = Math.random(), w = r < 0.55 ? 'clear' : r < 0.8 ? 'rain' : r < 0.93 ? 'storm' : 'snow';
+      setWeather(w, w === WX.weather);
+    }
+  }
+
+  // ---- commands ----
+  const CMD_HELP = [
+    '/tp NAME: teleport to a friend · /tp X Z: teleport to a spot',
+    '/follow NAME · /unfollow · /who: who is in the room',
+    '/home (or /spawn): back to Home Field',
+    '/day · /night · /time: what time it is',
+    '/weather clear|rain|storm|snow',
+    '/survival · /creative · /heal · /kill',
+    '/pvp on|off',
+    '/kick NAME · /unkick NAME (the room\'s host only)',
+    '/clear: clear the chat'
+  ];
+  function runCommand(line){
+    const parts = line.slice(1).trim().split(/\s+/), cmd = (parts.shift() || '').toLowerCase(), arg = parts.join(' ');
+    const say = chatSys;
+    const playing = state === 'play' || state === 'paused';
+    switch (cmd){
+      case 'help': case '?': CMD_HELP.forEach(h => say(h)); break;
+      case 'who': {
+        if (!MP.room){ say('Join a room with 👥 first'); break; }
+        const host = mpHostId();
+        say('In room ' + MP.room + ': ' + [MP.name + (host === MP.uid ? ' 👑' : '') + ' (you)'].concat(Object.keys(MP.others).map(id => (MP.others[id].n || '?') + (host === id ? ' 👑' : '') + ' ' + mpDesc(MP.others[id]))).join(', '));
+        break;
+      }
+      case 'tp': case 'teleport': {
+        const nums = parts.map(Number);
+        if (parts.length >= 2 && nums.every(n => isFinite(n))){
+          if (!playing || F.cruise || F.ride){ say('You can only teleport while driving or flying'); break; }
+          const x = nums[0], z = nums[nums.length - 1];
+          if (F.drive){ car.x = x; car.z = z; car.y = Math.max(groundAt(x, z), 0); car.speed = 0; }
+          else { F.x = x; F.z = z; F.y = Math.max(groundAt(x, z), 0) + 150; Object.assign(F, { ground: false, crashT: 0 }); setLevel(F.yaw, 0); F.speed = Math.max(F.speed, plane.cruise); camSnap = true; }
+          fCX = fCZ = treeCX = treeCZ = roadCX = roadCZ = NaN;
+          say('⚡ Teleported to ' + Math.round(x) + ' ' + Math.round(z)); break;
+        }
+        const id = findPlayer(arg);
+        if (!id){ say(MP.room ? 'Nobody called "' + arg + '" in this room' : 'Join a room with 👥 first'); break; }
+        mpTeleport(id); break;
+      }
+      case 'follow': { const id = findPlayer(arg); if (!id){ say('Nobody called "' + arg + '" here'); break; } MP.follow = null; mpFollow(id); break; }
+      case 'unfollow': if (MP.follow) mpFollow(null); else say('You are not following anyone'); break;
+      case 'home': case 'spawn': {
+        fadeTo(() => { const sp = carSpot(airportOfCell(0, 0)); startWorld(sp.x, sp.z, sp.yaw, 'Back at Home Field'); }); break;
+      }
+      case 'day': setTime(0.3); say('☀️ Good morning!' + (MP.room ? ' (for everyone in the room)' : '')); break;
+      case 'night': setTime(0.8); say('🌙 Good night!' + (MP.room ? ' (for everyone in the room)' : '')); break;
+      case 'time': say('🕐 It is ' + timeName(tod()) + (WX.night > 0.5 ? ' (night)' : '')); break;
+      case 'weather': {
+        const w = (parts[0] || '').toLowerCase();
+        if (!WX_NAMES[w]){ say('Try /weather clear, /weather rain, /weather storm or /weather snow'); break; }
+        setWeather(w); break;
+      }
+      case 'survival': setSurvival(true); break;
+      case 'creative': setSurvival(false); break;
+      case 'heal': SURV.hp = 10; heartsHud(); say('❤️ Full hearts'); break;
+      case 'kill': {
+        if (SURV.on){ SURV.lastHurt = t; die('Gave up'); }
+        else if (state === 'play' && !F.drive && !F.cruise && !F.ride && planeRoot.visible) crashFree(false, 'Boom!');
+        else say('Nothing happened (turn on Survival with /survival)');
+        break;
+      }
+      case 'pvp': {
+        const a = (parts[0] || '').toLowerCase();
+        if (a !== 'on' && a !== 'off'){ say('PvP is ' + (MP.pvp ? 'on' : 'off') + '. Use /pvp on or /pvp off'); break; }
+        setPvp(a === 'on'); break;
+      }
+      case 'kick': case 'unkick': {
+        if (!MP.room){ say('Join a room with 👥 first'); break; }
+        if (!amHost()){ say('Only the room\'s host (👑, the one who has been here longest) can do that'); break; }
+        const { ref, set, remove, get } = MP.fb;
+        if (cmd === 'kick'){
+          const id = findPlayer(arg); if (!id){ say('Nobody called "' + arg + '" here'); break; }
+          const nm = MP.others[id].n || 'them';
+          set(ref(MP.db, 'rooms/' + MP.room + '/scrkick/' + id), { by: MP.name, n: nm }).then(() => mpSay('🚪 ' + MP.name + ' kicked ' + nm + ' out of the room', true)).catch(e => say('Could not kick: ' + e.message));
+        } else {
+          get(ref(MP.db, 'rooms/' + MP.room + '/scrkick')).then(sn => {
+            const v = sn.val() || {}, q = arg.toLowerCase();
+            const id = Object.keys(v).find(k => (v[k].n || '').toLowerCase().startsWith(q));
+            if (!id){ say('Nobody called "' + arg + '" was kicked'); return; }
+            remove(ref(MP.db, 'rooms/' + MP.room + '/scrkick/' + id)); say('✅ ' + (v[id].n || 'They') + ' can come back in');
+          }).catch(e => say('Could not unkick: ' + e.message));
+        }
+        break;
+      }
+      case 'clear': chatLog.innerHTML = ''; break;
+      default: say('Unknown command /' + cmd + '. Type /help');
+    }
   }
 
   Object.assign(F, { x: 0, y: 260, z: 900, yaw: 0.6, ground: false, speed: 65 });
