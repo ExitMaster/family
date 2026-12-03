@@ -348,6 +348,8 @@ build on it, fly over it. The world saves in the browser.
   `/tp incheon airport` (or 김포공항, 제주공항) takes you to the terminal; there, `/flight jeju` buys a ticket (₩89,000
   to Jeju, ₩55,000 to Gimpo) and you fly: takeoff roll, climbing into the clouds, the descent, touchdown and the
   arrivals hall at the other end.
+- **김해국제공항** (Gimhae) in 부산, west of the city, with blue-tailed AIR BUSAN planes. Flights to and from 인천
+  (₩69,000), 김포 (₩62,000) and 제주 (₩55,000); `/tp 김해공항`. `/job pilot` from 김해 pays ₩450,000.
 - **KTX (고속열차)**: an elevated high-speed line runs east–west across the world at z = 360, over the roads and
   highways, through the hills and over the sea, with a station every 1024 blocks — 서울, 광명, 천안아산, 오송, 대전,
   김천구미, 동대구, 신경주, 울산, 부산 (then round again). Each has platforms under a canopy and stairs down to the street.

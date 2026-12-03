@@ -7736,7 +7736,8 @@ function buildSubway(cx, cz, inC, set) {
 const AIRPORTS = [
   {key: 'icn', ko: '인천국제공항', en: 'Incheon International Airport', short: ['인천', 'incheon', 'icn'], x0: -1400, z0: -380},
   {key: 'gmp', ko: '김포국제공항', en: 'Gimpo International Airport', short: ['김포', 'gimpo', 'gmp'], x0: -1400, z0: -1404},
-  {key: 'cju', ko: '제주국제공항', en: 'Jeju International Airport', short: ['제주', 'jeju', 'cju'], x0: -1400, z0: 5764}];
+  {key: 'cju', ko: '제주국제공항', en: 'Jeju International Airport', short: ['제주', 'jeju', 'cju'], x0: -1400, z0: 5764},
+  {key: 'pus', ko: '김해국제공항', en: 'Gimhae International Airport', short: ['김해', 'gimhae', 'pus', '부산', 'busan'], x0: 32904, z0: 31364}]; // in 부산
 const AP_W = 440, AP_D = 288;
 for (const A of AIRPORTS) {
   A.x1 = A.x0 + AP_W - 1; A.z1 = A.z0 + AP_D;
@@ -10489,7 +10490,7 @@ function updateMoney(dt) {
 }
 
 /* ---------- airport planes and flights ---------- */
-const LIVERIES = [{k: 'KE', name: 'KOREAN AIR', body: 0x9dd3ee, tail: 0x2f6fb5, text: '#1f4f8f'}, {k: 'OZ', name: 'ASIANA AIRLINES', body: 0xf2f2f2, tail: 0xb08a3e, text: '#5e5e5e'},
+const LIVERIES = [{k: 'KE', name: 'KOREAN AIR', body: 0x9dd3ee, tail: 0x2f6fb5, text: '#1f4f8f'}, {k: 'OZ', name: 'ASIANA AIRLINES', body: 0xf2f2f2, tail: 0xb08a3e, text: '#5e5e5e'}, {k: 'BX', name: 'AIR BUSAN', body: 0xf4f4f4, tail: 0x0072bc, text: '#0072bc'},
   {k: '7C', name: 'JEJU AIR', body: 0xf5f5f5, tail: 0xff6a13, text: '#ff6a13'}, {k: 'TW', name: "T'WAY", body: 0xf5f5f5, tail: 0xd6232a, text: '#d6232a'}];
 const PLANE_H = 3.5; // the middle of the fuselage above the ground
 function liveryTex(text, color) {
@@ -10524,8 +10525,8 @@ function apTimetable(A, t) { // where the airport's moving plane is: {x, y, pitc
   const p = ((t + hash2(A.x0, A.z0, 77) * 70) % 70 + 70) % 70, gy = ROAD_Y + 1 + PLANE_H;
   if (p < 12) return {x: A.rwX0 + 10 + 1.5 * p * p, y: gy, pitch: 0, liv: 0};                                    // takeoff roll
   if (p < 30) { const s = p - 12; return {x: A.rwX0 + 226 + 40 * s, y: gy + s * s * .45, pitch: .18, liv: 0}; }    // climbing out
-  if (p >= 35 && p < 50) { const s = p - 35; return {x: A.rwX0 - 600 + 40 * s, y: gy + 120 * (1 - s / 15), pitch: -.05, liv: 2}; } // coming in to land
-  if (p >= 50 && p < 62) { const s = p - 50; return {x: A.rwX0 + 40 * s - 1.65 * s * s, y: gy, pitch: 0, liv: 2}; }  // rolling out
+  if (p >= 35 && p < 50) { const s = p - 35; return {x: A.rwX0 - 600 + 40 * s, y: gy + 120 * (1 - s / 15), pitch: -.05, liv: A.key === 'pus' ? 2 : 3}; } // coming in to land (an Air Busan plane at 김해)
+  if (p >= 50 && p < 62) { const s = p - 50; return {x: A.rwX0 + 40 * s - 1.65 * s * s, y: gy, pitch: 0, liv: A.key === 'pus' ? 2 : 3}; }  // rolling out
   return null;
 }
 function updateAirports(dt) {
@@ -10535,7 +10536,7 @@ function updateAirports(dt) {
     let o = apPlanes.get(A.key);
     if (near && !o) { // parked planes nose-in at four of the gates, and the one that comes and goes
       o = {parked: [], mover: null, movLiv: -1};
-      A.gates.forEach((gx, k) => { if (k === 2 || k === 4) return; const g = makeAirliner(LIVERIES[(k + A.x0 + A.z0) & 3]); g.position.set(gx + 1.5, ROAD_Y + 1 + PLANE_H, A.tA - 33); g.rotation.y = -Math.PI / 2; scene.add(g); o.parked.push(g); });
+      A.gates.forEach((gx, k) => { if (k === 2 || k === 4) return; const g = makeAirliner(LIVERIES[(k + Math.abs(A.x0 + A.z0)) % LIVERIES.length]); g.position.set(gx + 1.5, ROAD_Y + 1 + PLANE_H, A.tA - 33); g.rotation.y = -Math.PI / 2; scene.add(g); o.parked.push(g); });
       apPlanes.set(A.key, o);
     }
     if (!near && o) { for (const g of o.parked) scene.remove(g); if (o.mover) scene.remove(o.mover); apPlanes.delete(A.key); continue; }
@@ -10549,7 +10550,7 @@ function updateAirports(dt) {
 // the signs: the airport's name on the front, airline names over the counters, and the departures board
 const apSigns = new Map();
 let apSignT = 0;
-const FARES = {'icn-cju': 89000, 'icn-gmp': 55000, 'gmp-cju': 79000};
+const FARES = {'icn-cju': 89000, 'icn-gmp': 55000, 'gmp-cju': 79000, 'icn-pus': 69000, 'gmp-pus': 62000, 'cju-pus': 55000};
 const fareOf = (a, b) => FARES[a.key + '-' + b.key] || FARES[b.key + '-' + a.key];
 const flightNo = (a, b) => 'KE' + (1200 + AIRPORTS.indexOf(a) * 10 + AIRPORTS.indexOf(b));
 function boardTex(A) {
@@ -10577,7 +10578,7 @@ function updateApSigns(dt) {
     plane(hangulTex(`✈ ${A.ko}  ${A.en.toUpperCase()}`, '#163a6b', 1024, 96), 48, 4.5, xm, y + 10.5, A.tL + 1.03, 0);  // over the doors, facing the road
     plane(hangulTex(`✈ ${apName(A)}`, '#163a6b', 1024, 128), 30, 3.8, xm, y + 10.5, A.tA - .03, Math.PI);             // over the apron
     plane(boardTex(A), 14, 4.9, xm, y + 7, A.z0 + 190, 0);                                                              // the departures board
-    for (let cx = A.x0 + 70, i = 0; cx + 23 <= A.tx1 - 10; cx += 40, i++) plane(hangulTex(`${String.fromCharCode(65 + i)}  ${LIVERIES[i % 4].name}`, '#' + LIVERIES[i % 4].tail.toString(16).padStart(6, '0'), 512, 96), 10, 1.8, cx + 12, y + 4.6, A.z0 + 176.03, 0);
+    for (let cx = A.x0 + 70, i = 0; cx + 23 <= A.tx1 - 10; cx += 40, i++) plane(hangulTex(`${String.fromCharCode(65 + i)}  ${LIVERIES[i % LIVERIES.length].name}`, '#' + LIVERIES[i % LIVERIES.length].tail.toString(16).padStart(6, '0'), 512, 96), 10, 1.8, cx + 12, y + 4.6, A.z0 + 176.03, 0);
     A.gates.forEach((g, i) => plane(hangulTex(`Gate ${i + 1}`, '#163a6b', 256, 96), 3, 1.1, g + 1.5, y + 9.5, A.tA + 1.05, 0));
     scene.add(grp); apSigns.set(k, grp);
   }
@@ -10596,7 +10597,7 @@ CMDS.flight = CMDS.ticket = CMDS['비행기'] = CMDS['항공권'] = a => {
   if (to === here) return `You're already at ${apName(here)}`;
   if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   if (!payFare(fareOf(here, to), `✈ ${flightNo(here, to)} → ${apName(to)}`)) return null;
-  const liv = LIVERIES[AIRPORTS.indexOf(to) % 4], g = makeAirliner(liv); scene.add(g);
+  const liv = LIVERIES[AIRPORTS.indexOf(to) % LIVERIES.length], g = makeAirliner(liv); scene.add(g);
   flight = {from: here, to, t: 0, g, said: {}}; P.fly = false; held = null; $('#bExit').hidden = true; P.yaw = -Math.PI / 2 + .5; P.pitch = -.1; // facing forward, out of the left windows
   return null;
 };
@@ -10923,7 +10924,7 @@ function busTarget() {
   job.x = job.axis === 'x' ? s : ac; job.z = job.axis === 'x' ? ac : s; job.y = roadH(job.axis, job.line, s) + 1;
   job.label = lang === 'en' ? `🚌 Bus ${job.route}: stop ${job.i + 1}/${job.stops.length} · ${roadName(job.axis, job.line)}` : `🚌 ${job.route}번: 정류장 ${job.i + 1}/${job.stops.length} · ${roadName(job.axis, job.line)}`;
 }
-const PILOT_PAY = {gmp: 150000, cju: 600000, icn: 150000};
+const PILOT_PAY = {gmp: 150000, cju: 600000, icn: 150000, pus: 450000};
 function startPilot(q) {
   const A = dim === 'o' ? airportAt(P.x, P.z, 10) : null;
   if (!A) return 'Pilots start at an airport: /tp incheon airport';
@@ -10933,9 +10934,9 @@ function startPilot(q) {
   const pl = addPlane(A.rwX0 + 16, ROAD_Y + 1, A.rwZ, -Math.PI / 2); pl.job = true;
   for (const ch of pl.g.children) if (ch !== pl.prop) ch.visible = false; // dressed as a little airliner
   pl.prop.visible = false;
-  const jet = makeAirliner(LIVERIES[AIRPORTS.indexOf(B) % 4]); jet.scale.setScalar(.22); jet.rotation.y = Math.PI / 2; jet.position.y = .8; pl.g.add(jet);
+  const jet = makeAirliner(LIVERIES[AIRPORTS.indexOf(B) % LIVERIES.length]); jet.scale.setScalar(.22); jet.rotation.y = Math.PI / 2; jet.position.y = .8; pl.g.add(jet);
   board(pl);
-  const pay = (A.key === 'cju' || B.key === 'cju') ? 600000 : PILOT_PAY[B.key];
+  const pay = (A.key === 'cju' || B.key === 'cju') ? 600000 : (A.key === 'pus' || B.key === 'pus') ? 450000 : PILOT_PAY[B.key];
   job = {kind: 'pilot', to: B, plane: pl, pay, x: (B.rwX0 + B.rwX1) / 2, z: B.rwZ, y: ROAD_Y + 1, label: lang === 'en' ? `✈ Fly to ${apName(B)} and land on its runway` : `✈ ${apName(B)}까지 비행해서 활주로에 착륙하세요`};
   toast(lang === 'en' ? `✈ Captain! Take off and fly to ${apName(B)} (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m). W speeds up, arrows steer` : `✈ 기장님! ${apName(B)}까지 비행하세요 (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m). W 가속, 방향키 조종`, 4500);
   return null;
