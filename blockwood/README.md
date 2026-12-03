@@ -317,6 +317,9 @@ build on it, fly over it. The world saves in the browser.
   or SRT to 부산역 and walk through its 환승 gate onto 부산1호선 부산역 in the city, by 고속버스 to 부산 (it comes in at the
   terminal by 노포), or with `/tp 해운대`, `/tp 서면`, `/tp 노포`. Transfers inside 부산 are the real ones (서면, 연산, 덕천,
   사상…) and 부산 시청 isn't a transfer to 서울 시청.
+  부산's landmarks stand by their stations: the three super-tall 해운대 엘시티 towers with 해운대 beach (umbrellas and
+  all), 광안대교 (a suspension bridge over the sea with its deck lit up) by 광안, 부산타워 on its hill with flowers by 남포,
+  and 사직야구장 (a baseball diamond, the outfield wall, red-and-blue stands and light towers) by 사직.
 - **급행 (express) trains** on 1호선 and 9호선: red-banded trains marked 급행 that only stop at the express stations
   (9호선: 개화, 김포공항, 마곡나루, 가양, 염창, 당산, 여의도, 노량진, 동작, 고속터미널, 신논현, 선정릉, 봉은사, 종합운동장, 석촌,
   올림픽공원, 중앙보훈병원; 1호선: the big stations like 청량리, 서울역, 용산, 신도림, 부평, 안양, 수원, 천안…) and run fast between

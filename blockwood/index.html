@@ -7903,13 +7903,17 @@ const LANDMARKS = {'잠실': 'lotte', '여의도': 'tower63', '국회의사당':
 const LM_NAMES = {lotte: ['롯데월드타워', 'Lotte World Tower'], tower63: ['63빌딩', '63 Building'], assembly: ['국회의사당', 'National Assembly'], cityhall: ['서울특별시청', 'Seoul City Hall'],
   gyeongbok: ['경복궁', 'Gyeongbokgung Palace'], ddp: ['동대문디자인플라자 DDP', 'Dongdaemun Design Plaza'], seoulstation: ['서울역', 'Seoul Station'], coex: ['코엑스 · 무역센터', 'COEX · Trade Tower'],
   stadium: ['잠실종합운동장', 'Jamsil Olympic Stadium'], peacegate: ['평화의문', 'World Peace Gate'], namsan: ['N서울타워', 'N Seoul Tower'], terminal: ['센트럴시티 고속터미널', 'Central City Bus Terminal'],
-  pangyo: ['판교 테크노밸리', 'Pangyo Techno Valley'], chinatown: ['인천 차이나타운', 'Incheon Chinatown'], l65: ['롯데캐슬 SKY-L65', 'Lotte Castle SKY-L65'], samsungtown: ['삼성타운', 'Samsung Town'], ipark: ['용산 아이파크몰', 'Yongsan I\'Park Mall'], maplexi: ['메이플자이', 'MAPLE XI']};
+  pangyo: ['판교 테크노밸리', 'Pangyo Techno Valley'], chinatown: ['인천 차이나타운', 'Incheon Chinatown'], l65: ['롯데캐슬 SKY-L65', 'Lotte Castle SKY-L65'], samsungtown: ['삼성타운', 'Samsung Town'], ipark: ['용산 아이파크몰', 'Yongsan I\'Park Mall'], maplexi: ['메이플자이', 'MAPLE XI'],
+  lct: ['해운대 엘시티', 'Haeundae LCT'], gwangan: ['광안대교', 'Gwangan Bridge'], busantower: ['부산타워', 'Busan Tower'], sajik: ['사직야구장', 'Sajik Baseball Stadium']};
 const MXI_TOWERS = [[8, 10, 96], [44, 10, 108], [80, 10, 102], [8, 62, 90], [44, 62, 114], [80, 62, 99]]; // [u, v, height] of 201동 … 206동
 const LM_SIZE = 111;
 const stKo = (axis, line, idx) => { const s = subL(axis, line, SUB_O + SUB_ST * idx).st, n = s.length; return s[((idx % n) + n) % n][0]; };
 // the landmark at the station crossing (X, Z), if either of its stations has one
+// 부산's own landmarks, by its stations
+const BUSAN_LANDMARKS = {'해운대': 'lct', '광안': 'gwangan', '남포': 'busantower', '사직': 'sajik'};
 function landmarkFor(X, Z) {
   if (airportAt(X - 64, Z - 64, 64)) return null;
+  if (subL('x', Z, X).region || subL('z', X, Z).region) return BUSAN_LANDMARKS[stKo('x', Z, Math.round((X - SUB_O) / SUB_ST))] || BUSAN_LANDMARKS[stKo('z', X, Math.round((Z - SUB_O) / SUB_ST))] || null;
   return (!subL('x', Z, X).region && LANDMARKS[stKo('x', Z, Math.round((X - SUB_O) / SUB_ST))]) || (!subL('z', X, Z).region && LANDMARKS[stKo('z', X, Math.round((Z - SUB_O) / SUB_ST))]) || null;
 }
 // is (x, z) in a landmark's block? (its rectangle runs from X-119 to X-9 and Z-119 to Z-9)
@@ -8052,6 +8056,58 @@ const LM_COL = {
       put(ht + 1, B2.terracotta);
     }
     if (lmBox(u, v, 0, 110, 40, 58) && (u % 9 === 4) && (v === 46 || v === 52)) { for (let h = 1; h <= 3; h++) put(h, B2.darkoak_log); for (let h = 4; h <= 6; h++) put(h, B2.cherry_leaves); } // trees between the rows
+  },
+  lct(u, v, put) { // 해운대 엘시티: the tall landmark tower and its two sisters, with 해운대 beach in front
+    for (const [cu, cv, rx, rz, ht] of [[55, 32, 13, 9, 280], [24, 68, 9, 7, 240], [86, 68, 9, 7, 240]]) {
+      const e = ((u - cu) / rx) ** 2 + ((v - cv) / rz) ** 2;
+      if (e > 1) continue;
+      const edge = ((u - cu) / (rx - 1.2)) ** 2 + ((v - cv) / (rz - 1.2)) ** 2 > 1;
+      for (let h = 1; h <= ht; h++) put(h, edge ? ((u + v + Math.floor(h / 4)) % 5 === 0 ? B2.iron_block : GLASS) : h % 4 === 0 ? B2.smooth_stone : AIR);
+      if (e < .35) for (let h = ht + 1; h <= ht + 8; h++) put(h, e < .08 ? B2.iron_block : AIR); // the crown
+      put(ht + 1, B2.iron_block);
+    }
+    if (v >= 92 && v <= 100) put(0, SAND); // the beach
+    if (v >= 101 && v <= 108 && u >= 3 && u <= 107) { put(0, WATERB); put(-1, SAND); }
+    if (v === 95 && u % 12 === 6) { for (let h = 1; h <= 3; h++) put(h, PLANKS); put(4, B2.red_wool); put(5, B2.red_wool); } // beach umbrellas
+  },
+  gwangan(u, v, put) { // 광안대교: a suspension bridge with two towers over the sea, lit up along its deck
+    if (v >= 6 && v <= 104 && u >= 3 && u <= 107) { put(0, WATERB); put(-1, WATERB); put(-2, SAND); }
+    const deck = v >= 51 && v <= 59, Y = 14;
+    if (deck) { put(Y - 1, B2.smooth_stone); put(Y, v === 55 ? B2.road_yellow : v === 51 || v === 59 ? B2.road_white : B2.asphalt); if ((v === 51 || v === 59) && u % 6 === 0) put(Y + 1, B2.lamp); }
+    for (const tu of [33, 77]) if (Math.abs(u - tu) <= 1 && (Math.abs(v - 50) <= 1 || Math.abs(v - 60) <= 1)) { for (let h = -2; h <= 46; h++) put(h, B2.quartz); put(47, B2.lamp); }
+    if (Math.abs(u - 33) <= 1 && v > 50 && v < 60) put(44, B2.quartz); if (Math.abs(u - 77) <= 1 && v > 50 && v < 60) put(44, B2.quartz); // the towers' cross beams
+    if (v === 50 || v === 60) { // the main cables, sagging between the towers, and the hangers down to the deck
+      const ch = u < 33 ? Y + 2 + (u / 33) * 30 : u > 77 ? Y + 2 + ((110 - u) / 33) * 30 : Y + 3 + 29 * ((u - 55) / 22) ** 2;
+      put(Math.round(ch), B2.iron_block);
+      if (u % 4 === 0) for (let h = Y + 1; h < Math.round(ch); h++) put(h, B2.iron_block);
+    }
+  },
+  busantower(u, v, put) { // 부산타워 on 용두산 hill: a slim white tower with an observation deck and a stepped top
+    const r = Math.hypot(u - 55, v - 55), hill = Math.round(26 * Math.max(0, 1 - (r / 52) * (r / 52)));
+    for (let h = 1; h <= hill; h++) put(h, h === hill ? GRASS : DIRT);
+    if (r < 18 && r > 15 && hill > 0) put(hill + 1, (Math.floor(Math.atan2(v - 55, u - 55) * 8) % 2) ? B2.pink_wool : B2.red_wool); // flowers round the park
+    const top = 26;
+    if (r <= 2) for (let h = top + 1; h <= top + 60; h++) put(h, r <= 1.2 ? B2.quartz : AIR);
+    if (r <= 2.6) for (let h = top + 1; h <= top + 58; h++) if (r > 1.9) put(h, h % 6 === 0 ? GLASS : B2.quartz);
+    for (const [h0, h1, R, b] of [[top + 59, top + 64, 6, GLASS], [top + 65, top + 66, 5, B2.quartz], [top + 67, top + 69, 4, GLASS], [top + 70, top + 71, 3, B2.iron_block], [top + 72, top + 73, 2, B2.iron_block]])
+      if (r <= R) for (let h = h0; h <= h1; h++) put(h, r > R - 1 || h === h0 ? b : AIR);
+    if (r < .9) { for (let h = top + 74; h <= top + 86; h++) put(h, B2.iron_block); put(top + 87, B2.lamp); }
+  },
+  sajik(u, v, put) { // 사직야구장: a baseball field (grass, dirt infield, bases), the outfield wall and stands all round
+    const hx = 22, hz = 92, dx = u - hx, dz = hz - v, r = Math.hypot(dx, dz), a = Math.atan2(dz, dx);
+    const fan = a >= -.02 && a <= Math.PI / 2 + .02;
+    if (fan && r <= 70) {
+      const infield = dx >= -3 && dz >= -3 && dx <= 22 && dz <= 22, grassIn = dx >= 3 && dz >= 3 && dx <= 16 && dz <= 16;
+      put(0, (dz === 0 || dx === 0) ? B2.white_wool : infield && !grassIn ? B2.terracotta : GRASS);
+      if ((dx === 19 && dz === 0) || (dx === 19 && dz === 19) || (dx === 0 && dz === 19)) put(1, B2.white_wool); // bases
+      if (dx === 0 && dz === 0) put(0, B2.quartz); // home plate
+      if (Math.abs(dx - 9.5) <= 1 && Math.abs(dz - 9.5) <= 1) put(1, B2.terracotta); // the pitcher's mound
+    } else if (fan && r <= 72) for (let h = 1; h <= 4; h++) put(h, B2.lime_wool); // the outfield wall
+    else if (r > 72 && r <= 96 && a >= -.35 && a <= Math.PI / 2 + .35) { // stands
+      const ht = 3 + Math.round((r - 72) * .9);
+      for (let h = 1; h <= ht; h++) put(h, h === ht ? ((Math.round(r) % 2) ? B2.blue_wool : B2.red_wool) : B2.smooth_stone);
+    } else if (r < 10 && a < -.02) { put(0, B2.smooth_stone); } // behind home plate
+    for (const [lu, lv] of [[6, 10], [100, 86], [70, 8]]) if (u === lu && v === lv) { for (let h = 1; h <= 40; h++) put(h, B2.iron_block); for (let h = 41; h <= 43; h++) put(h, B2.lamp); }
   },
   ipark(u, v, put) { // 용산 아이파크몰
     if (lmBox(u, v, 8, 102, 26, 96)) { lmShell(put, 1, 22, lmEdge(u, v, 8, 102, 26, 96), h => h % 5 === 2 ? GLASS : B2.quartz, 5); put(23, B2.iron_block); }
