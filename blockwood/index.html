@@ -320,7 +320,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Eat</dt><dd>Right click while holding food (Survival)</dd>
       <dt>Villagers</dt><dd>Right click a villager to trade for emeralds (Survival)</dd>
       <dt>Taxi</dt><dd><code>/taxi 강남역</code> (or school, mart, maple xi, X Z): a 택시 drives you there and you pay the meter</dd>
-      <dt>Money</dt><dd><code>/money</code> shows your ₩. <code>/job</code> gives you a delivery, <code>/job taxi</code>, <code>/job bus</code>, <code>/job pilot</code> (at an airport), <code>/job police</code>, <code>/job fire</code>, <code>/buy</code> and <code>/sell</code> at a store, <code>/buy car tesla model y l</code>, <code>/pay NAME 5000</code></dd>
+      <dt>Money</dt><dd><code>/money</code> shows your ₩. <code>/job</code> gives you a delivery, <code>/job taxi</code>, <code>/job bus</code>, <code>/job pilot</code> (at an airport), <code>/job police</code>, <code>/job fire</code>, <code>/job ktx</code> (or srt, itx, arex, subway: drive the train), <code>/buy</code> and <code>/sell</code> at a store, <code>/buy car tesla model y l</code>, <code>/pay NAME 5000</code></dd>
       <dt>KTX · SRT · ITX</dt><dd><code>/tp ktx 서울</code>, <code>/tp 수서</code> (SRT), <code>/tp 강릉</code>, <code>/tp itx 춘천</code>, <code>/tp 인천공항1터미널</code> (공항철도). 환승 gates on the platforms take you to the other lines at real transfer stations, wait on the platform and right-click the train. Each stretch is paid as it leaves; <kbd>Shift</kbd> gets off at a station</dd>
       <dt>Express bus</dt><dd>At the 고속버스터미널 (<code>/tp 고속터미널</code>), <code>/고속버스 부산</code> buys a ticket down 경부고속도로</dd>
       <dt>Airport</dt><dd><code>/tp incheon airport</code>, then <code>/flight jeju</code> (or 김포) buys a ticket and flies you there</dd>
@@ -10438,12 +10438,13 @@ CMDS.job = CMDS.delivery = CMDS['배달'] = CMDS['알바'] = a => {
   const q = (a || '').trim().toLowerCase();
   if (/^(quit|stop|cancel|그만)$/i.test(q)) { if (!job) return 'You have no job right now'; endJob(); return 'Job finished'; }
   if (job) return job.kind && job.kind !== 'delivery' ? `${job.label} (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m). /job quit to stop` : `🛵 You're delivering ${job.food} to ${job.addr} (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m)`;
+  if (/^(ktx|srt|itx|arex|공항철도|train|기차|기관사|subway|metro|지하철|전철)/.test(q)) return startTrainJob(q);
   if (/^(taxi|택시)/.test(q)) return startTaxi();
   if (/^(bus|버스)/.test(q)) return startBusJob();
   if (/^(pilot|plane|비행기|조종사|파일럿)/.test(q)) return startPilot(q.replace(/^\S+\s*/, ''));
   if (/^(police|cop|경찰)/.test(q)) return startPolice();
   if (/^(fire|firefighter|소방|119)/.test(q)) return startFire();
-  if (q && !/^(delivery|배달)/.test(q)) return 'Jobs: /job (배달 delivery), /job taxi, /job bus, /job pilot, /job police, /job fire';
+  if (q && !/^(delivery|배달)/.test(q)) return 'Jobs: /job (배달 delivery), /job taxi, /job bus, /job pilot, /job police, /job fire, /job ktx, /job srt, /job itx, /job arex, /job subway';
   if (dim !== 'o') return 'Delivery jobs are in the big world';
   for (let k = 0; k < 300; k++) {
     const axis = Math.random() < .5 ? 'x' : 'z', across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z;
@@ -10952,6 +10953,7 @@ function endJob() {
     if (j.hose) scene.remove(j.hose);
     if (j.car && cars.includes(j.car)) { removeCar(j.car); saveDirty = true; }
     if (j.plane && planes.includes(j.plane)) { if (riding === j.plane) exitPlane(); removePlane(j.plane); saveDirty = true; }
+    if (j.kind === 'train') endTrainJob(j);
   }
   updateInfo();
 }
@@ -10986,6 +10988,110 @@ function updateJobs(dt) {
       const pay = job.pay; endJob(); addWon(pay, lang === 'en' ? `✈ Smooth landing at ${apName(B)}, captain!` : `✈ ${apName(B)} 착륙 성공! 기장님 수고하셨어요`);
     }
   }
+}
+
+/* ---------- train drivers (기관사) ---------- */
+// /job ktx, /job srt, /job itx, /job arex, /job subway: you drive a train yourself, from the cab at the front. You
+// start at the nearest station of that line (KTX 호남선 or 강릉선 with /job ktx 호남, /job ktx 강릉), facing the way you
+// look. W (or ↑) is the power, S (or ↓) the brake; let go and it slowly coasts. Stop at each station with the train
+// beside the platform (the m count reaches 0): the doors open, passengers get on and you're paid, with a bonus for a
+// stop right on the mark (정위치 정차). Run past a station and you miss it. The timetabled trains on your track keep
+// out of your way. /job quit leaves you on the nearest platform.
+const TRAIN_SPEC = {ktx: {vmax: 83, acc: 4, brk: 5, pay: 30000, icon: '🚄'}, srt: {vmax: 83, acc: 4, brk: 5, pay: 30000, icon: '🚄'},
+  itx: {vmax: 50, acc: 3, brk: 4, pay: 15000, icon: '🚆'}, arex: {vmax: 42, acc: 2.5, brk: 3.5, pay: 10000, icon: '🚆'}, sub: {vmax: 22, acc: 1.5, brk: 2.2, pay: 5000, icon: '🚇'}};
+function startTrainJob(q) {
+  if (dim !== 'o') return 'Trains run in the big world';
+  let T;
+  if (/^(subway|metro|지하철|전철)/.test(q)) {
+    const axis = Math.abs(subLine(P.z) - P.z) <= Math.abs(subLine(P.x) - P.x) ? 'x' : 'z', across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z, line = subLine(across);
+    const dir = (axis === 'x' ? -Math.sin(P.yaw) : -Math.cos(P.yaw)) >= 0 ? 1 : -1, idx = Math.round((along - SUB_O) / SUB_ST), o = subL(axis, line, SUB_O + SUB_ST * idx);
+    T = {sub: true, axis, line, dir, idx, ...TRAIN_SPEC.sub, title: lang === 'en' ? o.ne : o.n, at: i => SUB_O + SUB_ST * i, name: i => subName(axis, line, i), ...makeTrain(axis, line, dir, false, SUB_O + SUB_ST * idx)};
+  } else {
+    const keys0 = /^srt/.test(q) ? ['srt', 'srth'] : /^itx/.test(q) ? ['itx'] : /^(arex|공항)/.test(q) ? ['arex'] : /^ktx/.test(q) ? ['ktx', 'ktxh', 'ktxg'] : HSR.map(L => L.key);
+    let cand = HSR.filter(L => keys0.includes(L.key));
+    const want = /호남|honam/.test(q) ? '호남선' : /강릉|gangneung/.test(q) ? '강릉선' : null;
+    if (want && cand.some(L => L.line === want)) cand = cand.filter(L => L.line === want);
+    const L = cand.sort((a, b) => Math.abs(a.z - P.z) - Math.abs(b.z - P.z))[0], dir = -Math.sin(P.yaw) >= 0 ? 1 : -1, idx = hsrIdxNear(L, P.x);
+    T = {L, dir, idx, ...TRAIN_SPEC[{ktxh: 'ktx', ktxg: 'ktx', srth: 'srt'}[L.key] || L.key], title: lineLabel({kind: 'hsr', L}), at: i => hsrPos(L, i), name: i => hsrName(L, i), ...makeKTX(L, dir)};
+  }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  P.fly = false; held = null;
+  scene.add(T.g);
+  job = {kind: 'train', ...T, a: T.at(T.idx), v: 0, next: T.idx + T.dir, dwell: 5, stops: 0, earned: 0, open: null, x: 0, z: 0, y: 0, label: '', infoT: 0, rumT: 0};
+  P.yaw = T.sub && T.axis === 'z' ? (T.dir > 0 ? Math.PI : 0) : T.dir > 0 ? -Math.PI / 2 : Math.PI / 2; P.pitch = 0;
+  trainJobPlace(job, true);
+  [784, 988, 1175].forEach((f, i) => tone(f, f, .25, .05, 'triangle', null, i * .2));
+  toast(lang === 'en' ? `${job.icon} You're the driver of this ${job.title} at ${job.name(job.idx)}! W power, S brake. Stop at each station (0 m) to get paid`
+    : `${job.icon} ${job.name(job.idx)}에서 ${job.title} 기관사 시작! W 가속, S 브레이크. 역마다 정차하면(0 m) 돈을 받아요`, 5000);
+  return null;
+}
+// the train, the doors and you in the cab
+function trainJobPlace(J, open) {
+  const Y = J.sub ? SUB[J.axis].y : KTX_Y, across = J.sub ? J.line + subTrack(J.axis, J.dir) : J.L.z + ktxTrack(J.dir);
+  const pos = a => J.sub && J.axis === 'z' ? [across, a] : [a, across];
+  const [gx, gz] = pos(J.a); J.g.position.set(gx, Y + 1, gz);
+  if (open !== J.open) {
+    J.open = open;
+    if (J.sub) { const m = open ? cMat('subOpen', () => new THREE.MeshBasicMaterial({color: 0x0b0d10})) : cMat('subDoor', () => new THREE.MeshLambertMaterial({color: 0xc3c9d0})); for (const d of J.doors) d.material = m; }
+    else for (const [d, dz] of J.doors) d.material = open && dz === (J.dir > 0 ? 1 : -1) ? cMat('subOpen', () => new THREE.MeshBasicMaterial({color: 0x0b0d10})) : cMat('hsrdoor', () => new THREE.MeshLambertMaterial({color: 0xd8dde2}));
+  }
+  // you sit just past the cab's front window, so it doesn't block the view
+  const cab = J.dir * (J.sub ? TRAIN_L / 2 + .2 : KTX_L / 2 - 1), [px, pz] = pos(J.a + cab);
+  P.x = px; P.z = pz + (J.sub ? 0 : .4); P.y = Y + 2; P.vx = P.vy = P.vz = 0; st.fallY = null;
+  J.px = P.x; J.pz = P.z;
+  const [tx, tz] = pos(J.at(J.next) + cab); J.x = tx; J.z = tz; J.y = Y + 2;
+}
+function driveTrain(dt) {
+  const J = job;
+  if (dim !== 'o' || Math.hypot(P.x - J.px, P.z - J.pz) > 3) { J.away = true; endJob(); return; } // you went somewhere else
+  const thr = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y;
+  if (J.dwell > 0) {
+    J.dwell -= dt;
+    if (J.dwell <= 0) { // doors close: off to the next station
+      tone(880, 880, .12, .05, 'sine'); tone(660, 660, .2, .05, 'sine', null, .15);
+      toast(lang === 'en' ? `Doors closing. Next: ${J.name(J.next)}` : `문이 닫힙니다. 다음 역은 ${J.name(J.next)}`, 2500);
+    }
+  } else {
+    if (thr > 0) J.v = Math.min(J.vmax, J.v + J.acc * Math.min(1, thr) * dt);
+    else if (thr < 0) J.v = Math.max(0, J.v + J.brk * Math.max(-1, thr) * dt);
+    else J.v = Math.max(0, J.v - .2 * dt); // coasting
+    J.a += J.dir * J.v * dt;
+    const S = J.at(J.next), off = J.dir * (J.a - S);
+    if (J.v === 0 && Math.abs(off) <= 4) { // stopped at the platform
+      const mark = Math.abs(off) <= 1.5, pay = J.pay + (mark ? J.pay / 2 : 0), n = 3 + Math.floor(Math.random() * (J.sub ? 30 : 60));
+      J.stops++; J.earned += pay;
+      addWon(pay, lang === 'en' ? `${J.icon} ${J.name(J.next)}${mark ? ': right on the mark! Bonus' : ''} · ${n} passengers got on` : `${J.icon} ${J.name(J.next)}${mark ? ' 정위치 정차! 보너스' : ''} · 승객 ${n}명 탑승`);
+      [784, 988, 1175].forEach((f, i) => tone(f, f, .25, .05, 'triangle', null, i * .2));
+      J.next += J.dir; J.dwell = 5;
+    } else if (off > 4) {
+      toast(lang === 'en' ? `🚫 You ran past ${J.name(J.next)}! Brake earlier for the next one` : `🚫 ${J.name(J.next)}을(를) 지나쳤어요! 다음 역은 더 일찍 브레이크`, 3000); tone(300, 220, .3, .08, 'square');
+      J.next += J.dir;
+    }
+    if (J.v > 1 && (J.rumT -= dt) <= 0) { J.rumT = .35; noise(.45, 'lowpass', 120 + J.v * 4, 1, Math.min(.4, .1 + J.v / 100)); }
+  }
+  trainJobPlace(J, J.dwell > .8 && J.dwell < 4.2);
+  // the timetabled trains on your track get out of the way
+  for (const o of J.sub ? subTrains.values() : ktxTrains.values()) {
+    const mine = J.sub ? o.axis === J.axis && o.line === J.line && o.dir === J.dir : o.L === J.L && o.dir === J.dir;
+    o.g.visible = !(mine && Math.abs((J.sub && J.axis === 'z' ? o.g.position.z : o.g.position.x) - J.a) < 500);
+  }
+  if ((J.infoT -= dt) <= 0) {
+    J.infoT = .2;
+    const d = J.dir * (J.at(J.next) - J.a), brake = J.dwell <= 0 && J.v > 2 && d > 0 && d < J.v * J.v / (2 * J.brk) + J.v * 1.2;
+    J.label = `${J.icon} ${J.title} ${lang === 'en' ? 'driver' : '기관사'} · ${Math.round(J.v * 3.6)} km/h · ${J.dwell > 0 ? (lang === 'en' ? 'doors open' : '문 열림') : brake ? (lang === 'en' ? '🟥 BRAKE (S)!' : '🟥 브레이크 (S)!') : (lang === 'en' ? 'next' : '다음')} ${J.name(J.next)} · ${J.stops} ${lang === 'en' ? 'stops' : '역'} ${fmtWon(J.earned)}`;
+    updateInfo();
+  }
+}
+// /job quit: the train goes back to the depot and you step out onto the nearest platform
+function endTrainJob(J) {
+  scene.remove(J.g);
+  for (const o of [...subTrains.values(), ...ktxTrains.values()]) o.g.visible = true;
+  if (J.away || dim !== 'o') return;
+  const near = J.at(Math.round(J.sub ? (J.a - SUB_O) / SUB_ST : hsrIdxNear(J.L, J.a)));
+  if (J.sub) { const ac = J.line + subPlat(J.axis, J.dir); P.x = J.axis === 'x' ? near : ac; P.z = J.axis === 'x' ? ac : near; P.y = SUB[J.axis].y + 2.05; }
+  else { P.x = near; P.z = J.L.z + ktxPlat(J.dir); P.y = KTX_Y + 2.05; }
+  P.vx = P.vy = P.vz = 0; st.fallY = null;
+  toast(lang === 'en' ? `Shift over: ${J.stops} stops, ${fmtWon(J.earned)}` : `운행 끝! ${J.stops}역, ${fmtWon(J.earned)}`, 3000);
 }
 
 /* ---------- police and firefighters ---------- */
@@ -11386,6 +11492,7 @@ function loop(now) {
     else if (flight && !dead) rideFlight(dt);
     else if (ktxRide && !dead) rideKTX(dt);
     else if (coach && !dead) rideCoach(dt);
+    else if (job && job.kind === 'train' && !dead) driveTrain(dt);
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();

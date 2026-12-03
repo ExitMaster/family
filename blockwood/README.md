@@ -394,6 +394,13 @@ build on it, fly over it. The world saves in the browser.
   bonus at the end). `/job pilot` at an airport puts you in a little jet on the runway: fly to the other airport and
   land on its runway (₩150,000 to 김포, ₩600,000 to or from 제주). `/job quit` stops. The taxi, bus or jet you're
   given goes away when the job ends (it isn't saved and can't be picked up), so it's not a free car in Survival.
+- **Train drivers (기관사)**: `/job ktx`, `/job srt`, `/job itx`, `/job arex` or `/job subway` puts you in the cab of
+  that line's train at its nearest station (`/job ktx 호남`, `/job ktx 강릉` for the other KTX lines), facing the way
+  you look. W is the power, S the brake, let go and it coasts. Stop beside each platform (the distance reaches 0 m)
+  and the doors open, passengers get on and you're paid (KTX/SRT ₩30,000 a stop, ITX ₩15,000, AREX ₩10,000, subway
+  ₩5,000) with half again for a stop right on the mark (정위치 정차). The info line shows your km/h, the next station
+  and 🟥 BRAKE when it's time; run past a station and you miss it. The timetabled trains on your track keep out of the
+  way. `/job quit` leaves you on the nearest platform.
 - **Police and firefighters**: `/job police` gives you a white 경찰 patrol car with a flashing red-and-blue light bar
   and a siren. A speeding car marked 🚨 is out on the roads (it even runs red lights): catch up and stay close for a
   couple of seconds and it pulls over (₩30,000), then the next call comes. `/job fire` gives you a red 119 fire engine
