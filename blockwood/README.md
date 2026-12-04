@@ -413,6 +413,11 @@ build on it, fly over it. The world saves in the browser.
   into it: **중랑천** from the north (with **청계천**, a stone channel below the street with walkways, stepping stones and
   lamps, flowing into it), **탄천** and **안양천** from the south. `/tp 한강`, `/tp 반포대교`, `/tp 달빛무지개분수`,
   `/tp 청계천`, `/tp 중랑천`, `/tp 팔당댐`.
+- **한강유람선 (Han River cruise)**: three piers on the south bank, **여의도**, **반포** and **잠실 선착장**, each with
+  a white cruise boat tied up beside it. Walk out along the pier onto the yellow pad (or `/cruise` there) to buy a
+  ticket (₩16,000): the boat pulls out, sails under three bridges (the 한강 bridges rise in a hump over the water so
+  boats fit underneath), turns round and brings you back, telling you each bridge you pass under. From the 반포 boat at
+  night you see the 달빛무지개분수. `/cruise stop` gets you off at the pier. `/tp 반포 선착장`, `/tp 유람선`.
 - **Lakes by their stations**: **일산호수공원** by 정발산 (달맞이섬, the red walk round the lake, the singing fountain),
   **몽촌호수** and the earth walls of **몽촌토성** with the 나홀로나무 by 몽촌토성, and **보라매공원** (a running track and a
   pond) by 보라매공원. (석촌호수 is by 롯데월드.)

@@ -7597,7 +7597,8 @@ const onLine = v => Math.abs(v - nearLine(v)) <= ROAD_W;
 // the road's height at a point along it: the ground averaged over 17 blocks, so it climbs gently
 // every road is flat, at one height: tunnels through hills, embankments over valleys, bridges over water
 const ROAD_Y = WATER + 4;
-function roadH() { return ROAD_Y; }
+// roads are flat, except that the bridges over the 한강 rise in a hump so the cruise boats fit underneath
+function roadH(axis, line, a) { return axis === 'z' && a >= 1196 && a <= 1316 && line > -26000 && line < 11990 ? ROAD_Y + Math.min(7, Math.max(0, Math.floor((Math.min(a - 1192, 1320 - a) - 4) / 3))) : ROAD_Y; }
 /* ---------- highways: 올림픽대로 and 경부고속도로 ---------- */
 // Every 512 blocks a raised expressway crosses the world: east–west ones are 올림픽대로, north–south ones
 // 경부고속도로. 8 lanes (4 each way) with a median barrier, side barriers and lane lines, on pillars over the town
@@ -8652,7 +8653,7 @@ function buildRoads(cx, cz, d) {
   const lay = (x, z, h, b, pillar) => {
     set(x, h, z, b);
     for (let y = h + 1; y <= Math.min(H - 1, h + 6); y++) set(x, y, z, AIR);
-    if (heightAt(x, z) <= WATER && !pillar) { for (let k = 1; k <= 2; k++) set(x, h - k, z, STONE); }
+    if ((heightAt(x, z) <= WATER || h > ROAD_Y + 2) && !pillar) { for (let k = 1; k <= 2; k++) set(x, h - k, z, STONE); } // a bridge deck (open underneath)
     else fillUnder(x, h, z, H);
   };
   const coastal = ox < -24000 || ox > 42800;
@@ -11336,6 +11337,14 @@ function buildRivers(cx, cz, inC, set, at, fillUnder) {
       fillUnder(x, g, z, 8);
       continue;
     }
+    if (R.k === 'han') { const D = dockAt(x, z); if (D) { // a pier for the cruise boats, with a yellow pad near its end
+      const top = WATER + 2, edge = Math.abs(x - D.x) === 3;
+      set(x, top, z, Math.abs(x - D.x) <= 1 && Math.abs(z - D.pz) <= 1 ? B2.yellow_wool : PLANKS);
+      for (let y = top + 1; y <= top + 8; y++) set(x, y, z, AIR);
+      if (edge && z < D.pz - 2) set(x, top + 1, z, B2.iron_block);
+      if (b <= 0 && edge && fmod(z, 4) === 0) for (let y = g; y < top; y++) set(x, y, z, LOG);
+      continue;
+    } }
     if (b <= 0) continue; // the water itself
     const y = g;
     for (let yy = y + 1; yy <= y + 10; yy++) set(x, yy, z, AIR);
@@ -11412,6 +11421,7 @@ function updateRiverSigns(dt) {
           return g;
         });
       }
+      if (R.k === 'han') for (const D of DOCKS) if (Math.abs(D.x - along) < 450) add('dock' + D.k + lang, () => riverSign(en ? `🚢 ${D.en} · Han River cruise ₩16,000` : `🚢 ${D.ko} · 한강유람선 ₩16,000`, D.x + .5, WATER + 6.5, HAN.c - HAN.w - 5, 0, 10, '#1f4e9c'));
       if (R.k === 'han') for (let s0 = Math.floor((along - 400) / 384) * 384; s0 <= along + 400; s0 += 384) for (const s of [-1, 1]) {
         if (s0 + 103 > PALDANG - 10) continue;
         add('shop' + s0 + s + lang, () => riverSign(en ? '🍜 Convenience store' : '🍜 편의점 · 한강라면', s0 + 103.5, WATER + 2 + 5.6, R.c + s * (R.w + 10.6), 0, 6, '#3a8f3a'));
@@ -11433,7 +11443,7 @@ function updateRiverSigns(dt) {
   if (near && !rainbow) {
     const pos = [], col = [];
     for (const s of [-1, 1]) for (let z = HAN.c - HAN.w + 2; z <= HAN.c + HAN.w - 2; z += 1.5) for (let t = 0; t <= 1; t += .05) {
-      pos.push(bx + .5 + s * (ROAD_W + 1 + 15 * t), ROAD_Y - .5 + 4 * t - (4 + ROAD_Y - .5 - WATER) * t * t, z); col.push(0, 0, 0);
+      pos.push(bx + .5 + s * (ROAD_W + 1 + 18 * t), ROAD_Y + 6.5 + 4 * t - (4 + ROAD_Y + 6.5 - WATER) * t * t, z); col.push(0, 0, 0);
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     rainbow = new THREE.Points(geo, new THREE.PointsMaterial({size: .45, vertexColors: true, transparent: true, opacity: .85})); scene.add(rainbow);
@@ -11450,6 +11460,7 @@ function riverAddr(rv) {
   const {R, d} = rv, en = lang === 'en';
   if (R.k === 'han') {
     const bn = hanBridge(P.x);
+    if (cruise) return `  · 🚢 ${en ? 'Han River cruise' : '한강유람선'}${bn ? ` (${en ? bn[1] : bn[0]})` : ''}`;
     if (onLine(P.x) && P.y >= ROAD_Y) return `  · 🌉 ${bn ? (en ? bn[1] : bn[0]) : en ? 'a bridge' : '다리'} · ${en ? 'Han River' : '한강'}`;
     if (P.x > PALDANG - 10) return `  · 🏗 ${en ? 'Paldang Dam' : '팔당댐'}`;
     return d <= R.w ? `  · 🌊 ${en ? 'Han River' : '한강'}${bn ? ` (${en ? bn[1] : bn[0]})` : ''}` : `  · 🌳 ${en ? 'Hangang Park' : '한강공원'}${bn ? ` (${en ? bn[1] : bn[0]})` : ''}`;
@@ -11464,7 +11475,7 @@ CMDS.tp = arg => {
   if (!q) return CMDS.tpRiver(arg);
   if (is('한강', 'hanriver', 'han', 'hangang', '한강공원', 'hangangpark')) return go(ROAD_O + 30, WATER + 3, HAN.c - HAN.w - 9, '🌳 한강공원', 'Hangang Park', Math.PI);
   const bi = HAN_BRIDGES.findIndex(([ko, en]) => is(ko, ko.replace(/대교$|교$/, ''), en, en.replace(/ bridge$/i, '')));
-  if (bi >= 0) return go(hanBridgeX(bi) + 1, ROAD_Y + 1, HAN.c, '🌉 ' + HAN_BRIDGES[bi][0], HAN_BRIDGES[bi][1], Math.PI);
+  if (bi >= 0) return go(hanBridgeX(bi) + 1, roadH('z', hanBridgeX(bi), HAN.c) + 1, HAN.c, '🌉 ' + HAN_BRIDGES[bi][0], HAN_BRIDGES[bi][1], Math.PI);
   if (is('달빛무지개분수', '무지개분수', 'rainbowfountain', 'moonlightrainbowfountain')) { const r = go(hanBridgeX(16) + 30, WATER + 3, HAN.c - HAN.w - 6, '🌈 반포대교 달빛무지개분수', 'the Moonlight Rainbow Fountain', Math.PI / 2 + .5); P.yaw = Math.PI * .75; return r; }
   if (is('팔당댐', 'paldangdam', '팔당')) return go(PALDANG - 4, ROAD_Y + 7, HAN.c, '🏗 팔당댐', 'Paldang Dam', Math.PI / 2);
   const R = RIVERS.find(R => R.k !== 'han' && is(R.ko, R.en, R.ko.replace(/천$/, '')));
@@ -11528,6 +11539,103 @@ Object.assign(LANDMARKS, {'정발산': 'ilsanlake', '몽촌토성': 'mongchon', 
 Object.assign(BUSAN_LANDMARKS, {'중동': 'haeundaebeach', '민락': 'gwangallibeach', '송정': 'songjeongbeach', '다대포해수욕장': 'dadaepobeach'});
 Object.assign(LM_NAMES, {ilsanlake: ['일산호수공원', 'Ilsan Lake Park'], mongchon: ['몽촌호수 · 몽촌토성', 'Mongchon Lake · Mongchontoseong'], boramae: ['보라매공원', 'Boramae Park'],
   haeundaebeach: ['해운대해수욕장', 'Haeundae Beach'], gwangallibeach: ['광안리해수욕장', 'Gwangalli Beach'], songjeongbeach: ['송정해수욕장', 'Songjeong Beach'], dadaepobeach: ['다대포해수욕장', 'Dadaepo Beach']});
+/* ---------- 한강 유람선 (the Han River cruise) ---------- */
+// Three piers on the south bank, 여의도, 반포 and 잠실 선착장, each with a white cruise boat tied up beside it. Walk out
+// along the pier onto the yellow pad (or type /cruise there) to buy a ticket: the boat pulls out into the river, sails
+// under three bridges (they rise in a hump over the water so boats fit underneath), turns round and brings you back.
+// At night you see the 달빛무지개분수 from the 반포 boat. /tp 여의도 선착장, /tp 반포 선착장, /tp 잠실 선착장.
+const CRUISE_FARE = 16000, CRUISE_V = 9, CRUISE_L = 384, CRUISE_DECK = WATER + 2.2;
+const DOCKS = [{k: 'yeouido', ko: '여의도 선착장', en: 'Yeouido Pier', bi: 11, dir: 1}, {k: 'banpo', ko: '반포 선착장', en: 'Banpo Pier', bi: 16, dir: -1}, {k: 'jamsil', ko: '잠실 선착장', en: 'Jamsil Pier', bi: 23, dir: -1}];
+for (const D of DOCKS) { D.x = hanBridgeX(D.bi) + 64; D.pz = HAN.c - HAN.w + 10; D.bz = HAN.c - HAN.w + 17; } // the pad near the pier's end; where the boat ties up
+const dockAt = (x, z) => DOCKS.find(D => Math.abs(x - D.x) <= 3 && z >= HAN.c - HAN.w - 6 && z <= HAN.c - HAN.w + 12) || null;
+function makeCruiseBoat() {
+  const g = new THREE.Group(), M = (k, c) => cMat('cr' + k, () => new THREE.MeshLambertMaterial({color: c}));
+  const add = (m, sx, sy, sz, x, y, z, ry = 0) => { const o = new THREE.Mesh(boxG, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); o.rotation.y = ry; g.add(o); return o; };
+  const white = M('white', 0xf6f6f6), blue = M('blue', 0x1f4e9c), wood = M('deck', 0xa0784a), win = M('win', 0x3c6e9a), red = M('red', 0xd0312d), grey = M('rail', 0x9aa0a6);
+  add(white, 20, 1.7, 7, -1, -.85, 0); add(white, 5, 1.7, 5, 9, -.85, 0, Math.PI / 4);       // the hull and its pointed bow
+  add(blue, 20.1, .35, 7.1, -1, -.6, 0); add(blue, 5.1, .35, 5.1, 9, -.6, 0, Math.PI / 4);     // a blue stripe round it
+  add(wood, 19.6, .1, 6.6, -1, .02, 0); add(wood, 4.6, .1, 4.6, 9, .02, 0, Math.PI / 4);       // the deck
+  add(white, 11, 2.4, 5.6, -4, 1.2, 0); add(win, 11.1, .9, 5.7, -4, 1.5, 0);                 // the cabin with its windows
+  add(white, 12, .2, 6.4, -4, 2.5, 0);                                                         // the upper deck on top
+  for (const s of [-1, 1]) { add(grey, 12, .1, .1, -4, 3.2, s * 3.15); add(grey, 19, .1, .1, -1, 1.1, s * 3.4); }
+  add(grey, .1, .7, 6.4, 2, 2.85, 0); add(grey, .1, .7, 6.4, -10, 2.85, 0);
+  add(red, .5, 1.6, .5, -7, 3.4, 0); add(blue, .55, .3, .55, -7, 4.1, 0);                     // the funnel
+  add(grey, .12, 3, .12, 11, 1.5, 0); add(red, 1.2, .7, .05, 11.6, 2.6, 0);                    // a flag at the bow
+  for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.1), new THREE.MeshBasicMaterial({map: liveryTex('한강유람선 HANGANG CRUISE', '#1f4e9c'), transparent: true})); m.position.set(-2, -.95, s * 3.56); m.rotation.y = s > 0 ? 0 : Math.PI; g.add(m); }
+  return g;
+}
+// where the boat is t seconds into its trip from pier D: {x, z, yaw}
+function cruisePos(D, t) {
+  const dir = D.dir, sp = CRUISE_L / CRUISE_V, zo = HAN.c - 11, zb = HAN.c + 9, x1 = D.x + dir * 30, xT = D.x + dir * CRUISE_L, ease = s => s * s * (3 - 2 * s);
+  let x, z;
+  if (t < 8) { const s = ease(t / 8); x = D.x + dir * 30 * t / 8; z = D.bz + (zo - D.bz) * s; }
+  else if (t < 8 + sp - 30 / CRUISE_V) { x = x1 + dir * CRUISE_V * (t - 8); z = zo; }
+  else if ((t -= 8 + sp - 30 / CRUISE_V) < 7) { const a = Math.PI * t / 7; x = xT + dir * 10 * Math.sin(a); z = HAN.c - 1 - 10 * Math.cos(a); }
+  else if ((t -= 7) < sp - 30 / CRUISE_V) { x = xT - dir * CRUISE_V * t; z = zb; }
+  else if ((t -= sp - 30 / CRUISE_V) < 10) { const s = ease(t / 10); x = x1 - dir * 30 * s; z = zb + (D.bz - zb) * s; }
+  else return null;
+  return {x, z};
+}
+const cruiseBoats = new Map();
+let cruise = null, cruiseCool = null;
+function boatFor(D) { let g = cruiseBoats.get(D.k); if (!g) { g = makeCruiseBoat(); scene.add(g); cruiseBoats.set(D.k, g); } return g; }
+function updateCruise(dt) {
+  for (const D of DOCKS) {
+    const near = dim === 'o' && Math.hypot(P.x - D.x, P.z - D.bz) < 520;
+    if (!near && cruiseBoats.has(D.k) && !(cruise && cruise.D === D)) { scene.remove(cruiseBoats.get(D.k)); cruiseBoats.delete(D.k); continue; }
+    if (!near || (cruise && cruise.D === D)) continue;
+    const g = boatFor(D); g.position.set(D.x, CRUISE_DECK + Math.sin(performance.now() / 900 + D.x) * .06, D.bz); g.rotation.y = D.dir > 0 ? 0 : Math.PI;
+    const onPad = Math.abs(P.x - (D.x + .5)) < 1.6 && Math.abs(P.z - (D.pz + .5)) < 1.6 && Math.abs(P.y - (WATER + 3)) < 1.5;
+    if (cruiseCool === D && !onPad) cruiseCool = null;
+    if (onPad && !cruise && cruiseCool !== D && !dead && !driving && !riding) startCruise(D);
+  }
+}
+function startCruise(D) {
+  cruiseCool = D;
+  if (!payFare(CRUISE_FARE, lang === 'en' ? `🚢 Han River cruise from ${D.en}` : `🚢 한강유람선 (${D.ko})`)) return 'No ticket';
+  P.fly = false; held = null;
+  cruise = {D, t: 0, g: boatFor(D), last: null, said: new Set()};
+  [392, 523, 659].forEach((f, i) => tone(f, f, .3, .06, 'triangle', null, i * .2));
+  toast(lang === 'en' ? `🚢 All aboard! The Han River cruise leaves ${D.en}` : `🚢 한강유람선 출발! ${D.ko}에서 떠나요`, 3000);
+  return null;
+}
+function endCruise(home) {
+  const C = cruise;
+  if (!C) return;
+  cruise = null;
+  if (!home) return;
+  P.x = C.D.x + .5; P.z = C.D.pz - 4.5; P.y = WATER + 3; P.vx = P.vy = P.vz = 0; st.fallY = null; P.yaw = 0;
+  toast(lang === 'en' ? 'Thanks for sailing with us! 🚢' : '즐거운 한강 유람 되셨나요? 🚢', 2500);
+}
+function rideCruise(dt) {
+  const C = cruise;
+  if (dim !== 'o' || (C.last && Math.hypot(P.x - C.last[0], P.z - C.last[1]) > 6)) { endCruise(false); return; } // you went somewhere else
+  C.t += dt;
+  const p = cruisePos(C.D, C.t), q = p && cruisePos(C.D, C.t + .2);
+  if (!p) { endCruise(true); return; }
+  const yaw = q ? Math.atan2(-(q.z - p.z), q.x - p.x) : C.g.rotation.y;
+  C.g.position.set(p.x, CRUISE_DECK + Math.sin(C.t * 1.3) * .08, p.z); C.g.rotation.set(Math.sin(C.t * .9) * .015, yaw, 0);
+  const fx = Math.cos(yaw), fz = -Math.sin(yaw); // you stand at the front of the deck
+  P.x = p.x + fx * 7; P.z = p.z + fz * 7; P.y = CRUISE_DECK + .05; P.vx = P.vy = P.vz = 0; st.fallY = null;
+  C.last = [P.x, P.z];
+  if (Math.abs(p.x - nearLine(p.x)) < 4) { const bn = hanBridge(p.x), k = nearLine(p.x) + '_' + (C.t > CRUISE_L / CRUISE_V ? 1 : 0); if (bn && !C.said.has(k)) { C.said.add(k); toast(lang === 'en' ? `🌉 Under ${bn[1]}!` : `🌉 ${bn[0]} 밑을 지나요!`, 2000); } }
+}
+CMDS.cruise = CMDS['유람선'] = a => {
+  if (/stop|off|그만|내리/.test(a || '')) { if (!cruise) return "You're not on a cruise"; const D = cruise.D; endCruise(true); return null; }
+  if (cruise) return "You're already on the cruise";
+  const D = dim === 'o' && DOCKS.find(D => Math.hypot(P.x - D.x, P.z - D.pz) < 30);
+  if (!D) return lang === 'en' ? 'Go to a pier first: /tp banpo pier' : '선착장에서 탈 수 있어요: /tp 반포 선착장';
+  return startCruise(D);
+};
+CMDS.tpCruise = CMDS.tp;
+CMDS.tp = arg => {
+  const q = (arg || '').trim().toLowerCase().replace(/\s+/g, '');
+  const D = DOCKS.find(D => [D.ko, D.en, D.ko.replace(' 선착장', '') + '선착장', D.en.replace(' Pier', '') + 'pier'].some(n => n.toLowerCase().replace(/\s+/g, '') === q)) || (/^(유람선|한강유람선|cruise|hangangcruise|선착장|pier)$/.test(q) && DOCKS[1]);
+  if (!D) return CMDS.tpCruise(arg);
+  if (cruise) endCruise(false);
+  goTo(D.x + .5, WATER + 3, D.pz - 8 + .5); P.fly = false; P.yaw = Math.PI;
+  return lang === 'en' ? `🚢 ${D.en}! Walk out to the yellow pad to board the cruise (₩16,000)` : `🚢 ${D.ko}에 왔어요! 노란 발판에 올라가면 유람선을 타요 (₩16,000)`;
+};
 
 /* ---------- KTX and SRT trains ---------- */
 // Five-car high-speed trains with a sloping nose at each end: KTX-산천 white with a blue stripe, SRT with a purple nose
@@ -12362,13 +12470,14 @@ function loop(now) {
     else if (coach && !dead) rideCoach(dt);
     else if (job && job.kind === 'train' && !dead) driveTrain(dt);
     else if (parkRide && !dead) rideParkRide(dt);
+    else if (cruise && !dead) rideCruise(dt);
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();
     updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     { // Korea's street grid (its cars, people, trains and signs) goes away when you're abroad or out at sea
       const d0 = dim; if (dim === 'o' && zoneAt(P.x, P.z) !== 'kr') dim = 'abroad';
-      try { updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateLandmarkSigns(dt); updateRiverSigns(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); updateTraffic(dt); updatePeds(dt); } finally { dim = d0; }
+      try { updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateLandmarkSigns(dt); updateRiverSigns(dt); updateCruise(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); updateTraffic(dt); updatePeds(dt); } finally { dim = d0; }
     }
     if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b); held.t = .22; } }
     updateMobs(dt); updatePets(dt); updateClones(dt); secretLife(dt); updateTNT(dt); updatePlanes(dt); updateCars(dt); updateEnd(dt); updateArrows(dt); updateBow(dt); mpTick(dt);
