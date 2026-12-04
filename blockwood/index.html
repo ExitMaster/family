@@ -1269,7 +1269,7 @@ function burst(x, y, z, b, col) {
 const HW = .3, PHGT = 1.8, EYE = 1.62, DAY = 600;
 const P = {x: 0, y: 40, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -.15, onGround: false, fly: false};
 let subRide = null; // riding a subway train
-let won = 10000000, job = null, prevHour = null, parkRide = null; // your money, your delivery job
+let won = 10000000, job = null, prevHour = null, parkRide = null, fRide = null; // your money, your delivery job
 let flight = null, fadeEl = null, ktxRide = null, coach = null, taxiRide = null; // on a plane, a KTX, an express bus, in a taxi
 let tod = .08, sel = 0, RD = TOUCH ? 4 : 6, mode = 'c'; // mode: 'c' creative, 's' survival
 const INV = 63; // 9 hotbar slots + a 54-slot backpack
@@ -1429,7 +1429,7 @@ function act(button) {
     const far = target ? Math.hypot(target.x + .5 - cam.position.x, target.y + .5 - cam.position.y, target.z + .5 - cam.position.z) : 5;
     const sg = signHit(Math.min(5, far));
     if (sg) { if (button === 2) editSign(sg, signs.get(sg), false); else breakSign(sg); return; }
-    if (button === 2 && (boardKTX() || boardTrain())) return;
+    if (button === 2 && (boardKTX() || boardTrain() || boardFTrain())) return;
     const car = carHit(Math.min(5, far));
     if (car) { if (button === 2) enterCar(car); else pickCar(car); return; }
     const ped = pedHit(Math.min(5, far));
@@ -1827,8 +1827,8 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); }
     return;
   }
-  if (subRide) {
-    if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { leaveTrain(); return; }
+  if (subRide || fRide) {
+    if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { if (fRide) leaveFTrain(); else leaveTrain(); return; }
     if (e.code === 'KeyM' && !e.repeat) toggleSound();
     if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); return; }
     keys[e.code] = true;
@@ -2564,7 +2564,7 @@ function die() {
   if (mount) dismount();
   if (driving) exitCar();
   if (passenger) leaveSeat();
-  if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   dead = true; deadAt = performance.now(); mine.on = false; held = null;
   for (const k in keys) keys[k] = false;
   deadEl.hidden = false;
@@ -3050,7 +3050,7 @@ function addPlane(x, y, z, yaw) {
 }
 function syncPlane(pl) { pl.g.position.set(pl.x, pl.y, pl.z); pl.g.rotation.set(pl.pitch, pl.yaw, pl.roll); }
 function removePlane(pl) { scene.remove(pl.g); planes.splice(planes.indexOf(pl), 1); }
-function clearPlanes() { if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; } while (planes.length) removePlane(planes[0]); }
+function clearPlanes() { if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; } while (planes.length) removePlane(planes[0]); }
 function rayBox(mn, mx, maxD) {
   const o = [cam.position.x, cam.position.y, cam.position.z], d = [dirV.x, dirV.y, dirV.z];
   let t0 = 0, t1 = maxD;
@@ -3265,7 +3265,7 @@ function chaseCam() {
   const cp = Math.cos(P.pitch), f = [-Math.sin(P.yaw) * cp, Math.sin(P.pitch), -Math.cos(P.yaw) * cp];
   cam.position.set(riding.x - f[0] * 9, riding.y + 3.2 - f[1] * 9, riding.z - f[2] * 9);
 }
-$('#bExit').addEventListener('click', () => { if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(); if (ktxRide) leaveKTX(); });
+$('#bExit').addEventListener('click', () => { if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(); if (fRide) leaveFTrain(); if (ktxRide) leaveKTX(); });
 $('#bLand').addEventListener('click', autoLand);
 
 /* ---------- the Nether ---------- */
@@ -3330,7 +3330,7 @@ function switchDim(to) {
   planeStash[dim] = planes.filter(pl => !pl.job).map(pl => [pl.x, pl.y, pl.z, pl.yaw]);
   if (driving) exitCar();
   if (passenger) leaveSeat();
-  if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   carStash[here()] = carList(); clearCars();
   clearMobs(); resetWorld();
   dim = to;
@@ -4064,7 +4064,7 @@ function mpLeave() {
   if (!mp.on) return;
   if (driving && driving.borrow) exitCar();
   if (passenger) leaveSeat();
-  if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   const fb = mp.fb;
   if (tradeF) { closeInv(false); cancelTrade(); }
   hideAsk();
@@ -4180,7 +4180,7 @@ const CMDS = {
   seed: () => 'World seed: ' + SEED,
   asmr: () => { toggleAsmr(); return dim === 'a' ? 'ASMR mode! Run up the tower and listen' : 'Back in the big world'; },
   spawn: () => {
-    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
     if (mp.on && mp.spawn) { goRoomSpawn(); return "Back to the room's spawn point"; }
     if (dim === 'b') obHome();
     else if (dim === 'a') asmrHome();
@@ -4311,7 +4311,7 @@ function goToFriend(id) {
   const a = avatars.get(id);
   if (!a || !a.p) return 'That friend is not in the room any more';
   const p = a.p;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   if (p.d !== here()) { if (/^w\d+$/.test(p.d) && isBlock(+p.d.slice(1))) enterDream(+p.d.slice(1)); else if (DIM_NAME[p.d]) switchDim(p.d); }
   P.x = p.x + .8; P.y = p.y; P.z = p.z + .8; P.vx = P.vy = P.vz = 0; st.fallY = null; st.noFall = true;
   for (let i = 0; i < 12 && collides(); i++) P.y += 1;
@@ -5483,7 +5483,7 @@ function deadCam(dt) {
 }
 CMDS.kill = () => {
   if (dead) return null;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   st.hp = 0; die();
   return 'You fell over… shh, stay still and watch the animals';
 };
@@ -5493,7 +5493,7 @@ CMDS.kill = () => {
 // In chat: /spawn (or /home), and /tp X Z or /tp X Y Z.
 function goTo(x, y, z) {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return 'Type numbers for X and Z';
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   const fx = Math.floor(Math.max(-1e6, Math.min(1e6, x))), fz = Math.floor(Math.max(-1e6, Math.min(1e6, z)));
   let fy;
   if (Number.isFinite(y)) {
@@ -6168,7 +6168,7 @@ function useDreamPortal(t) {
   if (mat) enterDream(mat); else toast('Hold any block and right-click the portal to put it inside', 3000);
 }
 function enterDream(mat) {
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   if (mount) dismount();
   if (dim === 'o') dreamHome = [P.x, P.y + .1, P.z];
   else if (dim !== 'w') dreamHome = spawnPt ? [...spawnPt] : null;
@@ -6274,7 +6274,7 @@ CMDS.life = CMDS.givelife = CMDS.heal = CMDS.revive = a => {
 let flyLeft = 0, flyWarned = false;
 function startSurvFly() {
   if (dead) return null;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   if (mount) dismount();
   flyLeft = 30; flyWarned = false;
   P.fly = true; P.vy = Math.max(P.vy, 2); st.fallY = null;
@@ -6342,7 +6342,7 @@ const ADMIN = {
   speed: a => { const v = parseFloat(a); if (!(v >= 1 && v <= 5)) return 'Type /speed 1 (normal) up to /speed 5 (super fast)'; speedMul = v; updateInfo(); return v === 1 ? 'Normal speed' : `Speed × ${v}!`; },
   jump: a => { const v = parseFloat(a); if (!(v >= 1 && v <= 5)) return 'Type /jump 1 (normal) up to /jump 5 (super high, and no fall damage)'; jumpMul = v; updateInfo(); return v === 1 ? 'Normal jumps' : `Jumps × ${v}! You won't get hurt landing`; },
   top: () => {
-    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
     const x = Math.floor(P.x), z = Math.floor(P.z), t = colTop(x, z);
     if (t < 0) return 'There is no ground above you here';
     P.y = t + 1; P.vy = 0; st.fallY = null;
@@ -6582,7 +6582,7 @@ function toggleAsmr() {
     P.vx = P.vy = P.vz = 0; st.fallY = null;
     toast('Back in the big world', 2500);
   } else {
-    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
     if (mount) dismount();
     switchDim('a');
     asmrHome(); P.fly = false; asmrTopDone = false;
@@ -8658,7 +8658,7 @@ function buildRoads(cx, cz, d) {
   };
   const coastal = ox < -24000 || ox > 42800;
   if (coastal) buildCoastBeaches(cx, cz, set);
-  if (zoneAt(ox + 8, oz + 8) !== 'kr') { buildAirports(cx, cz, inC, set, at, fillUnder); buildForeign(cx, cz, inC, set, at, fillUnder); return; } // the sea, Japan or China
+  if (zoneAt(ox + 8, oz + 8) !== 'kr') { buildAirports(cx, cz, inC, set, at, fillUnder); buildForeign(cx, cz, inC, set, at, fillUnder); buildFMetro(cx, cz, inC, set); return; } // the sea, Japan or China
   // roads along x (at z = line) and along z (at x = line); crossings belong to the x roads
   for (const axis of ['x', 'z']) {
     const lo = axis === 'x' ? oz : ox;
@@ -9211,7 +9211,7 @@ function autoParkStep(c, dt) {
 function goRoomSpawn() {
   const sp = mp.spawn;
   if (!sp) return;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   if (sp.d !== here() && DIM_NAME[sp.d]) switchDim(sp.d);
   P.x = sp.x; P.y = sp.y; P.z = sp.z; P.vx = P.vy = P.vz = 0; st.fallY = null; st.noFall = false;
 }
@@ -9818,7 +9818,7 @@ function tpToCar(q) {
   if (mine && !best) return "You don't have a car yet. Get one from the Creative inventory or with /give tesla model y";
   if (!best) best = near([...traffic.map(t => t.c), ...(mp.on ? friendCarList() : [])].filter(c => c.mi === m.i));
   if (!best) return `There's no ${m.name} around. Get one with /give ${m.name.toLowerCase()}`;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   const co = Math.cos(best.yaw), si = Math.sin(best.yaw), lx = best.m.W / 2 + 1;
   P.x = best.x - lx * co; P.z = best.z + lx * si; P.y = best.y + .2; P.vx = P.vy = P.vz = 0; st.fallY = null;
   for (let k = 0; k < 6 && collides(); k++) P.y += 1;
@@ -10515,13 +10515,21 @@ CMDS.subway = () => {
     if (!best || d < best.d) best = {axis, L, S, d};
   }
   if (dim !== 'o') return 'The subway is in the big world';
-  if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   const {axis, L, S} = best, across = L + subPlat(axis, 1), along = S + 6, Y = SUB[axis].y;
   goTo(axis === 'x' ? along : across, Y + 2, axis === 'x' ? across : along); P.fly = false;
   const nm = subName(axis, L, Math.round((S - SUB_O) / SUB_ST));
   return lang === 'en' ? `Welcome to ${nm} station (${subLabel(axis, L, S)})` : `${nm}에 왔어요 (${subLabel(axis, L, S)})`;
 };
 CMDS.metro = CMDS.subway;
+// abroad, /subway takes you to the nearest station there
+CMDS.subwayKr = CMDS.subway;
+CMDS.subway = CMDS.metro = CMDS['지하철'] = a => {
+  if (dim !== 'o' || zoneAt(P.x, P.z) === 'kr') return CMDS.subwayKr(a);
+  let best = null;
+  for (const L of FMETRO) L.S.forEach((S, i) => { const d = Math.hypot((L.axis === 'x' ? S : L.c) - P.x, (L.axis === 'x' ? L.c : S) - P.z); if (!best || d < best.d) best = {L, i, d}; });
+  return best && best.d < 3000 ? tpFStation(best) : (lang === 'en' ? 'There is no subway near here' : '근처에 지하철이 없어요');
+};
 // the station names on the platform walls and above the entrances, in the sign language you picked
 const subSigns = new Map();
 let subSignT = 0;
@@ -11139,6 +11147,7 @@ Object.assign(FARES, {'icn-nrt': 320000, 'gmp-nrt': 290000, 'pus-nrt': 260000, '
   'icn-pek': 330000, 'gmp-pek': 340000, 'icn-pvg': 300000, 'gmp-pvg': 310000, 'pus-pvg': 290000, 'cju-pvg': 260000, 'nrt-kix': 150000, 'pek-pvg': 210000, 'nrt-pek': 420000, 'nrt-pvg': 380000, 'kix-pvg': 330000, 'kix-pek': 400000});
 const livOf = A => (A.liv && LIVERIES.find(l => l.k === A.liv)) || LIVERIES[AIRPORTS.indexOf(A) % 5];
 function foreignAddr(z0) {
+  { const fm = fmAddr(); if (fm) return fm; }
   if (z0 === 'sea') return `  · 🌊 ${P.x < 0 ? (lang === 'en' ? 'Yellow Sea' : '서해') : (lang === 'en' ? 'Korea Strait' : '대한해협')}`;
   const K = COUNTRY[z0], C = CITIES.find(C => C.c === z0 && Math.hypot(P.x - C.x, P.z - C.z) < C.R * 1.6), L = FLM.find(L => Math.hypot(P.x - L.x, P.z - L.z) < Math.max(L.hu, L.hv) + 40);
   const wall = z0 === 'cn' && Math.abs(P.z - wallZ(P.x)) < 40 ? (lang === 'en' ? 'Great Wall' : '만리장성') : null, fuji = z0 === 'jp' && Math.hypot(P.x - FUJI.x, P.z - FUJI.z) < FUJI.r + 40 ? (lang === 'en' ? 'Mt Fuji' : '후지산') : null;
@@ -11207,6 +11216,279 @@ function updateForeignTraffic(dt) {
     syncCar(t.c, dt);
   }
 }
+/* ---------- subways in Japan and China ---------- */
+// Real lines under the city streets, with their real stations in order and real transfer stations where two lines
+// cross: in 도쿄 the 긴자선, 마루노우치선 and 도자이선 (환승 at 긴자 and 오테마치), in 오사카 the 미도스지선 and 주오선
+// (환승 at 혼마치), in 베이징 1호선 and 5호선 (환승 at 둥단) and in 상하이 1호선 and 2호선 (환승 at 인민광장). Lines along
+// x run 10 below the street, lines along z 17 below, so they pass under each other. Each station has side platforms,
+// name signs (Korean and the local name) and stairs up to the street at both ends. Right-click (or tap) a train when its
+// doors are open to get on; Shift gets off at a station. /tp 긴자역, /tp 우에노, /tp 인민광장, /subway.
+// Stations are [korean, local, english, position in streets (48 blocks) from the city's centre].
+const FMETRO = [
+  {city: 0, ko: '긴자선', en: 'Ginza Line', local: '銀座線', color: '#f39700', hex: 0xf39700, axis: 'x', pos: 0, fare: 2000, st: [
+    ['시부야', '渋谷', 'Shibuya', -12], ['오모테산도', '表参道', 'Omotesando', -10], ['아오야마잇초메', '青山一丁目', 'Aoyama-itchome', -8], ['아카사카미쓰케', '赤坂見附', 'Akasaka-mitsuke', -6],
+    ['도라노몬', '虎ノ門', 'Toranomon', -4], ['신바시', '新橋', 'Shimbashi', -2], ['긴자', '銀座', 'Ginza', 0], ['교바시', '京橋', 'Kyobashi', 1], ['니혼바시', '日本橋', 'Nihombashi', 2],
+    ['간다', '神田', 'Kanda', 4], ['스에히로초', '末広町', 'Suehirocho', 5], ['우에노', '上野', 'Ueno', 7], ['이나리초', '稲荷町', 'Inaricho', 8], ['다와라마치', '田原町', 'Tawaramachi', 9], ['아사쿠사', '浅草', 'Asakusa', 11]]},
+  {city: 0, ko: '마루노우치선', en: 'Marunouchi Line', local: '丸ノ内線', color: '#e60012', hex: 0xe60012, axis: 'z', pos: 0, fare: 2000, st: [
+    ['이케부쿠로', '池袋', 'Ikebukuro', -13], ['고라쿠엔', '後楽園', 'Korakuen', -10], ['혼고산초메', '本郷三丁目', 'Hongo-sanchome', -8], ['오차노미즈', '御茶ノ水', 'Ochanomizu', -6],
+    ['오테마치', '大手町', 'Otemachi', -4], ['도쿄', '東京', 'Tokyo', -2], ['긴자', '銀座', 'Ginza', 0], ['가스미가세키', '霞ケ関', 'Kasumigaseki', 2], ['고쿠카이기지도마에', '国会議事堂前', 'Kokkai-gijidomae', 4],
+    ['요쓰야', '四ツ谷', 'Yotsuya', 7], ['신주쿠산초메', '新宿三丁目', 'Shinjuku-sanchome', 10], ['신주쿠', '新宿', 'Shinjuku', 12]]},
+  {city: 0, ko: '도자이선', en: 'Tozai Line', local: '東西線', color: '#009bbf', hex: 0x009bbf, axis: 'x', pos: -4, fare: 2000, st: [
+    ['나카노', '中野', 'Nakano', -13], ['다카다노바바', '高田馬場', 'Takadanobaba', -10], ['와세다', '早稲田', 'Waseda', -8], ['이다바시', '飯田橋', 'Iidabashi', -6], ['구단시타', '九段下', 'Kudanshita', -4],
+    ['다케바시', '竹橋', 'Takebashi', -2], ['오테마치', '大手町', 'Otemachi', 0], ['니혼바시', '日本橋', 'Nihombashi', 2], ['가야바초', '茅場町', 'Kayabacho', 3], ['몬젠나카초', '門前仲町', 'Monzen-nakacho', 5],
+    ['기바', '木場', 'Kiba', 7], ['도요초', '東陽町', 'Toyocho', 9], ['니시카사이', '西葛西', 'Nishi-kasai', 12]]},
+  {city: 1, ko: '미도스지선', en: 'Midosuji Line', local: '御堂筋線', color: '#e5171f', hex: 0xe5171f, axis: 'z', pos: 0, fare: 2000, st: [
+    ['신오사카', '新大阪', 'Shin-Osaka', -9], ['니시나카지마미나미가타', '西中島南方', 'Nishinakajima-minamigata', -7], ['나카쓰', '中津', 'Nakatsu', -5], ['우메다', '梅田', 'Umeda', -4],
+    ['요도야바시', '淀屋橋', 'Yodoyabashi', -2], ['혼마치', '本町', 'Hommachi', 0], ['신사이바시', '心斎橋', 'Shinsaibashi', 2], ['난바', 'なんば', 'Namba', 4], ['다이코쿠초', '大国町', 'Daikokucho', 5],
+    ['도부쓰엔마에', '動物園前', 'Dobutsuen-mae', 7], ['덴노지', '天王寺', 'Tennoji', 9]]},
+  {city: 1, ko: '주오선', en: 'Chuo Line', local: '中央線', color: '#019a66', hex: 0x019a66, axis: 'x', pos: 0, fare: 2000, st: [
+    ['코스모스퀘어', 'コスモスクエア', 'Cosmosquare', -9], ['오사카코', '大阪港', 'Osakako', -7], ['아사시오바시', '朝潮橋', 'Asashiobashi', -5], ['구조', '九条', 'Kujo', -3], ['아와자', '阿波座', 'Awaza', -2],
+    ['혼마치', '本町', 'Hommachi', 0], ['사카이스지혼마치', '堺筋本町', 'Sakaisuji-hommachi', 2], ['다니마치욘초메', '谷町四丁目', 'Tanimachi-yonchome', 4], ['모리노미야', '森ノ宮', 'Morinomiya', 6],
+    ['미도리바시', '緑橋', 'Midoribashi', 8], ['후카에바시', '深江橋', 'Fukaebashi', 9]]},
+  {city: 2, ko: '1호선', en: 'Line 1', local: '1号线', color: '#c23a30', hex: 0xc23a30, axis: 'x', pos: 3, fare: 1000, st: [
+    ['궁주펀', '公主坟', 'Gongzhufen', -12], ['쥔스보우관', '军事博物馆', 'Military Museum', -10], ['무시디', '木樨地', 'Muxidi', -8], ['난리스루', '南礼士路', 'Nanlishilu', -6], ['푸싱먼', '复兴门', 'Fuxingmen', -5],
+    ['시단', '西单', 'Xidan', -3], ['톈안먼시', '天安门西', 'Tian\'anmen West', -1], ['톈안먼둥', '天安门东', 'Tian\'anmen East', 1], ['왕푸징', '王府井', 'Wangfujing', 2], ['둥단', '东单', 'Dongdan', 3],
+    ['젠궈먼', '建国门', 'Jianguomen', 5], ['융안리', '永安里', 'Yong\'anli', 7], ['궈마오', '国贸', 'Guomao', 9], ['다왕루', '大望路', 'Dawanglu', 11], ['쓰후이', '四惠', 'Sihui', 13]]},
+  {city: 2, ko: '5호선', en: 'Line 5', local: '5号线', color: '#a6217f', hex: 0xa6217f, axis: 'z', pos: 3, fare: 1000, st: [
+    ['후이신시제난커우', '惠新西街南口', 'Huixinxijie Nankou', -12], ['허핑시차오', '和平西桥', 'Hepingxiqiao', -10], ['허핑리베이제', '和平里北街', 'Hepingli Beijie', -8], ['융허궁', '雍和宫', 'Yonghegong Lama Temple', -6],
+    ['베이신차오', '北新桥', 'Beixinqiao', -4], ['장쯔중루', '张自忠路', 'Zhangzizhonglu', -2], ['둥쓰', '东四', 'Dongsi', 0], ['덩스커우', '灯市口', 'Dengshikou', 1], ['둥단', '东单', 'Dongdan', 3],
+    ['충원먼', '崇文门', 'Chongwenmen', 5], ['츠치커우', '磁器口', 'Ciqikou', 7], ['톈탄둥먼', '天坛东门', 'Temple of Heaven East Gate', 9], ['푸황위', '蒲黄榆', 'Puhuangyu', 11], ['쑹자좡', '宋家庄', 'Songjiazhuang', 14]]},
+  {city: 3, ko: '1호선', en: 'Line 1', local: '1号线', color: '#e4002b', hex: 0xe4002b, axis: 'z', pos: -2, fare: 1000, st: [
+    ['상하이훠처잔', '上海火车站', 'Shanghai Railway Station', -10], ['한중루', '汉中路', 'Hanzhong Road', -7], ['신자루', '新闸路', 'Xinzha Road', -4], ['인민광장', '人民广场', 'People\'s Square', 0],
+    ['황피난루', '黄陂南路', 'South Huangpi Road', 2], ['산시난루', '陕西南路', 'South Shaanxi Road', 4], ['창수루', '常熟路', 'Changshu Road', 6], ['헝산루', '衡山路', 'Hengshan Road', 8],
+    ['쉬자후이', '徐家汇', 'Xujiahui', 10], ['상하이티위관', '上海体育馆', 'Shanghai Stadium', 12]]},
+  {city: 3, ko: '2호선', en: 'Line 2', local: '2号线', color: '#97d700', hex: 0x97d700, axis: 'x', pos: 0, fare: 1000, st: [
+    ['중산궁위안', '中山公园', 'Zhongshan Park', -13], ['장쑤루', '江苏路', 'Jiangsu Road', -11], ['징안쓰', '静安寺', 'Jing\'an Temple', -8], ['난징시루', '南京西路', 'West Nanjing Road', -5],
+    ['인민광장', '人民广场', 'People\'s Square', -2], ['난징둥루', '南京东路', 'East Nanjing Road', 0], ['루자쭈이', '陆家嘴', 'Lujiazui', 3], ['둥창루', '东昌路', 'Dongchang Road', 4],
+    ['스지다다오', '世纪大道', 'Century Avenue', 7], ['상하이커지관', '上海科技馆', 'Science and Technology Museum', 9], ['스지궁위안', '世纪公园', 'Century Park', 11], ['룽양루', '龙阳路', 'Longyang Road', 13]]}];
+const FM_DW = 8, FM_ST = 13; // dwell seconds; how far the station reaches each way along the line
+for (const L of FMETRO) {
+  const C = CITIES[L.city];
+  L.C = C; L.c = (L.axis === 'x' ? C.z : C.x) + 48 * L.pos + 2; // the tunnel's middle, under the street's middle
+  L.F = CITY_Y - (L.axis === 'x' ? 10 : 17);                     // the floor of the tunnel (the platform is a block higher)
+  L.S = L.st.map(s => (L.axis === 'x' ? C.x : C.z) + 48 * s[3] + 2);
+  L.seg = L.S.slice(1).map((S, i) => 5 + (S - L.S[i]) / 11);   // seconds between stations
+  L.T = L.seg.reduce((a, b) => a + b + FM_DW, FM_DW);            // one trip end to end
+  L.n = 3;                                                        // trains each way
+  const sn = CITY_Y - L.F - 1;                                    // stairs at the ends of a station, where there's room
+  L.stE = L.S.map((S, i) => [-1, 1].filter(e => { const j = i + e; return j < 0 || j >= L.S.length || Math.abs(L.S[j] - S) >= 2 * (FM_ST + sn) + 4; }));
+}
+// the station on another line at the same place: the transfer (환승)
+const fmXfer = (L, i) => FMETRO.filter(M => M !== L && M.city === L.city && M.axis !== L.axis && M.st.some((s, j) => s[0] === L.st[i][0] && Math.abs((M.axis === 'x' ? M.c : M.S[j]) - (L.axis === 'x' ? L.c : L.S[i])) < 4 && Math.abs((M.axis === 'x' ? M.S[j] : M.c) - (L.axis === 'x' ? L.S[i] : L.c)) < 4));
+const fmName = (L, i) => lang === 'en' ? L.st[i][2] : `${L.st[i][0]} ${L.st[i][1]}`;
+const fmLine = L => lang === 'en' ? L.en : `${L.ko} ${L.local}`;
+// where train k going dir is at time t: {a (along the line), i (its station, or the one it left), dwell, v}
+function fmTrain(L, dir, k, t) {
+  const n = L.S.length, p = ((t + k * L.T / L.n + (dir > 0 ? 0 : L.T / (2 * L.n)) + L.city * 7) % L.T + L.T) % L.T;
+  let q = p;
+  for (let s = 0; s < n; s++) {
+    const i = dir > 0 ? s : n - 1 - s;
+    if (q < FM_DW) return {a: L.S[i], i, dwell: true, p: q, v: 0};
+    q -= FM_DW;
+    if (s === n - 1) break;
+    const j = i + dir, d = L.seg[Math.min(i, j)];
+    if (q < d) { const u = q / d; return {a: L.S[i] + (L.S[j] - L.S[i]) * (1 - Math.cos(Math.PI * u)) / 2, i, next: j, dwell: false, v: Math.abs(L.S[j] - L.S[i]) * Math.PI / 2 / d * Math.sin(Math.PI * u)}; }
+    q -= d;
+  }
+  return {a: L.S[dir > 0 ? n - 1 : 0], i: dir > 0 ? n - 1 : 0, dwell: true, p: FM_DW, v: 0, end: true};
+}
+const fmTrack = (L, dir) => L.c + (L.axis === 'x' ? 1 : -1) * dir * 2; // the track for each way (2 either side of the middle)
+// is (x, z) a station on line L? its index
+const fmStationAt = (L, along) => { for (let i = 0; i < L.S.length; i++) if (Math.abs(along - L.S[i]) <= FM_ST) return i; return -1; };
+function buildFMetro(cx, cz, inC, set) {
+  const ox = cx * CS, oz = cz * CS;
+  for (const L of FMETRO) {
+    const C = L.C, a0 = L.S[0] - FM_ST - 30, a1 = L.S[L.S.length - 1] + FM_ST + 30;
+    const [lo, hi, alo, ahi] = L.axis === 'x' ? [oz, oz + CS - 1, ox, ox + CS - 1] : [ox, ox + CS - 1, oz, oz + CS - 1];
+    if (L.c + 8 < lo || L.c - 8 > hi || ahi < a0 || alo > a1) continue;
+    const F = L.F, stairsN = CITY_Y - F - 1;
+    for (let a = Math.max(alo, a0); a <= Math.min(ahi, a1); a++) for (let w = -8; w <= 8; w++) {
+      const acr = L.c + w, x = L.axis === 'x' ? a : acr, z = L.axis === 'x' ? acr : a;
+      if (!inC(x, z)) continue;
+      const si = fmStationAt(L, a), S = si >= 0 ? L.S[si] : 0, aw = Math.abs(w);
+      const inLine = a >= L.S[0] - FM_ST && a <= L.S[L.S.length - 1] + FM_ST;
+      // stairs at both ends of a station, up to the street on each side
+      let stair = -1;
+      for (const i of L.S.keys()) for (const e of L.stE[i]) { const k = (a - L.S[i]) * e - FM_ST - 1; if (k >= 0 && k < stairsN && aw === 5) stair = k; }
+      if (stair >= 0) { for (let y = F + 1; y <= F + 1 + stair; y++) set(x, y, z, B2.smooth_stone); for (let y = F + 2 + stair; y <= Math.max(CITY_Y + 1, F + 6 + stair); y++) set(x, y, z, AIR); if (F + 6 + stair > CITY_Y) for (let y = CITY_Y; y <= CITY_Y; y++) set(x, y, z, AIR); continue; }
+      if (!inLine) continue;
+      if (si >= 0) { // the station: side platforms with a yellow edge, tiled walls with lamps
+        if (aw > 7) continue;
+        set(x, F, z, STONE);
+        if (aw === 7) { for (let y = F + 1; y <= F + 5; y++) set(x, y, z, y === F + 4 && fmod(a - S, 6) === 0 ? B2.lamp : B2.quartz); }
+        else if (aw >= 4) { set(x, F + 1, z, aw === 4 ? B2.yellow_wool : B2.smooth_stone); for (let y = F + 2; y <= F + 5; y++) set(x, y, z, AIR); }
+        else { set(x, F, z, aw === 2 ? B2.iron_block : B2.gravel); for (let y = F + 1; y <= F + 5; y++) set(x, y, z, AIR); }
+        set(x, F + 6, z, aw <= 6 && fmod(a - S, 4) === 0 && aw % 3 === 0 ? B2.lamp : B2.quartz);
+        continue;
+      }
+      if (aw > 4) continue;
+      if (aw === 4) { for (let y = F; y <= F + 6; y++) set(x, y, z, y === F + 4 && fmod(a, 12) === 0 ? B2.lamp : SBRICK); continue; } // the tunnel walls
+      set(x, F, z, aw === 2 ? B2.iron_block : B2.gravel); for (let y = F + 1; y <= F + 5; y++) set(x, y, z, AIR); set(x, F + 6, z, SBRICK);
+    }
+  }
+}
+// the trains near you, made like Seoul's but in each line's colour, with where they're going on the front
+const fTrains = new Map();
+let fHintT = 0; // (fRide, the train abroad you're on, is up with the other rides)
+function makeFTrain(L, dir) {
+  const g = new THREE.Group(), M = (k, c, basic) => cMat(k, () => basic ? new THREE.MeshBasicMaterial({color: c}) : new THREE.MeshLambertMaterial({color: c}));
+  const body = M('subBody', 0xdfe3e8), stripe = M('fmL' + L.hex, L.hex), win = M('subWin', 0x1d2630), door = M('subDoor', 0xc3c9d0), fl = M('subFloor', 0x8a8f96), seat = M('fmSeat' + L.hex, L.hex), head = M('subHead', 0xfff6d8, true), tail = M('subTail', 0xff3030, true);
+  const b = (m, sx, sy, sz, x, y, z) => { const o = new THREE.Mesh(boxG, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); g.add(o); return o; };
+  const pz = (L.axis === 'x' ? 1 : -1) * dir, doors = [];
+  for (let k = 0; k < 4; k++) {
+    const cx = (k - 1.5) * (CAR_L + CAR_GAP);
+    b(body, CAR_L, 3, 2.8, cx, 1.75, 0); b(stripe, CAR_L + .02, .5, 2.84, cx, 1.2, 0); b(win, CAR_L - .7, .8, 2.84, cx, 2.3, 0);
+    for (const dz of [-1, 1]) for (const dx of [-2.1, 0, 2.1]) { const d = b(door, 1.1, 2.1, .06, cx + dx, 1.6, dz * 1.43); if (dz === pz) doors.push(d); }
+    b(fl, CAR_L - .1, .1, 2.6, cx, .95, 0);
+    for (const dz of [-1, 1]) b(seat, CAR_L - 1.4, .4, .5, cx, 1.2, dz * 1.08);
+  }
+  for (const e of [-1, 1]) { const ex = e * (TRAIN_L / 2 + .04); b(win, .1, 1, 2.2, ex, 2.35, 0); b(stripe, .1, .5, 2.7, ex, 1.2, 0); for (const dz of [-.95, .95]) b(e === dir ? head : tail, .08, .25, .4, ex + e * .02, .7, dz); }
+  const last = L.st[dir > 0 ? L.st.length - 1 : 0];
+  addBoards(g, lang === 'en' ? `${L.en} · To ${last[2]}` : `${L.ko} ${last[0]}행`, TRAIN_L / 2 + .1, [-(CAR_L + CAR_GAP) / 2, (CAR_L + CAR_GAP) / 2], 1.45, 2.95);
+  g.rotation.y = L.axis === 'x' ? 0 : -Math.PI / 2;
+  return {g, doors};
+}
+function fTrainPlace(o, tr) {
+  const L = o.L, acr = fmTrack(L, o.dir);
+  o.g.position.set(L.axis === 'x' ? tr.a : acr, L.F + 1, L.axis === 'x' ? acr : tr.a);
+  o.g.visible = !tr.end;
+  const open = tr.dwell && tr.p > 1 && tr.p < FM_DW - 1;
+  if (open !== o.open) { o.open = open; const m = open ? cMat('subOpen', () => new THREE.MeshBasicMaterial({color: 0x0b0d10})) : cMat('subDoor', () => new THREE.MeshLambertMaterial({color: 0xc3c9d0})); for (const d of o.doors) d.material = m; }
+}
+function updateFMetro(dt) {
+  const want = new Set(), t = subNow();
+  if (dim === 'o' && !flight) for (const L of FMETRO) {
+    const across = L.axis === 'x' ? P.z : P.x, along = L.axis === 'x' ? P.x : P.z;
+    if (Math.abs(across - L.c) > 120 || along < L.S[0] - 200 || along > L.S[L.S.length - 1] + 200) continue;
+    for (const dir of [1, -1]) for (let k = 0; k < L.n; k++) {
+      const tr = fmTrain(L, dir, k, t), key = L.city + L.ko + dir + '_' + k;
+      if (Math.abs(tr.a - along) > 230 && !(fRide && fRide.k === key)) continue;
+      want.add(key);
+      let o = fTrains.get(key);
+      if (!o) { o = {k: key, L, dir, n: k, ...makeFTrain(L, dir)}; scene.add(o.g); fTrains.set(key, o); }
+      fTrainPlace(o, tr);
+      const d = Math.hypot(o.g.position.x - P.x, o.g.position.z - P.z);
+      if (d < 45 && Math.abs(P.y - L.F - 2) < 6) {
+        if (!tr.dwell && (o.rumT = (o.rumT || 0) - dt) <= 0) { o.rumT = .45; noise(.5, 'lowpass', 120 + tr.v * 6, 1, Math.min(.5, tr.v / 40) * (1 - d / 45), [o.g.position.x, o.g.position.y + 1, o.g.position.z]); }
+        if (tr.dwell && o.was === false) [880, 1108, 1318].forEach((f, i) => tone(f, f, .2, .05, 'sine', [o.g.position.x, o.g.position.y + 2, o.g.position.z], i * .18));
+      }
+      o.was = tr.dwell;
+    }
+  }
+  for (const [k, o] of fTrains) if (!want.has(k) && !(fRide && fRide.k === k)) { scene.remove(o.g); fTrains.delete(k); }
+  if (!fRide && (fHintT -= dt) <= 0) { const n = fTrainNear(); if (n && n.tr.dwell) { fHintT = 25; toast(TOUCH ? 'Tap the train to get on' : 'Right-click the train to get on', 2500); } }
+  updateFMetroSigns(dt);
+}
+function fTrainNear() {
+  if (dim !== 'o') return null;
+  const t = subNow();
+  for (const o of fTrains.values()) {
+    const L = o.L, tr = fmTrain(L, o.dir, o.n, t), along = L.axis === 'x' ? P.x : P.z, across = L.axis === 'x' ? P.z : P.x;
+    if (Math.abs(P.y - (L.F + 2)) > 2 || Math.abs(along - tr.a) > TRAIN_L / 2 || tr.end) continue;
+    const side = Math.sign(fmTrack(L, o.dir) - L.c);
+    if (Math.abs(across - (L.c + side * 5)) <= 1.8 || Math.abs(across - fmTrack(L, o.dir)) <= 1.6) return {o, tr};
+  }
+  return null;
+}
+function boardFTrain() {
+  const n = fTrainNear();
+  if (!n) return false;
+  if (!n.tr.dwell) { toast('Wait for the train to stop and open its doors', 1600); return true; }
+  const {o, tr} = n, L = o.L;
+  if (!payFare(L.fare, lang === 'en' ? `${L.en} (${L.C.en})` : `${L.C.ko} ${L.ko}`)) return true;
+  const along = L.axis === 'x' ? P.x : P.z;
+  fRide = {k: o.k, off: Math.max(-TRAIN_L / 2 + 1, Math.min(TRAIN_L / 2 - 1, along - tr.a)), wasDwell: true};
+  P.fly = false; held = null; $('#bExit').hidden = !TOUCH;
+  const last = L.st[o.dir > 0 ? L.st.length - 1 : 0], nx = tr.i + o.dir;
+  toast(lang === 'en' ? `You got on the ${L.en} to ${last[2]}. Next: ${L.st[nx] ? L.st[nx][2] : '-'}. Shift gets off at a station` : `${L.ko} ${last[0]}행 열차에 탔어요! 다음 역은 ${L.st[nx] ? L.st[nx][0] : '-'}. Shift를 누르면 역에서 내려요`, 3500);
+  [523, 659].forEach((f, i) => tone(f, f, .18, .05, 'sine', null, i * .15));
+  return true;
+}
+function leaveFTrain(force) {
+  const r = fRide;
+  if (!r) return;
+  const o = fTrains.get(r.k);
+  if (force || !o) { fRide = null; $('#bExit').hidden = true; return; }
+  const L = o.L, tr = fmTrain(L, o.dir, o.n, subNow());
+  if (!tr.dwell) { toast(lang === 'en' ? 'The doors are closed: wait for the next station' : '문이 닫혔어요. 다음 역에서 내리세요', 1800); return; }
+  fRide = null; $('#bExit').hidden = true;
+  const S = L.S[tr.i], along = Math.max(S - 12, Math.min(S + 12, tr.a + r.off)), across = L.c + Math.sign(fmTrack(L, o.dir) - L.c) * 5.5;
+  P.x = L.axis === 'x' ? along : across; P.z = L.axis === 'x' ? across : along; P.y = L.F + 2.05; P.vx = P.vy = P.vz = 0; st.fallY = null;
+  const xf = fmXfer(L, tr.i);
+  toast((lang === 'en' ? `You got off at ${L.st[tr.i][2]}` : `${L.st[tr.i][0]} ${L.st[tr.i][1]}에서 내렸어요`) + (xf.length ? (lang === 'en' ? ` · change here for the ${xf.map(M => M.en).join(', ')}` : ` · 환승: ${xf.map(M => M.ko).join(', ')}`) : ''), 2500);
+}
+function rideFTrain(dt) {
+  const o = fTrains.get(fRide.k);
+  if (!o || dim !== 'o') { leaveFTrain(true); return; }
+  const L = o.L, tr = fmTrain(L, o.dir, o.n, subNow()), r = fRide;
+  if (tr.end) { r.wasDwell = true; leaveFTrain(); return; } // the end of the line: everybody off
+  const walk = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y;
+  if (walk) { const f = -Math.sin(P.yaw) * (L.axis === 'x' ? 1 : 0) - Math.cos(P.yaw) * (L.axis === 'z' ? 1 : 0); r.off = Math.max(-TRAIN_L / 2 + 1, Math.min(TRAIN_L / 2 - 1, r.off + walk * Math.sign(f || 1) * 3 * dt)); }
+  const along = tr.a + r.off, across = fmTrack(L, o.dir);
+  P.x = L.axis === 'x' ? along : across; P.z = L.axis === 'x' ? across : along; P.y = L.F + 2; P.vx = P.vy = P.vz = 0; st.fallY = null;
+  const en = lang === 'en';
+  if (tr.dwell && !r.wasDwell) {
+    const xf = fmXfer(L, tr.i);
+    toast((en ? `This stop is ${L.st[tr.i][2]}` : `이번 역은 ${L.st[tr.i][0]} ${L.st[tr.i][1]}입니다`) + (xf.length ? (en ? ` · Change for the ${xf.map(M => M.en).join(', ')}` : ` · ${xf.map(M => M.ko).join(', ')} 환승`) : ''), 3000);
+    [988, 784, 659, 784].forEach((f, i) => tone(f, f, .2, .05, 'triangle', null, i * .18));
+  }
+  if (!tr.dwell && r.wasDwell && tr.next !== undefined) toast(en ? `Next stop: ${L.st[tr.next][2]}` : `다음 역은 ${L.st[tr.next][0]} ${L.st[tr.next][1]}입니다`, 3000);
+  r.wasDwell = tr.dwell;
+}
+// the signs: station names on the platform walls, and over the stairs at the street with the line's colour
+const fmSigns = new Map();
+let fmSignT = 0;
+function updateFMetroSigns(dt) {
+  if ((fmSignT -= dt) > 0) return;
+  fmSignT = 1;
+  const want = new Set();
+  if (dim === 'o') for (const L of FMETRO) {
+    const across = L.axis === 'x' ? P.z : P.x, along = L.axis === 'x' ? P.x : P.z;
+    if (Math.abs(across - L.c) > 150) continue;
+    L.S.forEach((S, i) => {
+      if (Math.abs(S - along) > 160) return;
+      const key = L.city + L.ko + i + lang; want.add(key);
+      if (fmSigns.has(key)) return;
+      const g = new THREE.Group(), xf = fmXfer(L, i), name = fmName(L, i), sub = `${fmLine(L)}${xf.length ? (lang === 'en' ? ' · Transfer: ' : ' · 환승 ') + xf.map(M => lang === 'en' ? M.en : M.ko).join(', ') : ''}`;
+      const tex = hangulTex(name, L.color, 768, 128), tex2 = hangulTex(sub, '#20242c', 768, 96);
+      const P3 = (a, c, y) => L.axis === 'x' ? [a, y, c] : [c, y, a];
+      for (const s of [-1, 1]) for (const da of [-8, 0, 8]) { // on both platform walls
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(5, .85), new THREE.MeshBasicMaterial({map: tex})); m.position.set(...P3(S + da + .5, L.c + .5 + s * 6.45, L.F + 3.6)); m.rotation.y = (L.axis === 'x' ? (s > 0 ? Math.PI : 0) : (s > 0 ? -Math.PI / 2 : Math.PI / 2)); g.add(m);
+        const m2 = new THREE.Mesh(new THREE.PlaneGeometry(5, .6), new THREE.MeshBasicMaterial({map: tex2})); m2.position.set(...P3(S + da + .5, L.c + .5 + s * 6.45, L.F + 2.9)); m2.rotation.y = m.rotation.y; g.add(m2);
+      }
+      for (const e of L.stE[i]) for (const s of [-1, 1]) { // over the stairs at the street
+        const a = S + e * (FM_ST + CITY_Y - L.F - 1) + .5, m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, .7), new THREE.MeshBasicMaterial({map: tex, side: THREE.DoubleSide}));
+        m.position.set(...P3(a, L.c + .5 + s * 5, CITY_Y + 2.6)); m.rotation.y = L.axis === 'x' ? Math.PI / 2 : 0; g.add(m);
+        const pole = new THREE.Mesh(boxG, cMat('fmPole', () => new THREE.MeshLambertMaterial({color: 0x555a60}))); pole.scale.set(.15, 2.2, .15); pole.position.set(...P3(a, L.c + .5 + s * 5, CITY_Y + 1.1)); g.add(pole);
+      }
+      scene.add(g); fmSigns.set(key, g);
+    });
+  }
+  for (const [k, g] of fmSigns) if (!want.has(k)) { scene.remove(g); fmSigns.delete(k); }
+}
+// where you are underground
+function fmAddr() {
+  for (const L of FMETRO) {
+    const across = L.axis === 'x' ? P.z : P.x, along = L.axis === 'x' ? P.x : P.z;
+    if (Math.abs(across - L.c) > 7 || P.y < L.F || P.y > L.F + 6 || along < L.S[0] - FM_ST - 30 || along > L.S[L.S.length - 1] + FM_ST + 30) continue;
+    const i = fmStationAt(L, along);
+    return `  · 🚇 ${fmLine(L)}${i >= 0 ? ' · ' + fmName(L, i) : ''}`;
+  }
+  return null;
+}
+function fmFind(q) {
+  q = (q || '').trim().toLowerCase().replace(/\s+/g, '').replace(/(역|station|駅|站)$/, '');
+  if (!q) return null;
+  let best = null;
+  for (const L of FMETRO) L.st.forEach((s, i) => { if ([s[0], s[1], s[2]].some(n => n.toLowerCase().replace(/\s+/g, '') === q)) { const d = Math.hypot((L.axis === 'x' ? L.S[i] : L.c) - P.x, (L.axis === 'x' ? L.c : L.S[i]) - P.z); if (!best || d < best.d) best = {L, i, d}; } });
+  return best;
+}
+function tpFStation(b) {
+  const {L, i} = b, a = L.S[i] + 6, c = L.c + 5.5;
+  if (fRide) leaveFTrain(true);
+  goTo(L.axis === 'x' ? a : c, L.F + 2, L.axis === 'x' ? c : a); P.fly = false;
+  return lang === 'en' ? `Whoosh! ${L.st[i][2]} station (${L.en}, ${L.C.en})` : `${L.st[i][0]}역 ${L.st[i][1]}에 왔어요! (${L.C.ko} ${L.ko})`;
+}
 function boardTex(A) {
   const key = 'board' + A.key + lang;
   if (signTex[key]) return signTex[key];
@@ -11249,7 +11531,7 @@ CMDS.flight = CMDS.ticket = CMDS['비행기'] = CMDS['항공권'] = a => {
   const to = airportByName(a);
   if (!to) return `There are no flights to "${a}". Type /flight to see where you can go`;
   if (to === here) return `You're already at ${apName(here)}`;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   if (!payFare(fareOf(here, to), `✈ ${flightNo(here, to)} → ${apName(to)}`)) return null;
   const liv = livOf(to.liv ? to : here), g = makeAirliner(liv); scene.add(g);
   flight = {from: here, to, t: 0, g, said: {}}; P.fly = false; held = null; $('#bExit').hidden = true; P.yaw = -Math.PI / 2 + .5; P.pitch = -.1; // facing forward, out of the left windows
@@ -11345,6 +11627,7 @@ CMDS.tp = arg => {
   if (L) return go(L.x, CITY_Y + 1, L.z + L.hv + 12, L.ko, L.en);
   const C = CITIES.find(C => is(C.ko, C.en)) || (is('일본', 'japan') && CITIES[0]) || (is('중국', 'china') && CITIES[2]);
   if (C) return go(C.x + 3, CITY_Y + 1, C.z + (C.en === 'Beijing' ? 125 : 3), (COUNTRY[C.c].flag + ' ' + C.ko), C.en);
+  { const fs = fmFind(arg); if (fs && (!findStation(q) || /(역|station|駅|站)$/i.test((arg || '').trim()))) { if (flight) endFlight(true); if (ktxRide) leaveKTX(true); return tpFStation(fs); } } // a station abroad
   if (is('후지산', 'fuji', 'mtfuji', 'mountfuji', '富士山')) { const fd = FUJI.r * .75; return go(FUJI.x, Math.round(WATER + 2 + 170 * (1 - fd / FUJI.r) ** 1.2) + 2, FUJI.z + fd, '🗻 후지산', 'Mt Fuji'); } // partway up, facing the top
   if (is('만리장성', 'greatwall', 'thegreatwall', '장성')) { const x = -52000, z = Math.round(wallZ(x)); return go(x, heightAt(x, z) + 6, z, '🧱 만리장성', 'the Great Wall', Math.PI / 2); }
   if (is('서해', 'yellowsea', '황해')) return go(-33000, WATER + 8, 0, '🌊 서해', 'the Yellow Sea', 0, true);
@@ -12037,7 +12320,7 @@ function startTrainJob(q) {
     let dir = -Math.sin(P.yaw) >= 0 ? 1 : -1; if (!hsrIn(L, idx + dir)) dir = -dir;
     T = {L, dir, idx, ...TRAIN_SPEC[{ktxh: 'ktx', ktxg: 'ktx', srth: 'srt'}[L.key] || L.key], title: lineLabel({kind: 'hsr', L}), at: i => hsrPos(L, i), name: i => hsrName(L, i), ...makeKTX(L, dir)};
   }
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   P.fly = false; held = null;
   scene.add(T.g);
   job = {kind: 'train', ...T, a: T.at(T.idx), v: 0, next: T.idx + T.dir, dwell: 5, stops: 0, earned: 0, open: null, x: 0, z: 0, y: 0, label: '', infoT: 0, rumT: 0};
@@ -12524,10 +12807,11 @@ function loop(now) {
     else if (job && job.kind === 'train' && !dead) driveTrain(dt);
     else if (parkRide && !dead) rideParkRide(dt);
     else if (cruise && !dead) rideCruise(dt);
+    else if (fRide && !dead) rideFTrain(dt);
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();
-    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateForeignTraffic(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
+    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateForeignTraffic(dt); updateFMetro(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     { // Korea's street grid (its cars, people, trains and signs) goes away when you're abroad or out at sea
       const d0 = dim; if (dim === 'o' && zoneAt(P.x, P.z) !== 'kr') dim = 'abroad';
       try { updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateLandmarkSigns(dt); updateRiverSigns(dt); updateCruise(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); updateTraffic(dt); updatePeds(dt); } finally { dim = d0; }

@@ -407,6 +407,15 @@ build on it, fly over it. The world saves in the browser.
   `/tp 후지산`, `/tp 만리장성`, `/tp 상하이`, `/tp 서해`.
   The city streets there have their own traffic (cars, buses and taxis: black or white in Japan, yellow or green in
   China), driving on the **left in Japan** and on the right in China, keeping their distance and stopping for you.
+  **Subways abroad** run under the city streets with their real stations in order (signs in Korean and the local
+  name) and real transfer stations where lines cross: in 도쿄 the **긴자선** (시부야 … 긴자 … 우에노 … 아사쿠사),
+  **마루노우치선** (이케부쿠로 … 오테마치 · 도쿄 · 긴자 … 신주쿠) and **도자이선** (나카노 … 오테마치 … 니시카사이), 환승 at
+  **긴자** and **오테마치**; in 오사카 the **미도스지선** (신오사카 · 우메다 · 혼마치 · 난바 · 덴노지) and **주오선**, 환승 at
+  **혼마치**; in 베이징 **1호선** (… 톈안먼시 · 톈안먼둥 · 왕푸징 · 둥단 … 궈마오) and **5호선**, 환승 at **둥단**; in 상하이
+  **1호선** and **2호선** (… 인민광장 · 난징둥루 · 루자쭈이 …), 환승 at **인민광장**. Stairs go up to the street at the
+  ends of each station, with the station's name over them. Right-click (or tap) a train when its doors are open to get on
+  (₩2,000 in Japan, ₩1,000 in China); you hear the stops and the 환승 lines, and Shift gets off. `/tp 긴자역`,
+  `/tp 우에노`, `/tp 인민광장`, or `/subway` for the nearest station.
 - **The 한강 (Han River)** runs east–west across 서울 between 압구정 and 옥수, from **팔당댐** in the east all the way
   west into 서해. Every road crosses it on a bridge, named like the real ones from west to east (일산대교 … 양화대교,
   마포대교, 한강대교, 반포대교, 한남대교, **동호대교** where 3호선 crosses, 성수대교, 잠실대교, 올림픽대교 … 팔당대교),
