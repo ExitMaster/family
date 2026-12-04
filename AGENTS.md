@@ -3,6 +3,14 @@
 가족이 만든 웹 게임·앱 모음. **unimai.net**(GitHub Pages)에서 서비스된다.
 지난 작업 기록과 앱 현황은 [`docs/HANDOFF.md`](docs/HANDOFF.md).
 
+## 작업 시작 전
+
+Codex 작업 공간의 코드는 옛 버전일 수 있다. 파일을 고치기 전에 항상 최신 `main`으로 맞춘다:
+
+```bash
+git fetch --quiet https://github.com/ExitMaster/family.git main && git merge --ff-only FETCH_HEAD
+```
+
 ## 배포
 
 - `main`이 곧 사이트다. `main`에 들어가면 1~2분 뒤 unimai.net에 반영된다.
