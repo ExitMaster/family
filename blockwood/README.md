@@ -433,6 +433,13 @@ build on it, fly over it. The world saves in the browser.
   **AIR CANADA** flights from every airport: `/flight vancouver` from 인천 is ₩1,450,000, and `/job pilot vancouver`
   pays ₩3,000,000. You're welcomed with "Hello! Bonjour!". `/tp 밴쿠버`, `/tp canada`, `/tp 캐나다플레이스`,
   `/tp 스탠리파크`, `/tp yvr airport`, `/tp 태평양`.
+- **🚢 크루즈선 BLOCKWOOD STAR (블록우드 스타)**: a big navy-and-white cruise liner sails between **부산항
+  국제크루즈터미널** and **Canada Place** in Vancouver, where it docks right next to the five white sails in Burrard
+  Inlet. Walk onto the yellow pad at the end of the pier to board (₩2,900,000). Before it leaves you can walk around the
+  deck with WASD: deck chairs and umbrellas, a raised **pool**, and a **waterslide** tower whose twisty tube drops you
+  into the pool with a splash. Then it sails out, turns, crosses the Pacific (the days at sea go by in a deep-blue
+  fade) and sails in to the other port, where you step off onto the pier. Shift gets off before departure. `/ship`,
+  `/tp 크루즈터미널`, `/tp 부산항`.
 - **The 한강 (Han River)** runs east–west across 서울 between 압구정 and 옥수, from **팔당댐** in the east all the way
   west into 서해. Every road crosses it on a bridge, named like the real ones from west to east (일산대교 … 양화대교,
   마포대교, 한강대교, 반포대교, 한남대교, **동호대교** where 3호선 crosses, 성수대교, 잠실대교, 올림픽대교 … 팔당대교),
