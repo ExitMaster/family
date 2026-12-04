@@ -453,6 +453,12 @@ build on it, fly over it. The world saves in the browser.
   big drop), the **Sky Wheel** Ferris wheel, the 72-block **Sky Drop**, a pirate ship and a carousel. Walk onto a ride's
   yellow pad to ride; the first ride buys a day pass (₩79,000). At night there are **fireworks** over the castle, or
   type `/fireworks` (`/불꽃놀이`) any time you're there. `/tp 원더랜드`, `/wonderland`.
+- **🐼 베이징 동물원 (Beijing Zoo)**: in the west of 베이징, through a red gate with a yellow tiled roof. Every pen has
+  glass walls so you can watch: the big **판다관 (Panda House)** with bamboo groves, a climbing frame, a pond and the
+  pandas' little hall, where the pandas sit munching bamboo; red pandas among the trees; penguins on the snow by their
+  pool; tigers; a lion pride on their big rock; and the savanna with elephants, giraffes and zebras under acacia trees.
+  By the gate are a lotus pond and a pavilion. It's free to walk in. `/zoo`, `/panda`, `/tp 베이징동물원`, `/tp 판다`.
+  (Cars in the cities over there now turn round at landmarks instead of driving through them.)
 - **The 한강 (Han River)** runs east–west across 서울 between 압구정 and 옥수, from **팔당댐** in the east all the way
   west into 서해. Every road crosses it on a bridge, named like the real ones from west to east (일산대교 … 양화대교,
   마포대교, 한강대교, 반포대교, 한남대교, **동호대교** where 3호선 crosses, 성수대교, 잠실대교, 올림픽대교 … 팔당대교),
