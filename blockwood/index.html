@@ -11154,6 +11154,59 @@ function updateZone() {
   }
   if (z0 && !flight) wasZone = z0;
 }
+/* ---------- cars in Japan and China ---------- */
+// The city streets abroad have their own traffic: cars, taxis and buses going both ways. In Japan they drive on the
+// left, in China on the right. They keep their distance from the car in front and stop for you.
+const fTraffic = [], F_TRAFFIC_MAX = 16;
+let fTrafficT = 0;
+const F_TAXI = {jp: [4, 0], cn: [16, 11]}; // the paint the taxis wear: black or white in Japan, yellow or green in China
+// a street's middle (they run every 48 blocks from the city's centre and are 6 wide) and a car's lane on it
+const fLane = (C, axis, dir) => { const left = C.c === 'jp', side = (axis === 'x' ? 1 : -1) * dir * (left ? -1 : 1); return 2.5 + side * 1.3; };
+function spawnFTraffic(C) {
+  const axis = Math.random() < .5 ? 'x' : 'z', across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z, c0 = axis === 'x' ? C.z : C.x, a0 = axis === 'x' ? C.x : C.z;
+  const line = c0 + 48 * Math.round((across + (Math.random() - .5) * 200 - c0) / 48);
+  const a = along + (Math.random() < .5 ? -1 : 1) * (40 + Math.random() * 60), dir = Math.random() < .5 ? -1 : 1;
+  if (Math.abs(line - c0) > C.R - 20 || Math.abs(a - a0) > C.R - 20) return;
+  if (fmod(a - a0, 48) < 9) return; // not in a crossing
+  const x = axis === 'x' ? a : line + fLane(C, axis, dir), z = axis === 'x' ? line + fLane(C, axis, dir) : a;
+  if (flmAt(x, z, 16) || Math.hypot(x - P.x, z - P.z) < 30) return;
+  if (fTraffic.some(o => o.axis === axis && o.line === line && o.dir === dir && Math.abs(o.a - a) < 14)) return;
+  const taxi = Math.random() < .3, bus = !taxi && Math.random() < .12, mi = bus ? MODELS.findIndex(m => m.city) : randomTrafficModel(), mm = MODELS[mi];
+  const color = bus ? 0 : taxi ? F_TAXI[C.c][Math.floor(Math.random() * 2)] : mm.color !== undefined && Math.random() < .6 ? mm.color : Math.floor(Math.random() * 14);
+  const c = addCar(x, CITY_Y + 1, z, laneYaw(axis, dir), color, true, 0, mi);
+  c.lightsOn = true;
+  const t = {c, C, axis, line, dir, a, v: 6, cruise: bus ? 7 + Math.random() * 2 : 8 + Math.random() * 5};
+  fTraffic.push(t); fPlace(t); c.vis = c.y;
+}
+function fPlace(t) {
+  const across = t.line + fLane(t.C, t.axis, t.dir);
+  if (t.axis === 'x') { t.c.x = t.a; t.c.z = across; } else { t.c.x = across; t.c.z = t.a; }
+  t.c.y = CITY_Y + 1;
+}
+function updateForeignTraffic(dt) {
+  const C = dim === 'o' && !flight ? cityAt(P.x, P.z) : null;
+  if ((fTrafficT -= dt) <= 0) {
+    fTrafficT = 1;
+    for (const t of fTraffic.slice()) if (!C || t.C !== C || Math.hypot(t.c.x - P.x, t.c.z - P.z) > 140) { scene.remove(t.c.g); fTraffic.splice(fTraffic.indexOf(t), 1); }
+    if (C) for (let k = 0; k < 12 && fTraffic.length < F_TRAFFIC_MAX; k++) spawnFTraffic(C);
+  }
+  const me = driving || P;
+  for (const t of fTraffic) {
+    let room = Infinity;
+    for (const o of fTraffic) if (o !== t && o.axis === t.axis && o.line === t.line && o.dir === t.dir) { const gap = (o.a - t.a) * t.dir; if (gap > 0 && gap < 30) room = Math.min(room, gap - (t.c.m.L + o.c.m.L) / 2 - 1.5); }
+    const across = t.line + fLane(t.C, t.axis, t.dir), yAc = t.axis === 'x' ? me.z : me.x, gap = ((t.axis === 'x' ? me.x : me.z) - t.a) * t.dir;
+    if (Math.abs(yAc - across) < (driving ? 2.4 : 1.6) && gap > 0 && gap < 16 && Math.abs(me.y - t.c.y) < 3) room = Math.min(room, gap - t.c.m.L / 2 - (driving ? 3.5 : 1.5));
+    const want = Math.min(t.cruise, Math.max(0, room) * 1.1);
+    t.v = Math.max(0, t.v + Math.max(-14 * dt, Math.min(4 * dt, want - t.v)));
+    if (room < .05) t.v = 0;
+    t.a += t.v * t.dir * dt;
+    const a0 = t.axis === 'x' ? t.C.x : t.C.z;
+    if (Math.abs(t.a - a0) > t.C.R - 8) t.dir = -t.dir, t.c.yaw = laneYaw(t.axis, t.dir); // the city's edge: turn round
+    fPlace(t);
+    t.c.speed = t.v; t.c.brake = want < t.v - .5;
+    syncCar(t.c, dt);
+  }
+}
 function boardTex(A) {
   const key = 'board' + A.key + lang;
   if (signTex[key]) return signTex[key];
@@ -12474,7 +12527,7 @@ function loop(now) {
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();
-    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
+    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateForeignTraffic(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     { // Korea's street grid (its cars, people, trains and signs) goes away when you're abroad or out at sea
       const d0 = dim; if (dim === 'o' && zoneAt(P.x, P.z) !== 'kr') dim = 'abroad';
       try { updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateLandmarkSigns(dt); updateRiverSigns(dt); updateCruise(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); updateTraffic(dt); updatePeds(dt); } finally { dim = d0; }

@@ -405,6 +405,8 @@ build on it, fly over it. The world saves in the browser.
   and **상하이 푸둥** (CHINA EASTERN). Fly there: `/flight tokyo` from 인천 is ₩320,000 (`/flight` lists the rest), or
   `/job pilot narita` pays ₩1,500,000. You're welcomed in each country's language. `/tp 도쿄`, `/tp japan`, `/tp 도쿄타워`,
   `/tp 후지산`, `/tp 만리장성`, `/tp 상하이`, `/tp 서해`.
+  The city streets there have their own traffic (cars, buses and taxis: black or white in Japan, yellow or green in
+  China), driving on the **left in Japan** and on the right in China, keeping their distance and stopping for you.
 - **The 한강 (Han River)** runs east–west across 서울 between 압구정 and 옥수, from **팔당댐** in the east all the way
   west into 서해. Every road crosses it on a bridge, named like the real ones from west to east (일산대교 … 양화대교,
   마포대교, 한강대교, 반포대교, 한남대교, **동호대교** where 3호선 crosses, 성수대교, 잠실대교, 올림픽대교 … 팔당대교),
