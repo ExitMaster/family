@@ -416,6 +416,13 @@ build on it, fly over it. The world saves in the browser.
   ends of each station, with the station's name over them. Right-click (or tap) a train when its doors are open to get on
   (₩2,000 in Japan, ₩1,000 in China); you hear the stops and the 환승 lines, and Shift gets off. `/tp 긴자역`,
   `/tp 우에노`, `/tp 인민광장`, or `/subway` for the nearest station.
+  The **도카이도 신칸센 (Tokaido Shinkansen)** runs on a high viaduct from **도쿄** through **시나가와** and
+  **신요코하마**, round wide curves past **후지산**, to **나고야**, **교토** and **신오사카**, the real Nozomi stops.
+  The white-and-blue trains (six long cars with a duck-bill nose at each end, bending round the curves car by car) keep
+  left, speed up to about 300 km/h between stations and wait 15 seconds at each with their doors open. Right-click (or
+  tap) one to get on; each stretch costs the real fare difference (도쿄 → 신오사카 ₩135,000 in all), paid as the train
+  leaves a station, and Shift gets off at a station. Stations out in the country have a square at street level with
+  stairs up to the platforms. `/tp 나고야`, `/tp 교토`, `/tp 신오사카역`, or `/shinkansen` for the nearest station.
 - **The 한강 (Han River)** runs east–west across 서울 between 압구정 and 옥수, from **팔당댐** in the east all the way
   west into 서해. Every road crosses it on a bridge, named like the real ones from west to east (일산대교 … 양화대교,
   마포대교, 한강대교, 반포대교, 한남대교, **동호대교** where 3호선 crosses, 성수대교, 잠실대교, 올림픽대교 … 팔당대교),
