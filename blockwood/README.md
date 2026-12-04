@@ -440,6 +440,13 @@ build on it, fly over it. The world saves in the browser.
   into the pool with a splash. Then it sails out, turns, crosses the Pacific (the days at sea go by in a deep-blue
   fade) and sails in to the other port, where you step off onto the pier. Shift gets off before departure. `/ship`,
   `/tp 크루즈터미널`, `/tp 부산항`.
+- **⛷ 휘슬러 스키장 (Whistler ski resort)**: north of 밴쿠버, across Burrard Inlet, is a huge snowy mountain. At its
+  foot is the village: a wooden lodge with a snowy roof and a chimney, snowmen and lamps. Step on the yellow pad to ride
+  the **chairlift** to the top (₩30,000): red chairs going up and down past the towers, with Vancouver behind you. Up on
+  the top are a Canadian flag 🇨🇦 and an **inukshuk**. Step on the red start pad and ski down: **W** pushes, **S**
+  brakes, **A D** (or the mouse) turn. Ski through the 12 red and blue **slalom gates** (₩5,000 each, ₩20,000 more for
+  a clean run) to the finish arch, and mind the snowy spruce trees, because bumping into one ends your run. Your best
+  clean time is kept. `/ski`, `/ski top`, `/tp 휘슬러`.
 - **The 한강 (Han River)** runs east–west across 서울 between 압구정 and 옥수, from **팔당댐** in the east all the way
   west into 서해. Every road crosses it on a bridge, named like the real ones from west to east (일산대교 … 양화대교,
   마포대교, 한강대교, 반포대교, 한남대교, **동호대교** where 3호선 crosses, 성수대교, 잠실대교, 올림픽대교 … 팔당대교),

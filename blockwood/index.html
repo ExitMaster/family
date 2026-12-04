@@ -1428,7 +1428,7 @@ function updateTarget() {
 }
 function act(button) {
   noiseAt = performance.now();
-  if (dead || sleeping || riding || driving || passenger || subRide || flight || ktxRide || fhRide || voyage || coach || signEditing) return;
+  if (dead || sleeping || riding || driving || passenger || subRide || flight || ktxRide || fhRide || voyage || ski || coach || signEditing) return;
   if (button === 2 && inv[sel] && inv[sel].id === BOW) { drawBow(); return; }
   if (button === 0 || button === 2) {
     const far = target ? Math.hypot(target.x + .5 - cam.position.x, target.y + .5 - cam.position.y, target.z + .5 - cam.position.z) : 5;
@@ -1819,6 +1819,13 @@ addEventListener('keydown', e => {
     return;
   }
   if (coach) { if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); } return; }
+  if (ski) {
+    if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { leaveSki(); return; }
+    if (e.code === 'KeyM' && !e.repeat) toggleSound();
+    if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); return; }
+    keys[e.code] = true;
+    return;
+  }
   if (voyage) {
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { leaveVoyage(); return; }
     if (e.code === 'KeyM' && !e.repeat) toggleSound();
@@ -2576,7 +2583,7 @@ function die() {
   if (mount) dismount();
   if (driving) exitCar();
   if (passenger) leaveSeat();
-  if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   dead = true; deadAt = performance.now(); mine.on = false; held = null;
   for (const k in keys) keys[k] = false;
   deadEl.hidden = false;
@@ -3062,7 +3069,7 @@ function addPlane(x, y, z, yaw) {
 }
 function syncPlane(pl) { pl.g.position.set(pl.x, pl.y, pl.z); pl.g.rotation.set(pl.pitch, pl.yaw, pl.roll); }
 function removePlane(pl) { scene.remove(pl.g); planes.splice(planes.indexOf(pl), 1); }
-function clearPlanes() { if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; } while (planes.length) removePlane(planes[0]); }
+function clearPlanes() { if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; } while (planes.length) removePlane(planes[0]); }
 function rayBox(mn, mx, maxD) {
   const o = [cam.position.x, cam.position.y, cam.position.z], d = [dirV.x, dirV.y, dirV.z];
   let t0 = 0, t1 = maxD;
@@ -3277,7 +3284,7 @@ function chaseCam() {
   const cp = Math.cos(P.pitch), f = [-Math.sin(P.yaw) * cp, Math.sin(P.pitch), -Math.cos(P.yaw) * cp];
   cam.position.set(riding.x - f[0] * 9, riding.y + 3.2 - f[1] * 9, riding.z - f[2] * 9);
 }
-$('#bExit').addEventListener('click', () => { if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(); if (fRide) leaveFTrain(); if (fhRide) leaveFH(); if (voyage) leaveVoyage(); if (ktxRide) leaveKTX(); });
+$('#bExit').addEventListener('click', () => { if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(); if (fRide) leaveFTrain(); if (fhRide) leaveFH(); if (voyage) leaveVoyage(); if (ski) leaveSki(); if (ktxRide) leaveKTX(); });
 $('#bLand').addEventListener('click', autoLand);
 
 /* ---------- the Nether ---------- */
@@ -3342,7 +3349,7 @@ function switchDim(to) {
   planeStash[dim] = planes.filter(pl => !pl.job).map(pl => [pl.x, pl.y, pl.z, pl.yaw]);
   if (driving) exitCar();
   if (passenger) leaveSeat();
-  if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   carStash[here()] = carList(); clearCars();
   clearMobs(); resetWorld();
   dim = to;
@@ -4076,7 +4083,7 @@ function mpLeave() {
   if (!mp.on) return;
   if (driving && driving.borrow) exitCar();
   if (passenger) leaveSeat();
-  if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   const fb = mp.fb;
   if (tradeF) { closeInv(false); cancelTrade(); }
   hideAsk();
@@ -4192,7 +4199,7 @@ const CMDS = {
   seed: () => 'World seed: ' + SEED,
   asmr: () => { toggleAsmr(); return dim === 'a' ? 'ASMR mode! Run up the tower and listen' : 'Back in the big world'; },
   spawn: () => {
-    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
     if (mp.on && mp.spawn) { goRoomSpawn(); return "Back to the room's spawn point"; }
     if (dim === 'b') obHome();
     else if (dim === 'a') asmrHome();
@@ -4323,7 +4330,7 @@ function goToFriend(id) {
   const a = avatars.get(id);
   if (!a || !a.p) return 'That friend is not in the room any more';
   const p = a.p;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   if (p.d !== here()) { if (/^w\d+$/.test(p.d) && isBlock(+p.d.slice(1))) enterDream(+p.d.slice(1)); else if (DIM_NAME[p.d]) switchDim(p.d); }
   P.x = p.x + .8; P.y = p.y; P.z = p.z + .8; P.vx = P.vy = P.vz = 0; st.fallY = null; st.noFall = true;
   for (let i = 0; i < 12 && collides(); i++) P.y += 1;
@@ -5495,7 +5502,7 @@ function deadCam(dt) {
 }
 CMDS.kill = () => {
   if (dead) return null;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   st.hp = 0; die();
   return 'You fell over… shh, stay still and watch the animals';
 };
@@ -5505,7 +5512,7 @@ CMDS.kill = () => {
 // In chat: /spawn (or /home), and /tp X Z or /tp X Y Z.
 function goTo(x, y, z) {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return 'Type numbers for X and Z';
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   const fx = Math.floor(Math.max(-1e6, Math.min(1e6, x))), fz = Math.floor(Math.max(-1e6, Math.min(1e6, z)));
   let fy;
   if (Number.isFinite(y)) {
@@ -6180,7 +6187,7 @@ function useDreamPortal(t) {
   if (mat) enterDream(mat); else toast('Hold any block and right-click the portal to put it inside', 3000);
 }
 function enterDream(mat) {
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   if (mount) dismount();
   if (dim === 'o') dreamHome = [P.x, P.y + .1, P.z];
   else if (dim !== 'w') dreamHome = spawnPt ? [...spawnPt] : null;
@@ -6286,7 +6293,7 @@ CMDS.life = CMDS.givelife = CMDS.heal = CMDS.revive = a => {
 let flyLeft = 0, flyWarned = false;
 function startSurvFly() {
   if (dead) return null;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   if (mount) dismount();
   flyLeft = 30; flyWarned = false;
   P.fly = true; P.vy = Math.max(P.vy, 2); st.fallY = null;
@@ -6354,7 +6361,7 @@ const ADMIN = {
   speed: a => { const v = parseFloat(a); if (!(v >= 1 && v <= 5)) return 'Type /speed 1 (normal) up to /speed 5 (super fast)'; speedMul = v; updateInfo(); return v === 1 ? 'Normal speed' : `Speed × ${v}!`; },
   jump: a => { const v = parseFloat(a); if (!(v >= 1 && v <= 5)) return 'Type /jump 1 (normal) up to /jump 5 (super high, and no fall damage)'; jumpMul = v; updateInfo(); return v === 1 ? 'Normal jumps' : `Jumps × ${v}! You won't get hurt landing`; },
   top: () => {
-    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
     const x = Math.floor(P.x), z = Math.floor(P.z), t = colTop(x, z);
     if (t < 0) return 'There is no ground above you here';
     P.y = t + 1; P.vy = 0; st.fallY = null;
@@ -6594,7 +6601,7 @@ function toggleAsmr() {
     P.vx = P.vy = P.vz = 0; st.fallY = null;
     toast('Back in the big world', 2500);
   } else {
-    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+    if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
     if (mount) dismount();
     switchDim('a');
     asmrHome(); P.fly = false; asmrTopDone = false;
@@ -8394,7 +8401,7 @@ function updateParks(dt) {
     }
     for (const [key, pk] of parks) if (!want.has(key) && !(parkRide && pk.rides.includes(parkRide.o))) { scene.remove(pk.g); parks.delete(key); }
   }
-  const t = serverNow() / 1000, free = dim === 'o' && !riding && !driving && !passenger && !subRide && !ktxRide && !fhRide && !voyage && !flight && !coach && !parkRide && !(job && job.kind === 'train') && !dead;
+  const t = serverNow() / 1000, free = dim === 'o' && !riding && !driving && !passenger && !subRide && !ktxRide && !fhRide && !voyage && !ski && !flight && !coach && !parkRide && !(job && job.kind === 'train') && !dead;
   for (const pk of parks.values()) for (const o of pk.rides) {
     if (!(parkRide && parkRide.o === o)) o.idle(t, dt);
     const d = Math.hypot(P.x - o.px, P.z - o.pz);
@@ -9223,7 +9230,7 @@ function autoParkStep(c, dt) {
 function goRoomSpawn() {
   const sp = mp.spawn;
   if (!sp) return;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   if (sp.d !== here() && DIM_NAME[sp.d]) switchDim(sp.d);
   P.x = sp.x; P.y = sp.y; P.z = sp.z; P.vx = P.vy = P.vz = 0; st.fallY = null; st.noFall = false;
 }
@@ -9830,7 +9837,7 @@ function tpToCar(q) {
   if (mine && !best) return "You don't have a car yet. Get one from the Creative inventory or with /give tesla model y";
   if (!best) best = near([...traffic.map(t => t.c), ...(mp.on ? friendCarList() : [])].filter(c => c.mi === m.i));
   if (!best) return `There's no ${m.name} around. Get one with /give ${m.name.toLowerCase()}`;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   const co = Math.cos(best.yaw), si = Math.sin(best.yaw), lx = best.m.W / 2 + 1;
   P.x = best.x - lx * co; P.z = best.z + lx * si; P.y = best.y + .2; P.vx = P.vy = P.vz = 0; st.fallY = null;
   for (let k = 0; k < 6 && collides(); k++) P.y += 1;
@@ -10527,7 +10534,7 @@ CMDS.subway = () => {
     if (!best || d < best.d) best = {axis, L, S, d};
   }
   if (dim !== 'o') return 'The subway is in the big world';
-  if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   const {axis, L, S} = best, across = L + subPlat(axis, 1), along = S + 6, Y = SUB[axis].y;
   goTo(axis === 'x' ? along : across, Y + 2, axis === 'x' ? across : along); P.fly = false;
   const nm = subName(axis, L, Math.round((S - SUB_O) / SUB_ST));
@@ -10637,7 +10644,7 @@ function roadAddr(axis, line, along, across) {
 function addrLine() {
   try {
     if (dim !== 'o') return '';
-    { const v = voyAddr(); if (v) return v; }
+    { const v = voyAddr() || skiAddr(); if (v) return v; }
     const ap = airportAt(P.x, P.z);
     if (ap) return `  · ✈ ${apName(ap)}`;
     { const z0 = zoneAt(P.x, P.z); if (z0 !== 'kr') return foreignAddr(z0); }
@@ -11426,7 +11433,7 @@ function fhFind(q) {
   return null;
 }
 function tpFH({L, i}) {
-  if (fhRide) leaveFH(true); if (voyage) endVoyage(true);
+  if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true);
   const f = fhAt(L, L.S[i] + 6), w = Math.sign(fhLat(L, 1)) * 6.5;
   goTo(f.x - f.hz * w, FH_Y + 2, f.z + f.hx * w); P.fly = false; P.yaw = Math.atan2(-f.hz * w, f.hx * w); // facing the track
   return lang === 'en' ? `Whoosh! ${L.st[i][2]} (${L.en})` : `${L.st[i][0]}역 ${L.st[i][1]}에 왔어요! (${L.ko})`;
@@ -11440,7 +11447,7 @@ function fhGo(L) {
   return tpFH({L, i});
 }
 // no countryside villages in the cities, on 후지산 or across the Great Wall
-const foreignBusy = (x, z) => zoneAt(x, z) !== 'kr' && (CITIES.some(C => Math.abs(x - C.x) <= C.R + 40 && Math.abs(z - C.z) <= C.R + 40) || Math.hypot(x - FUJI.x, z - FUJI.z) < FUJI.r + 40 || (x > -62100 && x < -42400 && Math.abs(z - wallZ(x)) < 50) || !!airportAt(x, z, 40) || fhNear(x, z, 40));
+const foreignBusy = (x, z) => zoneAt(x, z) !== 'kr' && (CITIES.some(C => Math.abs(x - C.x) <= C.R + 40 && Math.abs(z - C.z) <= C.R + 40) || Math.hypot(x - FUJI.x, z - FUJI.z) < FUJI.r + 40 || (x > -62100 && x < -42400 && Math.abs(z - wallZ(x)) < 50) || !!airportAt(x, z, 40) || fhNear(x, z, 40) || skiNear(x, z, 80));
 function buildForeign(cx, cz, inC, set, at, fillUnder) {
   const ox = cx * CS, oz = cz * CS;
   for (let x = ox; x < ox + CS; x++) for (let z = oz; z < oz + CS; z++) {
@@ -11470,6 +11477,7 @@ function buildForeign(cx, cz, inC, set, at, fillUnder) {
       else set(x, CITY_Y + ht + 1, z, B2.smooth_stone);
       continue;
     }
+    if (zone === 'ca' && skiNear(x, z)) { skiCol(x, z, set); continue; } // 휘슬러 스키장
     // 후지산: a great cone with a snowy top and a crater
     const fd = Math.hypot(x - FUJI.x, z - FUJI.z);
     if (zone === 'jp' && fd < FUJI.r) {
@@ -11752,16 +11760,314 @@ CMDS.tp = arg => {
   if (!Pt && /^(부산항|부산크루즈터미널|busanport|busancruiseterminal)$/.test(q)) Pt = VPORTS[0];
   if (!Pt && /^(크루즈터미널|크루즈|크루즈선|cruiseterminal|cruiseship|ship|liner|블록우드스타|blockwoodstar)$/.test(q)) Pt = dim === 'o' && zoneAt(P.x, P.z) === 'ca' ? VPORTS[1] : VPORTS[0];
   if (!Pt) return CMDS.tpShip(arg);
-  if (voyage) endVoyage(true);
+  if (voyage) endVoyage(true); if (ski) endSki(true);
   const s = Math.sign(Pt.z - Pt.pad[1]);
   goTo(Pt.pad[0] + 6.5, CITY_Y + 1, Pt.pad[1] + .5); P.fly = false; P.yaw = s > 0 ? Math.PI : 0;
   return lang === 'en' ? `🚢 ${Pt.en}! Step on the yellow pad to sail to ${VPORTS.find(O => O !== Pt).cityEn} (${fmtWon(VOY_FARE)})` : `🚢 ${Pt.ko}에 왔어요! 노란 발판에 올라가면 ${VPORTS.find(O => O !== Pt).city}행 크루즈를 타요 (${fmtWon(VOY_FARE)})`;
+};
+/* ---------- 휘슬러 스키장 (the Whistler ski resort) in Canada ---------- */
+// North of 밴쿠버, across Burrard Inlet, a big snowy mountain with a ski resort. At its foot is the village: a wooden
+// lodge, snowmen, lamps and the chairlift. Step on the yellow pad to ride the chairlift to the top (₩30,000). Up there,
+// by the Canadian flag and the inukshuk, step on the red start pad and ski down: W pushes, S brakes (a snowplough),
+// A and D (or the mouse) turn. Go through the red and blue slalom gates for a prize, and mind the trees! /ski, /tp 휘슬러.
+const SKI = {x: 82400, z: 11600, R: 900, A: 186, top: 95};   // the mountain: its middle, size, height and the flat top
+const SKI_LX = SKI.x + 40, SKI_ZB = SKI.z + SKI.R + 14, SKI_ZT = SKI.z + 62; // the chairlift: its line, bottom and top
+const SKI_FARE = 30000, SKI_V = 18, SKI_START = SKI.z + 92, SKI_FIN = SKI.z + SKI.R - 20;
+const SKI_GATES = [];
+for (let i = 0, z = SKI.z + 150; z < SKI.z + SKI.R - 80; i++, z += 60) SKI_GATES.push({z, x: SKI.x + (i % 2 ? 6 : -6), b: i % 2 ? 'blue_wool' : 'red_wool'});
+function skiVillage(x, z) { return x >= SKI.x - 70 && x <= SKI.x + 70 && z >= SKI.z + SKI.R && z <= SKI.z + SKI.R + 80; }
+function skiNear(x, z, pad = 0) { return Math.hypot(x - SKI.x, z - SKI.z) < SKI.R + pad || (x >= SKI.x - 70 - pad && x <= SKI.x + 70 + pad && z >= SKI.z + SKI.R - pad && z <= SKI.z + SKI.R + 80 + pad); }
+// 0 on the ski run, under the chairlift and on the top; 1 out in the wild (bumps and trees)
+function skiMask(x, z) {
+  const a = z < SKI.z ? 1 : Math.min(1, Math.max(0, (Math.abs(x - SKI.x) - 20) / 30));
+  return Math.min(a, Math.min(1, Math.max(0, (Math.abs(x - SKI_LX) - 8) / 20)));
+}
+// the snow's height (not rounded, so skiing is smooth)
+function skiSurf(x, z) {
+  if (skiVillage(x, z)) return CITY_Y;
+  const d = Math.hypot(x - SKI.x, z - SKI.z);
+  if (d >= SKI.R) return CITY_Y;
+  let h = CITY_Y + SKI.A * (1 - Math.max(d, SKI.top) / SKI.R) ** 1.15;
+  if (d > SKI.top) h += (vnoise(x / 70, z / 70, 610) - .45) * 26 * Math.sin(Math.PI * (d - SKI.top) / (SKI.R - SKI.top)) * skiMask(x, z);
+  const r = Math.hypot(x - SKI.x, z - SKI.z + 48); if (r < 36) h += 34 * (1 - r / 36); // the rocky peak
+  return h;
+}
+const skiWild = (x, z) => Math.hypot(x - SKI.x, z - SKI.z) > SKI.R * .9 && !skiVillage(x, z) && skiMask(x, z) > .5;
+const skiGround = (x, z) => Math.max(Math.round(skiSurf(x, z)), skiWild(x, z) ? heightAt(Math.floor(x), Math.floor(z)) : 0);
+const SKI_TOPY = Math.round(CITY_Y + SKI.A * (1 - SKI.top / SKI.R) ** 1.15); // the flat top
+const SKI_YB = CITY_Y + 8, SKI_YT = SKI_TOPY + 12, SKI_LEN = Math.hypot(SKI_ZB - SKI_ZT, SKI_YT - SKI_YB);
+const skiCable = z => SKI_YB + (SKI_YT - SKI_YB) * (SKI_ZB - z) / (SKI_ZB - SKI_ZT);
+// one column of the resort, from buildForeign
+function skiCol(x, z, set) {
+  const g = heightAt(x, z), T = skiGround(x + .5, z + .5), vil = skiVillage(x, z);
+  for (let y = T + 1; y <= Math.min(H - 1, Math.max(T, g) + 12); y++) set(x, y, z, AIR);
+  for (let y = g + 1; y < T - 2; y++) set(x, y, z, STONE);
+  const rock = Math.hypot(x - SKI.x, z - SKI.z + 48) < 36;
+  for (let y = Math.max(1, T - 2); y <= T; y++) set(x, y, z, rock ? (y === T && hash2(x, z, 612) < .45 ? B2.snow_block : STONE) : B2.snow_block);
+  const put = (h, b) => { if (T + h < H) set(x, T + h, z, b); };
+  if (vil) { skiVillageCol(x, z, put); return; }
+  const u = x - SKI.x, v = z - SKI.z, d = Math.hypot(u, v);
+  // on the top: the chairlift's top station, the start hut, the Canadian flag and an inukshuk
+  if (d < SKI.top) {
+    if (Math.abs(x - SKI_LX) <= 5 && z >= SKI_ZT - 4 && z <= SKI_ZT + 4) { skiShed(x - SKI_LX, z - SKI_ZT, put, 14); return; }
+    if (Math.abs(u) <= 4 && z >= SKI_START - 8 && z <= SKI_START - 2) { // the start hut
+      const au = Math.abs(u), e = au === 4 || z === SKI_START - 8 || z === SKI_START - 2;
+      for (let h = 1; h <= 4; h++) put(h, e && !(z === SKI_START - 2 && au <= 1 && h <= 2) ? (h === 3 && au === 2 ? GLASS : B2.spruce_planks) : AIR);
+      put(5, B2.red_wool); put(6, au <= 2 ? B2.snow_block : AIR); return;
+    }
+    if (u === 0 && z === SKI_START) { set(x, T, z, B2.red_wool); return; } // the start pad
+    if (Math.abs(u) === 6 && z === SKI_START) { for (let h = 1; h <= 4; h++) put(h, B2.red_wool); return; }
+    if (Math.abs(u) <= 5 && z === SKI_START) { put(4, (u + 5) % 2 ? WOOL : B2.red_wool); return; } // START
+    if (u === -30 && v === 40) { for (let h = 1; h <= 12; h++) put(h, B2.iron_block); return; } // the flagpole
+    if (u > -30 && u <= -21 && v === 40) { // 🇨🇦: red, white with a red maple leaf, red
+      for (let h = 8; h <= 12; h++) { const k = u + 30; put(h, k <= 2 || k >= 8 ? B2.red_wool : (k === 5 && h >= 9 && h <= 11) || (h === 10 && k >= 4 && k <= 6) ? B2.red_wool : WOOL); }
+      return;
+    }
+    if (Math.abs(u - 22) <= 3 && v === 30) { // the inukshuk: stones piled like a person with its arms out
+      const k = Math.abs(u - 22);
+      if (k === 2) { put(1, STONE); put(2, STONE); }
+      if (k <= 3) put(3, B2.andesite);
+      if (k <= 1) put(4, STONE);
+      if (k === 0) { put(5, B2.andesite); put(6, STONE); }
+      return;
+    }
+    return;
+  }
+  // the chairlift's towers
+  if (x === SKI_LX && z > SKI_ZT + 20 && z < SKI_ZB - 20 && (SKI_ZB - z) % 70 === 0) { const c = Math.floor(skiCable(z)); for (let h = 1; T + h < c; h++) put(h, B2.iron_block); return; }
+  // the ski run: orange poles down both edges, slalom gates, and the finish arch
+  if (Math.abs(u) === 18 && z > SKI.z + 110 && fmod(z, 12) === 0) { put(1, B2.orange_wool); put(2, B2.orange_wool); return; }
+  for (const Gt of SKI_GATES) if (z === Gt.z && Math.abs(x - Gt.x) <= 3) {
+    if (Math.abs(x - Gt.x) === 3) for (let h = 1; h <= 4; h++) put(h, B2[Gt.b]);
+    else put(4, x === Gt.x ? WOOL : B2[Gt.b]);
+    return;
+  }
+  if (z === SKI_FIN && Math.abs(u) <= 17) {
+    if (Math.abs(u) === 17) for (let h = 1; h <= 7; h++) put(h, B2.red_wool);
+    else { put(6, (u + 17) % 2 ? WOOL : B2.black_wool); put(7, (u + 17) % 2 ? B2.black_wool : WOOL); }
+    return;
+  }
+  // snowy spruce trees out in the wild, below the tree line
+  const cu = Math.floor(u / 8), cv = Math.floor(v / 8), tx = SKI.x + cu * 8 + 4, tz = SKI.z + cv * 8 + 4;
+  if (hash2(cu, cv, 611) < .5 && skiMask(tx, tz) > .6 && Math.hypot(tx - SKI.x, tz - SKI.z) > 130 && Math.hypot(tx - SKI.x, tz - SKI.z) < SKI.R * .88) {
+    const Tc = Math.round(skiSurf(tx + .5, tz + .5));
+    if (Tc < CITY_Y + 130) {
+      const th = 8 + Math.floor(hash2(cu, cv, 613) * 4), k = Math.abs(x - tx) + Math.abs(z - tz), sp = (h, b) => { if (Tc + h > T && Tc + h < H) set(x, Tc + h, z, b); };
+      if (k === 0) { for (let h = 1; h <= th; h++) sp(h, B2.spruce_log); sp(th + 1, B2.spruce_leaves); sp(th + 2, B2.snow_block); }
+      else if (k <= 3) { const hi = Math.floor(th + 1 - 2.5 * k); for (let h = 3; h <= hi; h++) sp(h, B2.spruce_leaves); if (hi >= 3) sp(hi + 1, B2.snow_block); }
+    }
+  }
+}
+// a chairlift station: a roofed shed over the cable's end (u along x, w along z from its middle)
+function skiShed(u, w, put, hh) {
+  const au = Math.abs(u), aw = Math.abs(w);
+  if (au === 5 && aw === 4) for (let h = 1; h <= hh; h++) put(h, B2.spruce_log);
+  if (au <= 5 && aw <= 4) { put(hh + 1, B2.spruce_planks); put(hh + 2, au <= 4 && aw <= 3 ? B2.snow_block : AIR); }
+  if (u === 0 && aw <= 2) for (let h = 1; h <= hh - 3; h++) put(h, B2.iron_block); // the bullwheel's post
+  if (u === -2 && w === 0) put(0, B2.yellow_wool);                          // the pad
+}
+// the village at the bottom
+function skiVillageCol(x, z, put) {
+  const u = x - SKI.x, v = z - (SKI.z + SKI.R);                            // v from 0 (the top edge) to 80
+  if (Math.abs(x - SKI_LX) <= 5 && Math.abs(z - SKI_ZB) <= 4) { skiShed(x - SKI_LX, z - SKI_ZB, put, 10); return; }
+  // the lodge: a big wooden chalet with a snowy roof and a chimney
+  if (u >= -62 && u <= -26 && v >= 20 && v <= 52) {
+    const lu = u + 62, lv = v - 20, wall = lu === 0 || lu === 36 || lv === 0 || lv === 32, corner = (lu === 0 || lu === 36) && (lv === 0 || lv === 32);
+    const door = lu === 36 && lv >= 14 && lv <= 18;
+    for (let h = 1; h <= 7; h++) put(h, corner ? B2.spruce_log : wall ? (door && h <= 3 ? AIR : h >= 3 && h <= 5 && (lu + lv) % 4 && !door ? GLASS : B2.spruce_planks) : h === 1 ? B2.spruce_planks : AIR);
+    if (!wall && lu % 9 === 4 && lv % 8 === 4) put(7, B2.lamp);
+    const roof = 8 + Math.min(lv, 32 - lv) / 2 | 0; // a pitched roof along x
+    for (let h = 8; h <= roof; h++) put(h, h === roof ? B2.spruce_planks : (lu === 0 || lu === 36) ? B2.spruce_planks : AIR);
+    put(roof + 1, B2.snow_block);
+    if (lu === 30 && lv === 10) for (let h = 8; h <= roof + 4; h++) put(h, COBBLE);
+    return;
+  }
+  if (u >= -63 && u <= -25 && v >= 19 && v <= 53) return;
+  // snowmen
+  for (const [su, sv] of [[-18, 60], [26, 58], [-20, 14]]) if (u === su && v === sv) { put(1, B2.snow_block); put(2, B2.snow_block); put(3, B2.pumpkin); return; }
+  // lamps along the paths
+  if ((u === -22 || u === 20) && v % 14 === 7) { for (let h = 1; h <= 3; h++) put(h, B2.spruce_log); put(4, B2.lamp); return; }
+}
+// the chairlift itself: its cables, the arms on the towers and the chairs going round (drawn near the resort)
+let skiLift = null, ski = null, skiCool = false, skiSignT = 0;
+const skiLiftPt = (s, side) => { const k = Math.max(0, Math.min(1, s / SKI_LEN)); return {x: SKI_LX + .5 + side * 2, y: SKI_YB + (SKI_YT - SKI_YB) * k, z: SKI_ZB + (SKI_ZT - SKI_ZB) * k}; };
+function makeChair(up) {
+  const g = new THREE.Group(), M = (k, c) => cMat('sk' + k, () => new THREE.MeshLambertMaterial({color: c}));
+  const grey = M('g', 0x50555c), red = M('r', 0xc8102e), b = (m, sx, sy, sz, x, y, z) => { const o = new THREE.Mesh(boxG, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); g.add(o); };
+  b(grey, .12, 1.1, .12, 0, -.55, 0); b(grey, 2, .1, .1, 0, -1.1, 0);                // the hanger, splitting at the top
+  for (const s of [-1, 1]) b(grey, .1, 1.35, .1, s * .95, -1.75, 0);                 // down both sides to the seat
+  b(red, 1.8, .15, .7, 0, -2.45, 0); b(red, 1.8, .8, .12, 0, -2.0, up ? .35 : -.35);     // the seat and its back
+  b(grey, 1.6, .05, .05, 0, -2.05, up ? -.5 : .5);                                     // the safety bar
+  return g;
+}
+function updateSki(dt) {
+  const near = dim === 'o' && Math.abs(P.x - SKI.x) < 1600 && P.z > SKI.z - 1200 && P.z < SKI.z + SKI.R + 900;
+  if (!near) { if (skiLift) { scene.remove(skiLift.g); skiLift = null; } return; }
+  if (!skiLift) {
+    const g = new THREE.Group(), grey = cMat('skg', () => new THREE.MeshLambertMaterial({color: 0x50555c})), cab = cMat('skc', () => new THREE.MeshLambertMaterial({color: 0x222428}));
+    const a = Math.atan2(SKI_YT - SKI_YB, SKI_ZB - SKI_ZT);
+    for (const side of [-1, 1]) { const m = new THREE.Mesh(boxG, cab), p = skiLiftPt(SKI_LEN / 2, side); m.scale.set(.08, .08, SKI_LEN); m.position.set(p.x, p.y, p.z); m.rotation.x = a; g.add(m); }
+    for (let z = SKI_ZB - 70; z > SKI_ZT + 20; z -= 70) { const m = new THREE.Mesh(boxG, grey); m.scale.set(4.6, .3, .3); m.position.set(SKI_LX + .5, Math.floor(skiCable(z)) + .1, z + .5); g.add(m); }
+    const chairs = [];
+    for (let k = 0; k < Math.floor(SKI_LEN / 30) * 2; k++) { const c = makeChair(k % 2 === 0); g.add(c); chairs.push(c); }
+    scene.add(g); skiLift = {g, chairs};
+  }
+  const ph = (performance.now() / 1000 * SKI_V) % 30, loop = Math.floor(SKI_LEN / 30) * 30;
+  skiLift.chairs.forEach((c, k) => {
+    const up = k % 2 === 0, s = (ph + 30 * (k >> 1) + (up ? 0 : 15)) % loop, p = skiLiftPt(up ? s : SKI_LEN - s, up ? -1 : 1);
+    c.visible = !(ski && ski.mode === 'lift' && up && Math.abs(s - ski.s) < 14);
+    c.position.set(p.x, p.y, p.z);
+  });
+  // the pads: the chairlift at the bottom, and the start at the top
+  const onLift = Math.abs(P.x - (SKI_LX - 1.5)) < 1.3 && Math.abs(P.z - (SKI_ZB + .5)) < 1.3 && Math.abs(P.y - (CITY_Y + 1)) < 1.5;
+  const onStart = Math.abs(P.x - (SKI.x + .5)) < 1.3 && Math.abs(P.z - (SKI_START + .5)) < 1.3 && Math.abs(P.y - (SKI_TOPY + 1)) < 1.5;
+  if (!onLift && !onStart) skiCool = false;
+  if (!ski && !skiCool && !dead && !driving && !riding && !flight && !voyage) {
+    if (onLift) startSkiLift(); else if (onStart) startSkiRun();
+  }
+  // signs by the pads
+  if ((skiSignT -= dt) <= 0) {
+    skiSignT = 2;
+    const key = lang;
+    if (!skiLift.signs || skiLift.signs.lang !== key) {
+      if (skiLift.signs) skiLift.g.remove(skiLift.signs);
+      const grp = new THREE.Group(), en = lang === 'en';
+      const sign = (text, bg, w, h, x, y, z, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: hangulTex(text, bg, 1024, 160), side: THREE.DoubleSide})); m.position.set(x, y, z); m.rotation.y = ry; grp.add(m); };
+      sign(en ? `🚡 Chairlift to the top · ${fmtWon(SKI_FARE)} · step on the yellow pad` : `🚡 정상행 리프트 · ${fmtWon(SKI_FARE)} · 노란 발판에 올라가세요`, '#14284b', 10, 1.6, SKI_LX - 1.5, CITY_Y + 4.5, SKI_ZB + 5.2);
+      sign(en ? '⛷ WHISTLER · Ski resort' : '⛷ 휘슬러 스키장 WHISTLER', '#c8102e', 30, 3.2, SKI.x + .5, CITY_Y + 10.5, SKI_FIN + .5);
+      sign(en ? '🏁 FINISH' : '🏁 결승선 FINISH', '#202020', 12, 1.6, SKI.x + .5, CITY_Y + 8.4 + Math.round(skiSurf(SKI.x, SKI_FIN)) - CITY_Y, SKI_FIN + .2);
+      sign(en ? '⛷ START · step on the red pad · W push · S brake · A D turn' : '⛷ 출발 · 빨간 발판 · W 밀기 · S 멈추기 · A D 방향', '#c8102e', 11, 1.4, SKI.x + .5, SKI_TOPY + 6.6, SKI_START - 1.9);
+      sign(en ? '🏔 Whistler summit · ski run ↓' : '🏔 휘슬러 정상 · 스키 코스 ↓', '#14284b', 9, 1.4, SKI_LX - 1.5, SKI_TOPY + 5, SKI_ZT - 5.2);
+      grp.lang = key; skiLift.g.add(grp); skiLift.signs = grp;
+    }
+  }
+}
+function startSkiLift() {
+  skiCool = true;
+  if (!payFare(SKI_FARE, lang === 'en' ? '🚡 Whistler chairlift' : '🚡 휘슬러 리프트')) return 'No ticket';
+  P.fly = false; held = null;
+  const g = makeChair(true); scene.add(g);
+  ski = {mode: 'lift', s: 0, g};
+  P.yaw = 0; P.pitch = 0;
+  toast(lang === 'en' ? '🚡 Up we go! Enjoy the view of Vancouver behind you' : '🚡 정상으로 출발! 뒤를 돌아보면 밴쿠버가 보여요', 3500);
+  tone(440, 660, .15, .05, 'sine');
+  return null;
+}
+function startSkiRun() {
+  skiCool = true;
+  P.fly = false; held = null;
+  ski = {mode: 'run', vx: 0, vz: 6, t: 0, gi: 0, ok: 0, miss: 0, fin: null, still: 0};
+  P.x = SKI.x + .5; P.z = SKI_START + .5; P.yaw = Math.PI; P.pitch = -.15;
+  toast(lang === 'en' ? '⛷ Skis on! W push · S brake · A D or the mouse to turn. Ski through the gates!' : '⛷ 스키 출발! W 밀기 · S 멈추기 · A D나 마우스로 방향. 깃발 문을 통과해요!', 4000);
+  [523, 659, 784].forEach((f, i) => tone(f, f, .12, .06, 'square', null, i * .25));
+}
+function endSki(force, msg) {
+  const S = ski;
+  if (!S) return;
+  ski = null; skiCool = true;
+  if (S.g) scene.remove(S.g);
+  P.vx = P.vy = P.vz = 0; st.fallY = null;
+  if (force) return;
+  if (S.mode === 'lift') {
+    if (S.s >= SKI_LEN) { P.x = SKI_LX - 1.5; P.z = SKI_ZT - 6.5; P.y = SKI_TOPY + 1; P.yaw = Math.PI / 2; toast(msg || (lang === 'en' ? '🏔 The top of Whistler! Walk west to the red start pad and ski down' : '🏔 휘슬러 정상이에요! 서쪽 빨간 출발 발판에서 스키를 타고 내려가요'), 4000); }
+    else { P.x = SKI_LX - 6.5; P.z = SKI_ZB + 6.5; P.y = CITY_Y + 1; toast(lang === 'en' ? 'You got off the chairlift' : '리프트에서 내렸어요', 2000); }
+    return;
+  }
+  P.y = skiGround(Math.floor(P.x) + .5, Math.floor(P.z) + .5) + 1;
+  toast(msg || (lang === 'en' ? '⛷ Skis off' : '⛷ 스키를 벗었어요'), 2500);
+}
+function leaveSki() {
+  if (!ski) return;
+  if (ski.mode === 'lift' && ski.s > 6) { toast(lang === 'en' ? "We're up in the air! Wait for the top" : '공중이에요! 정상까지 기다려요', 2000); return; }
+  endSki(false);
+}
+const skiBest = () => { try { return +localStorage.getItem('blockwood-ski-best') || 0; } catch (e) { return 0; } };
+function rideSki(dt) {
+  const S = ski, en = lang === 'en';
+  if (dim !== 'o') { endSki(true); return; }
+  if (S.mode === 'lift') {
+    S.s += SKI_V * dt;
+    const p = skiLiftPt(S.s, -1);
+    S.g.position.set(p.x, p.y, p.z);
+    P.x = p.x; P.z = p.z + .15; P.y = p.y - 2.45 - EYE + 1.05; P.vx = P.vy = P.vz = 0; st.fallY = null;
+    if (S.s >= SKI_LEN) endSki(false);
+    return;
+  }
+  // skiing: gravity pulls you down the slope; the skis go where they point (the sideways part soon dies away)
+  S.t += dt;
+  const turn = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x, push = (keys.KeyW || keys.ArrowUp ? 1 : 0) + Math.max(0, joy.y), brake = (keys.KeyS || keys.ArrowDown ? 1 : 0) + Math.max(0, -joy.y);
+  P.yaw -= turn * 2.2 * dt;
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), e = .6;
+  const gx = (skiSurf(P.x + e, P.z) - skiSurf(P.x - e, P.z)) / (2 * e), gz = (skiSurf(P.x, P.z + e) - skiSurf(P.x, P.z - e)) / (2 * e), n = 1 + gx * gx + gz * gz;
+  S.vx -= 22 * gx / n * dt; S.vz -= 22 * gz / n * dt;
+  let va = S.vx * fx + S.vz * fz, sx = S.vx - va * fx, sz = S.vz - va * fz;
+  const k = Math.exp(-(brake ? 9 : 5) * dt); sx *= k; sz *= k;
+  va -= Math.sign(va) * Math.min(Math.abs(va), (.4 + .012 * va * va + brake * 9 + (skiVillage(P.x, P.z) ? 4 : 0)) * dt); // the flat village snow slows you down
+  if (push && va < 7) va += 7 * dt;
+  va = Math.max(-6, Math.min(30, va));
+  S.vx = va * fx + sx; S.vz = va * fz + sz;
+  const pz = P.z;
+  P.x += S.vx * dt; P.z += S.vz * dt;
+  if (!skiNear(P.x, P.z)) { P.x -= S.vx * dt; P.z -= S.vz * dt; endSki(false, en ? "⛷ That's the edge of the ski area. Skis off" : '⛷ 스키장 끝이에요. 스키를 벗었어요'); return; }
+  P.y = Math.max(skiSurf(P.x, P.z), skiWild(P.x, P.z) ? heightAt(Math.floor(P.x), Math.floor(P.z)) : -1) + 1.25;
+  P.vx = P.vy = P.vz = 0; st.fallY = null;
+  const sp = Math.hypot(S.vx, S.vz);
+  if (sp > 3 && Math.random() < dt * sp * .3) noise(.15, 'highpass', 2500, 1, .015 + sp * .001); // the swish of the snow
+  // bumping into a tree, a rock or a wall
+  const Tg = skiGround(Math.floor(P.x) + .5, Math.floor(P.z) + .5); // the snow under you, then what's above it
+  for (const y of [Tg + 1, Tg + 2]) {
+    const b = getBlock(Math.floor(P.x), y, Math.floor(P.z));
+    if (b !== AIR && b !== TORCH && !IS_WATER[b] && !BGROUP.wool.includes(b) && b !== WOOL) {
+      P.x -= S.vx * dt * 2; P.z -= S.vz * dt * 2;
+      noise(.3, 'lowpass', 400, 1, .4); shake = Math.max(shake, .5);
+      endSki(false, en ? '💥 Bonk! You crashed. Skis off' : '💥 쿵! 부딪혔어요. 스키를 벗었어요');
+      return;
+    }
+  }
+  // the slalom gates and the finish
+  const G = SKI_GATES[S.gi];
+  if (G && pz < G.z + .5 && P.z >= G.z + .5) {
+    S.gi++;
+    if (Math.abs(P.x - (G.x + .5)) < 3) { S.ok++; tone(880, 1320, .1, .05, 'sine'); }
+    else { S.miss++; tone(220, 180, .2, .06, 'square'); toast(en ? `❌ Missed gate ${S.gi}` : `❌ ${S.gi}번 깃발 문을 놓쳤어요`, 1200); }
+  }
+  if (S.fin === null && pz < SKI_FIN + .5 && P.z >= SKI_FIN + .5) {
+    S.fin = S.t;
+    const best = skiBest(), rec = S.miss === 0 && (!best || S.t < best), prize = S.ok * 5000 + (S.miss === 0 ? 20000 : 0);
+    if (rec) try { localStorage.setItem('blockwood-ski-best', S.t.toFixed(1)); } catch (e) {}
+    toast(en ? `🏁 Finish! ${S.t.toFixed(1)}s · gates ${S.ok}/${SKI_GATES.length}${rec ? ' · 🏆 Your best ever!' : best ? ` · best ${best}s` : ''}` : `🏁 결승선! ${S.t.toFixed(1)}초 · 깃발 문 ${S.ok}/${SKI_GATES.length}${rec ? ' · 🏆 최고 기록!' : best ? ` · 최고 ${best}초` : ''}`, 5000);
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .15, .07, 'triangle', null, i * .12));
+    if (prize) setTimeout(() => addWon(prize, en ? '🏅 Slalom prize' : '🏅 슬랄롬 상금'), 1500);
+  }
+  // stopping: at the bottom you take your skis off
+  S.still = sp < .8 ? S.still + dt : 0;
+  if (S.still > 1.2 && skiVillage(P.x, P.z)) endSki(false);
+}
+function skiAddr() {
+  if (ski && ski.mode === 'lift') return `  · 🚡 ${lang === 'en' ? 'Whistler chairlift' : '휘슬러 리프트'}`;
+  if (ski) return `  · ⛷ ${(ski.fin ?? ski.t).toFixed(1)}${lang === 'en' ? 's' : '초'} · 🚩 ${ski.ok}/${SKI_GATES.length} · ${Math.round(Math.hypot(ski.vx, ski.vz) * 3.6)} km/h`;
+  return null;
+}
+CMDS.ski = CMDS['스키'] = CMDS['스키장'] = CMDS.whistler = CMDS['휘슬러'] = a => {
+  if (ski) endSki(true);
+  const top = /top|정상|summit/.test(a || '');
+  if (top) { goTo(SKI.x + 3.5, SKI_TOPY + 1, SKI_START + .5); P.yaw = Math.PI; }
+  else { goTo(SKI_LX - 6.5, CITY_Y + 1, SKI_ZB + 6.5); P.yaw = 0; }
+  P.fly = false; skiCool = true;
+  return lang === 'en' ? (top ? '🏔 The top of Whistler! Step on the red pad to ski down' : `⛷ Whistler ski resort! Step on the yellow pad to ride the chairlift (${fmtWon(SKI_FARE)})`) : (top ? '🏔 휘슬러 정상이에요! 빨간 발판에 올라가면 스키 출발' : `⛷ 휘슬러 스키장이에요! 노란 발판에 올라가면 리프트를 타요 (${fmtWon(SKI_FARE)})`);
+};
+CMDS.tpSki = CMDS.tp;
+CMDS.tp = arg => {
+  const q = (arg || '').trim().toLowerCase().replace(/\s+/g, '');
+  if (/^(휘슬러|휘슬러스키장|스키장|whistler|skiresort|ski|스키)$/.test(q)) return CMDS.ski('');
+  if (/^(휘슬러정상|whistlersummit|whistlertop|스키장정상)$/.test(q)) return CMDS.ski('top');
+  return CMDS.tpSki(arg);
 };
 function foreignAddr(z0) {
   { const fm = fmAddr() || fhAddr(); if (fm) return fm; }
   if (z0 === 'sea') return `  · 🌊 ${seaName(P.x)}`;
   const K = COUNTRY[z0], C = CITIES.find(C => C.c === z0 && Math.hypot(P.x - C.x, P.z - C.z) < C.R * 1.6), L = FLM.find(L => Math.hypot(P.x - L.x, P.z - L.z) < Math.max(L.hu, L.hv) + 40);
-  const wall = z0 === 'cn' && Math.abs(P.z - wallZ(P.x)) < 40 ? (lang === 'en' ? 'Great Wall' : '만리장성') : null, fuji = z0 === 'jp' && Math.hypot(P.x - FUJI.x, P.z - FUJI.z) < FUJI.r + 40 ? (lang === 'en' ? 'Mt Fuji' : '후지산') : null;
+  const wall = z0 === 'cn' && Math.abs(P.z - wallZ(P.x)) < 40 ? (lang === 'en' ? 'Great Wall' : '만리장성') : null, fuji = z0 === 'jp' && Math.hypot(P.x - FUJI.x, P.z - FUJI.z) < FUJI.r + 40 ? (lang === 'en' ? 'Mt Fuji' : '후지산') : z0 === 'ca' && skiNear(P.x, P.z, 40) ? (lang === 'en' ? 'Whistler ski resort' : '휘슬러 스키장') : null;
   return `  · ${K.flag} ${lang === 'en' ? K.en : K.ko}${C ? ' ' + (lang === 'en' ? C.en : C.ko) : ''}${L ? ' · ' + (lang === 'en' ? L.en : L.ko) : wall ? ' · ' + wall : fuji ? ' · ' + fuji : ''}`;
 }
 let wasZone = null;
@@ -12096,7 +12402,7 @@ function fmFind(q) {
 }
 function tpFStation(b) {
   const {L, i} = b, a = L.S[i] + 6, c = L.c + 5.5;
-  if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true);
+  if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true);
   goTo(L.axis === 'x' ? a : c, L.F + 2, L.axis === 'x' ? c : a); P.fly = false;
   return lang === 'en' ? `Whoosh! ${L.st[i][2]} station (${L.en}, ${L.C.en})` : `${L.st[i][0]}역 ${L.st[i][1]}에 왔어요! (${L.C.ko} ${L.ko})`;
 }
@@ -12142,7 +12448,7 @@ CMDS.flight = CMDS.ticket = CMDS['비행기'] = CMDS['항공권'] = a => {
   const to = airportByName(a);
   if (!to) return `There are no flights to "${a}". Type /flight to see where you can go`;
   if (to === here) return `You're already at ${apName(here)}`;
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   if (!payFare(fareOf(here, to), `✈ ${flightNo(here, to)} → ${apName(to)}`)) return null;
   const liv = livOf(to.liv ? to : here), g = makeAirliner(liv); scene.add(g);
   flight = {from: here, to, t: 0, g, said: {}}; P.fly = false; held = null; $('#bExit').hidden = true; P.yaw = -Math.PI / 2 + .5; P.pitch = -.1; // facing forward, out of the left windows
@@ -12774,7 +13080,7 @@ function addTransferDoors(grp, cur, key, slots, place) {
 let xferT = 0, xferCool = 0;
 function updateTransfers(dt) {
   xferCool -= dt;
-  if ((xferT -= dt) > 0 || xferCool > 0 || dim !== 'o' || driving || passenger || subRide || ktxRide || fhRide || voyage || flight || coach || riding) return;
+  if ((xferT -= dt) > 0 || xferCool > 0 || dim !== 'o' || driving || passenger || subRide || ktxRide || fhRide || voyage || ski || flight || coach || riding) return;
   xferT = .15;
   for (const m of [subSigns, ktxSigns]) for (const g of m.values()) if (g && g.userData.doors) for (const d of g.userData.doors)
     if (Math.abs(P.x - d.x) < .9 && Math.abs(P.z - d.z) < .9 && Math.abs(P.y - d.y) < 1.5) { xferCool = 2; goTransfer(d.t, d.key); return; }
@@ -12933,7 +13239,7 @@ function startTrainJob(q) {
     let dir = -Math.sin(P.yaw) >= 0 ? 1 : -1; if (!hsrIn(L, idx + dir)) dir = -dir;
     T = {L, dir, idx, ...TRAIN_SPEC[{ktxh: 'ktx', ktxg: 'ktx', srth: 'srt'}[L.key] || L.key], title: lineLabel({kind: 'hsr', L}), at: i => hsrPos(L, i), name: i => hsrName(L, i), ...makeKTX(L, dir)};
   }
-  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   P.fly = false; held = null;
   scene.add(T.g);
   job = {kind: 'train', ...T, a: T.at(T.idx), v: 0, next: T.idx + T.dir, dwell: 5, stops: 0, earned: 0, open: null, x: 0, z: 0, y: 0, label: '', infoT: 0, rumT: 0};
@@ -13202,7 +13508,7 @@ const taxiFare = d => 4800 + 100 * Math.floor(Math.max(0, d - 1600) / 131);
 CMDS.taxi = CMDS['택시'] = a => {
   if (taxiRide) return `🚕 You're already in a taxi to ${taxiRide.dest}`;
   if (dim !== 'o') return 'Taxis drive in the big world';
-  if (driving || passenger || subRide || ktxRide || fhRide || voyage || flight || coach || riding) return 'Get out first, then call a taxi';
+  if (driving || passenger || subRide || ktxRide || fhRide || voyage || ski || flight || coach || riding) return 'Get out first, then call a taxi';
   if (!(a || '').trim()) return 'Where to? Like /taxi 강남역, /taxi school, /taxi maple xi or /taxi 300 -120';
   const dst = taxiDest(a);
   if (!dst) return `The taxi doesn't know "${a}". Try a station, school, mart, park, apartment, maple xi, home or X Z`;
@@ -13423,10 +13729,11 @@ function loop(now) {
     else if (fRide && !dead) rideFTrain(dt);
     else if (fhRide && !dead) rideFH(dt);
     else if (voyage && !dead) rideVoyage(dt);
+    else if (ski && !dead) rideSki(dt);
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();
-    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateForeignTraffic(dt); updateFMetro(dt); updateFH(dt); updatePorts(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
+    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateForeignTraffic(dt); updateFMetro(dt); updateFH(dt); updatePorts(dt); updateSki(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     { // Korea's street grid (its cars, people, trains and signs) goes away when you're abroad or out at sea
       const d0 = dim; if (dim === 'o' && zoneAt(P.x, P.z) !== 'kr') dim = 'abroad';
       try { updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateLandmarkSigns(dt); updateRiverSigns(dt); updateCruise(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); updateTraffic(dt); updatePeds(dt); } finally { dim = d0; }
