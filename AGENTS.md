@@ -1,0 +1,26 @@
+# AGENTS.md
+
+가족이 만든 웹 게임·앱 모음. **unimai.net**(GitHub Pages)에서 서비스된다.
+지난 작업 기록과 앱 현황은 [`docs/HANDOFF.md`](docs/HANDOFF.md).
+
+## 배포
+
+- `main`이 곧 사이트다. `main`에 들어가면 1~2분 뒤 unimai.net에 반영된다.
+- `codex/`로 시작하는 브랜치의 PR은 `.github/workflows/auto-merge.yml`이 자동으로 `main`에 합친다(squash).
+- 첫 화면은 `index.html`, 게임 목록은 그 안의 `GAMES` 배열. 새 게임을 만들면 여기에 등록한다.
+
+## 원칙
+
+- **빌드 없음.** 앱은 HTML 파일(필요하면 같은 폴더의 JS·이미지)로만 돈다. 외부 라이브러리는 CDN으로 쓴다.
+- Codex 환경의 인터넷은 허용목록 방식이다(목록: `docs/HANDOFF.md`). 새 외부 주소가 필요하면 먼저 알린다.
+- `blockwood/index.html`(약 1MB)과 `scr/index.html`(약 0.5MB)은 통째로 다시 쓰지 말고 필요한 부분만 고친다.
+- 커밋 메시지: `<게임 이름>: <무엇을>` (예: `Blockwood: taxis with friends in multiplayer`). 기능이 바뀌면 그 게임의 `README.md`도 고친다.
+
+## Firebase
+
+모든 앱이 Firebase 프로젝트 `unimai-game-hub`의 Realtime Database 하나를 같이 쓴다.
+전체 보안 규칙은 `firebase-rules.json` 한 파일이고, 콘솔에서 사람이 직접 게시한다(`FIREBASE.md`).
+
+## 검증
+
+[`.agents/skills/verify/SKILL.md`](.agents/skills/verify/SKILL.md) — 헤드리스 Chromium으로 페이지를 열어 확인한다.

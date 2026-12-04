@@ -1,0 +1,41 @@
+# Codex가 만든 PR을 바로 main에 합친다 (아이가 "Create PR"만 누르면 사이트에 반영되도록).
+# 대상: 이 저장소 안의 `codex/`로 시작하는 브랜치에서 온 PR. 이 저장소에 브랜치를 만들 수 있는
+# 사람(쓰기 권한자)만 해당되므로, 포크에서 온 PR은 합치지 않는다.
+# PR의 코드를 체크아웃하거나 실행하지 않는다.
+name: Auto-merge Codex PRs
+
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review, synchronize]
+
+permissions:
+  contents: write
+  pull-requests: write
+  pages: write
+
+concurrency:
+  group: auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'codex/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge into main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: gh pr merge "$PR" --repo "$REPO" --squash --delete-branch
+
+      # Actions가 만든 커밋은 Pages 배포를 일으키지 않을 수 있어서 배포를 직접 요청한다.
+      - name: Request GitHub Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: gh api -X POST "repos/$REPO/pages/builds" || echo "Pages build request failed (the push may still have triggered a build)"

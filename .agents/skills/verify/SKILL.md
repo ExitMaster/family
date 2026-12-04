@@ -1,43 +1,48 @@
 ---
 name: verify
-description: 이 리포의 단일 파일 HTML 앱(index.html, routine.html, timer.html, pet.html, jump/, bunny/)을 헤드리스 Chromium으로 구동해 검증하는 방법
+description: 이 리포의 빌드 없는 HTML 앱(timer.html, pet.html, capybara.html, jump/, bunny/, blockwood/ 등)을 헤드리스 Chromium으로 열어 검증하는 방법
 ---
 
 # 검증 방법
 
-이 리포의 앱은 전부 빌드 없는 단일 HTML 파일이다. 서버 불필요 — `file://` URL로 바로 연다.
+이 리포의 앱은 전부 빌드 없는 HTML 파일이다. 서버 불필요 — `file://` URL로 바로 연다.
+Firebase를 쓰는 앱(jump, bunny, blockwood, scr, obby, trip)은 아래 "온라인 멀티플레이" 절 참고.
 
-예외: `jump/index.html`과 `bunny/index.html`은 Firebase에 붙는 온라인 멀티플레이라
-`file://`만으로는 검증되지 않는다. 아래 "온라인 멀티플레이" 절 참고.
+## 구동
 
-## 구동 (원격 실행 환경 기준)
-
-전역 Playwright(`/opt/node22/lib/node_modules/playwright`) + 사전 설치 Chromium 사용. `playwright install` 금지.
+Playwright와 Chromium은 환경 설정 스크립트(`scripts/codex-setup.sh`)가 설치한다.
+`require('playwright')`가 안 되면 `export NODE_PATH="$(npm root -g)"` 후 다시 실행.
+명령은 리포 루트에서 실행한다.
 
 ```js
-const { chromium } = require('/opt/node22/lib/node_modules/playwright');
-const browser = await chromium.launch({
-  executablePath: '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'
-});
+const path = require('path');
+const { chromium } = require('playwright');
+const ROOT = process.cwd();                     // 리포 루트
+const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 844, height: 390 } }); // 폰 가로 = TV 미러링
-await page.goto('file:///home/user/family/timer.html');
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+await page.goto('file://' + path.join(ROOT, 'timer.html'));
 ```
 
-- 버전이 바뀌면 `ls /opt/pw-browsers/`로 headless_shell 경로 확인.
-- Google Fonts 요청이 `ERR_CONNECTION_RESET`으로 실패하는 콘솔 에러는 샌드박스 네트워크 차단 때문 — 무시 (폰트 폴백으로 동작).
+- 최소 검증: 바꾼 페이지를 열어 `pageerror`가 없는지 보고, 가로·세로 스크린샷을 한 장씩 찍어 눈으로 확인한다.
+- 외부 주소는 Codex 환경 허용목록에 있는 것만 열린다(목록: `docs/HANDOFF.md`). 다른 주소가 막혀서 생긴 콘솔 에러는 그 사실을 보고하고 넘어간다.
 
 ## 구동해볼 플로우
 
 - **timer.html**: 시작 🚀 → +10분 칩 → 다음 → 할 일 선택 → 시작 → `#remainBig` 카운트다운 확인 → 새로고침 후 세션 복원 확인. 시간 의존 상태(임박/완료)는 `page.evaluate`로 `ST.session.targetAt`을 조작한 뒤 `save(); lastUrg=null; render();`. `confirm`/`alert`은 `page.once('dialog', ...)`로 처리.
-- **index.html**(카피바라): 상태는 localStorage `capy-v2-state`.
+- **capybara.html**(카피바라 숙제 탐험대): 상태는 localStorage `capy-v2-state`.
 - **pet.html**(픽셀 펫): 종류 카드 클릭 → `#go` → `#nm` 입력 → `#ok` → `#cv`를 15번 클릭해 부화 → `#bFeed`/`#bPlay`/`#bWash`/`#bSleep`/`#bPoop`. 상태는 localStorage `family-pet-v1`이고 `ST`·`tick()`·`checkGrow()`가 전역이라 `page.evaluate`로 바로 조작된다. 오프라인 경과는 `ST.pet.lastTick`을 과거로 돌린 뒤 `tick()`. 스프라이트는 모든 행이 정확히 16칸이어야 하니 `SPR_BABY`/`SPR_ADULT` 행 길이를 확인할 것. 여러 탭을 동시에 열면 1초 타이머가 서로 localStorage를 덮어쓰므로 **검증은 컨텍스트 하나에 페이지 하나**로.
 - **jump/local.html**: 칩으로 플레이어 선택 → Start race → `runners` 길이·점수 확인.
 - 가로(844×390)와 세로(390×844) 두 뷰포트 모두 스크린샷.
 
-## 온라인 멀티플레이 (jump/index.html, bunny/index.html)
+## 온라인 멀티플레이 (Firebase를 쓰는 앱)
 
-이 환경은 네트워크 정책상 `www.gstatic.com`(Firebase SDK)과 Firebase 서버에
-접속할 수 없다. 실서버 검증은 불가능하므로 **가짜 Firebase를 주입해서** 검증한다.
+두 가지 방법이 있다.
+
+1. **실서버**: Codex 환경은 Firebase 실서버(`unimai-game-hub`)에 접속할 수 있다.
+2. **가짜 Firebase**: 여러 명이 동시에 하는 상황을 깔끔하게 재현하거나 실서버를
+   어지럽히고 싶지 않을 때 쓴다. 아래 방법.
 
 `fakedb.js`(이 폴더)가 인메모리 RTDB + 익명 로그인 스텁을 제공한다.
 `page.route`로 `**/firebasejs/**` 요청을 가로채 스텁 ES 모듈을 돌려주고,
@@ -45,7 +50,7 @@ await page.goto('file:///home/user/family/timer.html');
 여러 개 띄우면 실제 다인 경주를 재현할 수 있다.
 
 ```js
-const fake = require('/home/user/family/.claude/skills/verify/fakedb');
+const fake = require(path.join(process.cwd(), '.agents/skills/verify/fakedb'));
 await fake.install(page);          // page.goto 전에 호출
 ```
 
