@@ -423,6 +423,9 @@ build on it, fly over it. The world saves in the browser.
   tap) one to get on; each stretch costs the real fare difference (도쿄 → 신오사카 ₩135,000 in all), paid as the train
   leaves a station, and Shift gets off at a station. Stations out in the country have a square at street level with
   stairs up to the platforms. `/tp 나고야`, `/tp 교토`, `/tp 신오사카역`, or `/shinkansen` for the nearest station.
+  China's **징후 고속철도 (Beijing–Shanghai high-speed railway)** runs the same way from **베이징남** through
+  **톈진남**, **지난서** and **난징남** to **상하이훙차오**, with white red-striped **Fuxing (푸싱호)** trains that keep right
+  and go even faster, about 340 km/h (베이징남 → 상하이훙차오 ₩106,000). `/tp 베이징남`, `/tp 난징남`, or `/고속철`.
 - **The 한강 (Han River)** runs east–west across 서울 between 압구정 and 옥수, from **팔당댐** in the east all the way
   west into 서해. Every road crosses it on a bridge, named like the real ones from west to east (일산대교 … 양화대교,
   마포대교, 한강대교, 반포대교, 한남대교, **동호대교** where 3호선 crosses, 성수대교, 잠실대교, 올림픽대교 … 팔당대교),
