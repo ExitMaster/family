@@ -606,5 +606,3 @@ family Firebase database under `rooms/{CODE}/blockwood`, so no rule changes are 
 Everything is kept in `localStorage` under `blockwood.save.v1`: the seed, every block you
 changed, your position, fly mode, time of day, game mode, both inventories, health, food, spawn point, view distance and sound setting. It saves every few
 seconds while you build and whenever you pause or leave the page.
-
-테스트
