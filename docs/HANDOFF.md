@@ -15,8 +15,10 @@
 ## 새 작업 방식 (Codex)
 
 - Codex 환경 이름: **Inu** (저장소 `ExitMaster/family`).
-- 아이가 Codex에 요청 → "Create PR" → `.github/workflows/auto-merge.yml`이 `codex/` 브랜치의 PR을
-  `main`에 자동으로 합침(squash) → GitHub Pages가 unimai.net에 배포.
+- 아이가 Codex 앱에 요청 → "Commit & push" → 변경이 `work` 브랜치로 올라감 →
+  `.github/workflows/auto-merge.yml`이 `main`에 합치고 `work`를 지움 → GitHub Pages가 unimai.net에 배포.
+  (Codex가 `codex/` 브랜치로 PR을 만드는 경우에도 자동으로 합친다.)
+  자동으로 못 합치면(겹치는 변경) GitHub의 Actions 탭에 빨간 실패가 남고 `work` 브랜치는 그대로 남는다.
 - 설정 스크립트 칸: `bash scripts/codex-setup.sh` (Playwright + Chromium 설치).
 - 환경 변수·시크릿: 없음. Firebase 설정값은 공개용이며 각 HTML 안에 있다.
 
@@ -64,14 +66,17 @@
 
 | 브랜치 | 내용 | 비고 |
 |---|---|---|
-| `family` | 가족 공동 기록 앱 "꿍스" (`dalkkung-family-app/`) | 이 사이트와 별개 앱. 별도 Firebase 프로젝트·호스팅으로 배포. 아이 작업 대상 아님 |
-| `claude/new-session-8m14qv` | 위 `family` + 2커밋 (자동배포 규칙, 폼 초기화 버그 수정, `.gitignore`) | `family`를 포함하는 최신판 |
 | `cardpick-v1.5` | 카드픽 v1.5: 학원비 월별 최적화, 카드 이미지 동기화 (8커밋) | `cardpick/index.html`, `service-worker.js` 충돌 |
 | `claude/nice-galileo-xkohxu` | 카피바라 숙제 앱 사용성 수정 (입력창 새로고침, 친밀도 깜빡임, PIN 무단 변경) | 당시 `index.html` 대상 → 지금은 `capybara.html`에 옮겨 적용해야 함 |
 | `claude/html-game-review-eftypn` | 토끼 점프 버전 경고, README의 Firebase 규칙 안내 수정 | `bunny/README.md` 충돌 |
 | `claude/anthropic-eli5-skill-install-ow9xco` | Claude용 eli5 스킬 | Claude 전용 |
 | `claude/web-design-skill-install-cizwsc` | Claude용 웹 디자인 스킬 2개 | Claude 전용. Codex에서 쓰려면 `.agents/skills/`로 옮겨야 함 |
 | `claude/patt-pocock-wayfinder-skill-1fnizp` | Claude용 wayfinder 스킬, `CLAUDE.md` | Claude 전용 |
+
+### 버린 것
+
+- 가족 공동 기록 앱 "꿍스" (`dalkkung-family-app/`): 더 이상 쓰지 않아 버리기로 함 (2026-12-04).
+  브랜치 `family`(마지막 커밋 `eef2676`)와 `claude/new-session-8m14qv`(`4b02adb`)에 있었다.
 
 ## 지워도 되는 브랜치
 
