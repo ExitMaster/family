@@ -8399,9 +8399,10 @@ function updateParks(dt) {
       const key = X + '_' + Z + lang; want.add(key);
       if (!parks.has(key)) parks.set(key, makePark(k, X, Z));
     }
+    if ((dim === 'o' || dim === 'abroad') && wonderNear(700)) { const key = 'wonder' + lang; want.add(key); if (!parks.has(key)) parks.set(key, makePark('wonder', WL.x0 + 119, WL.z0 + 119)); } // 블록우드 원더랜드 in Japan
     for (const [key, pk] of parks) if (!want.has(key) && !(parkRide && pk.rides.includes(parkRide.o))) { scene.remove(pk.g); parks.delete(key); }
   }
-  const t = serverNow() / 1000, free = dim === 'o' && !riding && !driving && !passenger && !subRide && !ktxRide && !fhRide && !voyage && !ski && !flight && !coach && !parkRide && !(job && job.kind === 'train') && !dead;
+  const t = serverNow() / 1000, free = (dim === 'o' || dim === 'abroad') && !riding && !driving && !passenger && !subRide && !ktxRide && !fhRide && !voyage && !ski && !flight && !coach && !parkRide && !(job && job.kind === 'train') && !dead;
   for (const pk of parks.values()) for (const o of pk.rides) {
     if (!(parkRide && parkRide.o === o)) o.idle(t, dt);
     const d = Math.hypot(P.x - o.px, P.z - o.pz);
@@ -11447,7 +11448,7 @@ function fhGo(L) {
   return tpFH({L, i});
 }
 // no countryside villages in the cities, on 후지산 or across the Great Wall
-const foreignBusy = (x, z) => zoneAt(x, z) !== 'kr' && (CITIES.some(C => Math.abs(x - C.x) <= C.R + 40 && Math.abs(z - C.z) <= C.R + 40) || Math.hypot(x - FUJI.x, z - FUJI.z) < FUJI.r + 40 || (x > -62100 && x < -42400 && Math.abs(z - wallZ(x)) < 50) || !!airportAt(x, z, 40) || fhNear(x, z, 40) || skiNear(x, z, 80));
+const foreignBusy = (x, z) => zoneAt(x, z) !== 'kr' && (CITIES.some(C => Math.abs(x - C.x) <= C.R + 40 && Math.abs(z - C.z) <= C.R + 40) || Math.hypot(x - FUJI.x, z - FUJI.z) < FUJI.r + 40 || (x > -62100 && x < -42400 && Math.abs(z - wallZ(x)) < 50) || !!airportAt(x, z, 40) || fhNear(x, z, 40) || skiNear(x, z, 80) || !!flmAt(x, z, 60));
 function buildForeign(cx, cz, inC, set, at, fillUnder) {
   const ox = cx * CS, oz = cz * CS;
   for (let x = ox; x < ox + CS; x++) for (let z = oz; z < oz + CS; z++) {
@@ -12062,6 +12063,86 @@ CMDS.tp = arg => {
   if (/^(휘슬러|휘슬러스키장|스키장|whistler|skiresort|ski|스키)$/.test(q)) return CMDS.ski('');
   if (/^(휘슬러정상|whistlersummit|whistlertop|스키장정상)$/.test(q)) return CMDS.ski('top');
   return CMDS.tpSki(arg);
+};
+/* ---------- 블록우드 원더랜드 (Blockwood Wonderland), a theme park in Japan ---------- */
+// Out past 도쿄's south-east corner is a big theme park of our own. Walk in under the gate and up the cherry-tree main
+// street to the Wonder Castle (white walls, purple roofs and gold tips, with a moat and a bridge). Round it: the Dragon
+// Coaster (a long lift hill and a big drop), the Sky Wheel, the Sky Drop, a pirate ship and a carousel. The first ride
+// buys a day pass (₩79,000). At night there are fireworks over the castle, or say /fireworks any time you're there.
+// /tp 원더랜드, /wonderland.
+const WL = {x0: 59200, z0: 27000};                          // its north-west corner; u and v go from 0 to 200 from there
+PARKS.wonder = {ko: '블록우드 원더랜드', en: 'Blockwood Wonderland', pass: 79000, gate: [100, 199], al: [], rides: [
+  {t: 'coaster', ko: '드래곤 코스터', en: 'Dragon Coaster', pad: [166, 189], pts: [[165, 186, 1.5], [148, 186, 2], [134, 182, 6], [127, 170, 14], [126, 145, 28], [126, 118, 42], [127, 100, 48], [132, 88, 46],
+    [140, 80, 30], [150, 72, 8], [160, 62, 4], [166, 48, 18], [164, 32, 26], [172, 20, 22], [186, 16, 12], [194, 28, 6], [194, 46, 16], [192, 62, 6], [194, 80, 18], [192, 98, 7],
+    [186, 114, 14], [190, 130, 5], [194, 148, 12], [190, 166, 6], [180, 180, 3]]},
+  {t: 'wheel', u: 38, v: 155, R: 26, ko: '스카이 휠', en: 'Sky Wheel'},
+  {t: 'drop', u: 30, v: 40, h: 72, ko: '스카이 드롭', en: 'Sky Drop'},
+  {t: 'viking', u: 40, v: 100, ko: '해적선', en: 'Pirate Ship'},
+  {t: 'carousel', u: 75, v: 135, ko: '회전목마', en: 'Carousel'}]};
+PARK_GROUND.wonder = (u, v, put) => {
+  const street = Math.abs(u - 100) <= 6 && v > 80;
+  put(0, street ? (Math.abs(u - 100) === 6 ? B2.quartz : (u + v) % 6 < 3 ? B2.terracotta : B2.red_sandstone) : ((u >> 3) + (v >> 3)) % 2 ? B2.smooth_stone : B2.quartz);
+  // the hedge all round, with the way in at the gate
+  if ((u === 0 || u === 200 || v === 0 || (v === 200 && Math.abs(u - 100) > 6))) { put(0, GRASS); put(1, LEAVES); put(2, LEAVES); return; }
+  // the moat round the castle, with a bridge over it, and lawns on the castle's island
+  const q = ((u - 100) / 30) ** 2 + ((v - 60) / 22) ** 2;
+  if (q <= 1 && q > .7) {
+    if (Math.abs(u - 100) <= 2 && v > 60) { put(0, B2.spruce_planks); if (Math.abs(u - 100) === 2) put(1, B2.spruce_log); }
+    else { put(0, WATERB); put(-1, WATERB); put(-2, WATERB); }
+  } else if (q <= .7 && !(Math.abs(u - 100) <= 2 && v > 60)) put(0, GRASS);
+  castleCol(u, v, put, 100, 60, 16, 10, B2.quartz, B2.magenta_wool, 3.5, 24, 6, 40);
+  // cherry trees and lamps down the main street
+  for (const tu of [92, 108]) {
+    const tv = 12 * Math.floor(v / 12) + 6, d = Math.hypot(u - tu, v - tv);
+    if (tv < 90 || tv > 194 || d > 3.2) continue;
+    if (d < .5) for (let h = 1; h <= 4; h++) put(h, B2.cherry_log);
+    for (let h = d < .5 ? 5 : 4; h <= 7; h++) if (d <= 3.2 - Math.abs(h - 5.5) * .8) put(h, B2.cherry_leaves);
+  }
+  if (v > 90 && v < 194 && (u === 93 || u === 107) && v % 12 === 0) { for (let h = 1; h <= 3; h++) put(h, B2.iron_block); put(4, B2.lamp); }
+};
+FLM.push({k: 'wonderland', al: [], ko: '블록우드 원더랜드', en: 'Blockwood Wonderland', x: WL.x0 + 100, z: WL.z0 + 100, hu: 100, hv: 100, col(u, v, put) { parkCol('wonder', u + 100, v + 100, put); }});
+const wonderNear = r => dim !== 'n' && dim !== 'e' && Math.abs(P.x - (WL.x0 + 100)) < r && Math.abs(P.z - (WL.z0 + 100)) < r;
+// fireworks over the castle: at night by themselves, or now with /fireworks
+const fwBursts = [];
+let fwT = 0, fwShow = 0;
+function updateFireworks(dt) {
+  if (fwShow > 0) fwShow -= dt;
+  const on = dim === 'o' && wonderNear(900) && (dayAmt < .3 || fwShow > 0);
+  if (on && (fwT -= dt) <= 0) {
+    fwT = .35 + Math.random() * .9;
+    const n = 140, pos = new Float32Array(n * 3), vel = [], c = [0xff4d6d, 0xffd23f, 0x4dd0ff, 0x7cff6b, 0xd77bff, 0xffffff, 0xff8c1a][Math.floor(Math.random() * 7)];
+    const cx = WL.x0 + 100.5 + (Math.random() - .5) * 80, cy = CITY_Y + 75 + Math.random() * 40, cz = WL.z0 + 60.5 + (Math.random() - .5) * 40, sp = 16 + Math.random() * 12;
+    for (let i = 0; i < n; i++) { const a = Math.random() * 2 * Math.PI, b = Math.acos(2 * Math.random() - 1); vel.push([sp * Math.sin(b) * Math.cos(a), sp * Math.cos(b), sp * Math.sin(b) * Math.sin(a)]); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({color: c, size: 2.6, transparent: true, fog: false, depthWrite: false}));
+    pts.frustumCulled = false; scene.add(pts);
+    fwBursts.push({pts, vel, c: [cx, cy, cz], t: 0});
+    const d = Math.hypot(P.x - cx, P.y - cy, P.z - cz), vol = Math.max(.02, .5 - d / 1500);
+    setTimeout(() => noise(.9, 'lowpass', 240, 1, vol), Math.min(2500, d / .34)); // the boom comes after the flash
+  }
+  for (let k = fwBursts.length - 1; k >= 0; k--) {
+    const B = fwBursts[k]; B.t += dt;
+    if (B.t > 2.4 || dim !== 'o') { scene.remove(B.pts); B.pts.geometry.dispose(); B.pts.material.dispose(); fwBursts.splice(k, 1); continue; }
+    const a = B.pts.geometry.attributes.position, f = 1 - Math.exp(-2.2 * B.t);
+    B.vel.forEach((v, i) => { a.array[i * 3] = B.c[0] + v[0] * f / 2.2; a.array[i * 3 + 1] = B.c[1] + v[1] * f / 2.2 - 3 * B.t * B.t; a.array[i * 3 + 2] = B.c[2] + v[2] * f / 2.2; });
+    a.needsUpdate = true; B.pts.material.opacity = Math.max(0, 1 - (B.t / 2.4) ** 2);
+  }
+}
+CMDS.fireworks = CMDS['불꽃놀이'] = CMDS['폭죽'] = () => {
+  if (!(dim === 'o' && wonderNear(900))) return lang === 'en' ? '🎆 The fireworks are at Blockwood Wonderland in Japan: /tp wonderland' : '🎆 불꽃놀이는 일본 블록우드 원더랜드에서 해요: /tp 원더랜드';
+  fwShow = 30; fwT = 0;
+  return lang === 'en' ? '🎆 Fireworks over the Wonder Castle!' : '🎆 원더 캐슬 위로 불꽃놀이!';
+};
+CMDS.wonderland = CMDS['원더랜드'] = () => {
+  if (parkRide) parkRide = null;
+  goTo(WL.x0 + 100.5, CITY_Y + 1, WL.z0 + 203.5); P.fly = false; P.yaw = 0;
+  return lang === 'en' ? `🏰 Blockwood Wonderland! Walk onto a ride's yellow pad to ride (day pass ${fmtWon(PARKS.wonder.pass)}). Fireworks at night, or /fireworks` : `🏰 블록우드 원더랜드에 왔어요! 놀이기구 앞 노란 발판에 올라가면 타요 (자유이용권 ${fmtWon(PARKS.wonder.pass)}). 밤에는 불꽃놀이, 아니면 /불꽃놀이`;
+};
+CMDS.tpWonder = CMDS.tp;
+CMDS.tp = arg => {
+  const q = (arg || '').trim().toLowerCase().replace(/\s+/g, '');
+  if (/^(원더랜드|블록우드원더랜드|wonderland|blockwoodwonderland|테마파크|themepark|원더캐슬|wondercastle)$/.test(q)) return CMDS.wonderland();
+  return CMDS.tpWonder(arg);
 };
 function foreignAddr(z0) {
   { const fm = fmAddr() || fhAddr(); if (fm) return fm; }
@@ -13733,7 +13814,7 @@ function loop(now) {
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();
-    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateForeignTraffic(dt); updateFMetro(dt); updateFH(dt); updatePorts(dt); updateSki(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
+    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateForeignTraffic(dt); updateFMetro(dt); updateFH(dt); updatePorts(dt); updateSki(dt); updateFireworks(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     { // Korea's street grid (its cars, people, trains and signs) goes away when you're abroad or out at sea
       const d0 = dim; if (dim === 'o' && zoneAt(P.x, P.z) !== 'kr') dim = 'abroad';
       try { updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateLandmarkSigns(dt); updateRiverSigns(dt); updateCruise(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); updateTraffic(dt); updatePeds(dt); } finally { dim = d0; }

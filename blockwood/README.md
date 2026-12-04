@@ -447,6 +447,12 @@ build on it, fly over it. The world saves in the browser.
   brakes, **A D** (or the mouse) turn. Ski through the 12 red and blue **slalom gates** (₩5,000 each, ₩20,000 more for
   a clean run) to the finish arch, and mind the snowy spruce trees, because bumping into one ends your run. Your best
   clean time is kept. `/ski`, `/ski top`, `/tp 휘슬러`.
+- **🏰 블록우드 원더랜드 (Blockwood Wonderland)**: our own theme park in Japan, just past 도쿄's south-east corner. Walk in
+  under the pink gate and up the main street of cherry trees and lamps to the **Wonder Castle**: white walls, purple
+  roofs with gold tips, a moat and a bridge. Round it are the **Dragon Coaster** (a long lift hill 48 blocks up and a
+  big drop), the **Sky Wheel** Ferris wheel, the 72-block **Sky Drop**, a pirate ship and a carousel. Walk onto a ride's
+  yellow pad to ride; the first ride buys a day pass (₩79,000). At night there are **fireworks** over the castle, or
+  type `/fireworks` (`/불꽃놀이`) any time you're there. `/tp 원더랜드`, `/wonderland`.
 - **The 한강 (Han River)** runs east–west across 서울 between 압구정 and 옥수, from **팔당댐** in the east all the way
   west into 서해. Every road crosses it on a bridge, named like the real ones from west to east (일산대교 … 양화대교,
   마포대교, 한강대교, 반포대교, 한남대교, **동호대교** where 3호선 crosses, 성수대교, 잠실대교, 올림픽대교 … 팔당대교),
