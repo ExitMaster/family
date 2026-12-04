@@ -352,10 +352,13 @@ build on it, fly over it. The world saves in the browser.
   (₩69,000), 김포 (₩62,000) and 제주 (₩55,000); `/tp 김해공항`. `/job pilot` from 김해 pays ₩450,000.
 - **KTX (고속열차)**: an elevated high-speed line runs east–west across the world at z = 360, over the roads and
   highways, through the hills and over the sea, with a station every 1024 blocks — 서울, 광명, 천안아산, 오송, 대전,
-  김천구미, 동대구, 신경주, 울산, 부산 (then round again). Each has platforms under a canopy and stairs down to the street.
+  김천구미, 동대구, 신경주, 울산, 부산. Each has platforms under a canopy and stairs down to the street.
   White-and-blue KTX-산천 trains run on a timetable at up to about 300 km/h; right-click one on the platform to ride.
   Each stretch costs the real fare difference (서울→부산 ₩59,800 in all), paid as the train leaves a station.
   `/tp ktx 서울` (or `/tp 대전`, `/tp 부산`) takes you to a KTX platform.
+  Every high-speed line (KTX, SRT, 호남선, 강릉선, ITX-청춘, AREX) runs once, from its first station to its 종착역, where
+  the track ends at red buffer stops. Trains wait at the 종착역 and everyone gets off; a train driver (`/job ktx`)
+  turns round there and drives back.
 - **SRT**: a second high-speed line at z = 872 from **수서**: 수서, 동탄, 평택지제, 천안아산, 오송, 대전, 김천구미, 동대구,
   신경주, 울산, 부산, with purple station signs and SRT trains (purple noses, gold stripe) at the real SRT fares
   (수서→부산 ₩52,600). `/tp 수서` or `/tp srt 부산` takes you to an SRT platform (`/tp ktx 부산` for the KTX one).

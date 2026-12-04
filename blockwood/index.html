@@ -7849,18 +7849,23 @@ const ktxStation = x => KTX_O + KTX_G * Math.round((x - KTX_O) / KTX_G);
 const hsrO = L => L.o ?? KTX_O; // where the line's station number 0 is
 // where station number i is: every 1024 blocks, unless the line says otherwise (L.gaps)
 function hsrPos(L, i) { const n = L.st.length, c = Math.floor(i / n), r = i - c * n; return hsrO(L) + c * L.cycle + L.pre[r]; }
-function hsrIdxNear(L, x) { const i0 = Math.round((x - hsrO(L)) / (L.cycle / L.st.length)); let best = i0; for (let i = i0 - 2; i <= i0 + 2; i++) if (Math.abs(hsrPos(L, i) - x) < Math.abs(hsrPos(L, best) - x)) best = i; return best; }
+function hsrIdxNear(L, x) { const i0 = Math.round((x - hsrO(L)) / (L.cycle / L.st.length)); let best = i0; for (let i = i0 - 2; i <= i0 + 2; i++) if (Math.abs(hsrPos(L, i) - x) < Math.abs(hsrPos(L, best) - x)) best = i; return Math.max(0, Math.min(L.st.length - 1, best)); }
+// each line runs once, from its first station to its last (종착역), where the track ends at a buffer stop
+const hsrIn = (L, i) => i >= 0 && i < L.st.length;
+const hsrEnds = L => [hsrPos(L, 0) - 34, hsrPos(L, L.st.length - 1) + 34];
 const hsrStation = (L, x) => hsrPos(L, hsrIdxNear(L, x));
-const hsrNearest = (L, i, x) => hsrO(L) + Math.round((x - hsrO(L) - L.pre[i]) / L.cycle) * L.cycle + L.pre[i]; // the nearest station number i
+const hsrNearest = (L, i, x) => hsrPos(L, i); // station number i (each line is there once)
 const ktxTrack = dir => dir > 0 ? 3 : -2;   // the middle of each track, across from the line
 const ktxPlat = dir => dir > 0 ? 6.5 : -5.5; // and of its platform
 function buildKTX(cx, cz, inC, set, fillUnder) {
   const ox = cx * CS, oz = cz * CS, Y = KTX_Y, N = KTX_Y - ROAD_Y; // N steps down to the street
   for (const L of HSR) {
     if (L.z + 10 < oz || L.z - 10 >= oz + CS) continue;
+    const [e0, e1] = hsrEnds(L);
     for (let x = ox; x < ox + CS; x++) {
       const S = hsrStation(L, x), dx = x - S, st = Math.abs(dx) <= 30, hw = st ? 9 : 5;
-      for (let w = -9; w <= 9; w++) {
+      if (x === e0 || x === e1) for (let w = -5; w <= 5; w++) if (inC(x, L.z + w)) { set(x, Y - 1, L.z + w, B2.smooth_stone); set(x, Y, L.z + w, B2.smooth_stone); set(x, Y + 1, L.z + w, B2.quartz); if (w && Math.abs(w) <= 4) set(x, Y + 2, L.z + w, B2.red_wool); fillUnder(x, Y - 1, L.z + w, H); }
+      for (let w = -9; w <= 9 && x > e0 && x < e1; w++) {
         const z = L.z + w, aw = Math.abs(w);
         if (!inC(x, z) || aw > hw) continue;
         set(x, Y - 1, z, B2.smooth_stone);
@@ -10717,7 +10722,7 @@ function updateKTX(dt) {
       const cyc = ktxAt(L, dir, 0, t).cyc, m0 = dir * hsrIdxNear(L, P.x);
       for (let m = m0 - 1; m <= m0 + 1; m++) {
         const j = m - cyc, k = L.key + dir + '_' + j, tr = ktxAt(L, dir, j, t);
-        if (Math.abs(tr.a - P.x) > 400) continue;
+        if (Math.abs(tr.a - P.x) > 400 || !hsrIn(L, tr.st) || (!tr.dwell && !hsrIn(L, tr.st + dir))) continue; // a train waits at its 종착역, then goes out of service
         want.add(k);
         let o = ktxTrains.get(k);
         if (!o) { o = {k, L, dir, j, ...makeKTX(L, dir)}; scene.add(o.g); ktxTrains.set(k, o); }
@@ -10737,7 +10742,7 @@ function updateKTX(dt) {
     ktxSignT = 1.5;
     const ws = new Set();
     if (dim === 'o') for (const L of HSR) if (Math.abs(P.z - L.z) < 300) for (let i = hsrIdxNear(L, P.x) - 1, S = hsrPos(L, i); i <= hsrIdxNear(L, P.x) + 1; i++, S = hsrPos(L, i)) {
-      if (Math.abs(S - P.x) > 400) continue;
+      if (Math.abs(S - P.x) > 400 || !hsrIn(L, i)) continue;
       const k = L.key + S + lang; ws.add(k);
       if (ktxSigns.has(k)) continue;
       const grp = new THREE.Group(), m = i, tex = hangulTex(`${lineLabel({kind: 'hsr', L})} ${hsrName(L, m)}`, L.sign, 768, 128);
@@ -10746,7 +10751,7 @@ function updateKTX(dt) {
         const s = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.4), new THREE.MeshBasicMaterial({map: tex, side: THREE.DoubleSide})); s.position.set(x, y, z); s.rotation.y = ry; grp.add(s);
       }
       for (const [dir, z, ry] of [[1, L.z + 8.96, Math.PI], [-1, L.z - 7.96, 0]]) { // which way each platform goes
-        const d = new THREE.Mesh(new THREE.PlaneGeometry(7, .6), new THREE.MeshBasicMaterial({map: ledTex(`${hsrDest(L, dir)} · ${lang === 'en' ? 'Next' : '다음'} ${hsrName(L, m + dir)}`)})); d.position.set(S, KTX_Y + 6.55, z); d.rotation.y = ry; grp.add(d);
+        const d = new THREE.Mesh(new THREE.PlaneGeometry(7, .6), new THREE.MeshBasicMaterial({map: ledTex(hsrIn(L, m + dir) ? `${hsrDest(L, dir)} · ${lang === 'en' ? 'Next' : '다음'} ${hsrName(L, m + dir)}` : (lang === 'en' ? 'Terminus · Not in service' : '종착역 · 타지 마세요'))})); d.position.set(S, KTX_Y + 6.55, z); d.rotation.y = ry; grp.add(d);
       }
       addTransferDoors(grp, L, xKey(L.st[hsrIdx(L, m)][0]), [10, -10, 27], dx => [[S + dx, KTX_Y + 2, L.z + 8.97, Math.PI, S + dx, L.z + 8.3], [S + dx, KTX_Y + 2, L.z - 7.97, 0, S + dx, L.z - 7.3]]);
       scene.add(grp); ktxSigns.set(k, grp);
@@ -10769,6 +10774,7 @@ function boardKTX() {
   if (!n) return false;
   const {o, tr} = n, L = o.L;
   if (!tr.dwell) { toast(`Wait for the ${L.label} to stop and open its doors`, 1600); return true; }
+  if (!hsrIn(L, tr.st + o.dir)) { toast(lang === 'en' ? 'This train ends here: take the one on the other platform' : '종착 열차예요. 반대편 승강장 열차를 타세요', 2200); return true; }
   ktxRide = {k: o.k, L, off: Math.max(-KTX_L / 2 + 5, Math.min(KTX_L / 2 - 5, P.x - tr.a)), wasDwell: true, st: tr.st};
   P.fly = false; held = null; $('#bExit').hidden = !TOUCH; P.yaw = o.dir > 0 ? -Math.PI / 2 + .6 : Math.PI / 2 + .6;
   const to = destOf(L.st, o.dir, false, false);
@@ -10794,8 +10800,9 @@ function rideKTX(dt) {
   const walk = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y;
   if (walk) r.off = Math.max(-KTX_L / 2 + 5, Math.min(KTX_L / 2 - 5, r.off + walk * Math.sign(-Math.sin(P.yaw) || 1) * 3 * dt));
   P.x = tr.a + r.off; P.z = L.z + ktxTrack(o.dir) + .4; P.y = KTX_Y + 2; P.vx = P.vy = P.vz = 0; st.fallY = null;
+  if (tr.dwell && !hsrIn(L, tr.st + o.dir) && tr.p > KTX_DW - 2) { leaveKTX(); return; } // everyone off at the end of the line
   if (tr.dwell && !r.wasDwell) {
-    toast(lang === 'en' ? `This stop is ${hsrName(L, tr.st)}` : `이번 역은 ${hsrName(L, tr.st)}입니다`, 3000); [784, 988, 1175].forEach((f, i) => tone(f, f, .25, .05, 'triangle', null, i * .2));
+    toast(lang === 'en' ? (hsrIn(L, tr.st + o.dir) ? `This stop is ${hsrName(L, tr.st)}` : `This is ${hsrName(L, tr.st)}, the last stop. Please get off`) : (hsrIn(L, tr.st + o.dir) ? `이번 역은 ${hsrName(L, tr.st)}입니다` : `이번 역은 종착역인 ${hsrName(L, tr.st)}입니다. 모두 내려주세요`), 3000); [784, 988, 1175].forEach((f, i) => tone(f, f, .25, .05, 'triangle', null, i * .2));
     if (r.broke) { r.broke = false; leaveKTX(); toast(lang === 'en' ? 'Not enough money for the next stretch, so you got off here' : '잔액이 부족해서 여기서 내렸어요', 3000); return; }
   }
   if (!tr.dwell && r.wasDwell) { // leaving a station: pay for this stretch
@@ -11011,7 +11018,8 @@ function startTrainJob(q) {
     let cand = HSR.filter(L => keys0.includes(L.key));
     const want = /호남|honam/.test(q) ? '호남선' : /강릉|gangneung/.test(q) ? '강릉선' : null;
     if (want && cand.some(L => L.line === want)) cand = cand.filter(L => L.line === want);
-    const L = cand.sort((a, b) => Math.abs(a.z - P.z) - Math.abs(b.z - P.z))[0], dir = -Math.sin(P.yaw) >= 0 ? 1 : -1, idx = hsrIdxNear(L, P.x);
+    const L = cand.sort((a, b) => Math.abs(a.z - P.z) - Math.abs(b.z - P.z))[0], idx = hsrIdxNear(L, P.x);
+    let dir = -Math.sin(P.yaw) >= 0 ? 1 : -1; if (!hsrIn(L, idx + dir)) dir = -dir;
     T = {L, dir, idx, ...TRAIN_SPEC[{ktxh: 'ktx', ktxg: 'ktx', srth: 'srt'}[L.key] || L.key], title: lineLabel({kind: 'hsr', L}), at: i => hsrPos(L, i), name: i => hsrName(L, i), ...makeKTX(L, dir)};
   }
   if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
@@ -11062,7 +11070,13 @@ function driveTrain(dt) {
       J.stops++; J.earned += pay;
       addWon(pay, lang === 'en' ? `${J.icon} ${J.name(J.next)}${mark ? ': right on the mark! Bonus' : ''} · ${n} passengers got on` : `${J.icon} ${J.name(J.next)}${mark ? ' 정위치 정차! 보너스' : ''} · 승객 ${n}명 탑승`);
       [784, 988, 1175].forEach((f, i) => tone(f, f, .25, .05, 'triangle', null, i * .2));
+      if (!J.sub && !hsrIn(J.L, J.next + J.dir)) { // the 종착역: the train goes back the other way
+        toast(lang === 'en' ? `${J.name(J.next)} is the last stop: you'll drive back the other way` : `${J.name(J.next)} 종착역! 반대 방향으로 운행해요`, 3500);
+        scene.remove(J.g); J.dir = -J.dir; Object.assign(J, makeKTX(J.L, J.dir)); J.open = null; scene.add(J.g); J.a = J.at(J.next); P.yaw += Math.PI;
+      }
       J.next += J.dir; J.dwell = 5;
+    } else if (off > 4 && !J.sub && !hsrIn(J.L, J.next + J.dir)) { // past the 종착역's mark: the buffer stop
+      J.a = S + J.dir * 4; J.v = 0; toast(lang === 'en' ? '💥 Bump! You hit the buffer stop at the end of the line' : '💥 쿵! 선로 끝 차막이에 부딪혔어요', 2500); noise(.4, 'lowpass', 200, 1, .5);
     } else if (off > 4) {
       toast(lang === 'en' ? `🚫 You ran past ${J.name(J.next)}! Brake earlier for the next one` : `🚫 ${J.name(J.next)}을(를) 지나쳤어요! 다음 역은 더 일찍 브레이크`, 3000); tone(300, 220, .3, .08, 'square');
       J.next += J.dir;
