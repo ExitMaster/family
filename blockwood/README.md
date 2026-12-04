@@ -383,6 +383,11 @@ build on it, fly over it. The world saves in the browser.
   red-brick 서울역, 코엑스 and the Trade Tower by 삼성, the Olympic Stadium by 종합운동장, 평화의문 by 올림픽공원,
   N서울타워 on 남산 by 충무로, 센트럴시티 by 고속터미널, 판교 테크노밸리, 인천 차이나타운, the SKY-L65 towers by 청량리,
   Samsung Town by 강남, 아이파크몰 by 용산, and 메이플자이 (201동–206동) by 반포. `/tp 잠실` and look up!
+  More: 명동성당 (red brick, its spire and gold cross) by 명동, 흥인지문 with its round 옹성 by 동대문, 숭례문 by 회현,
+  광화문광장 with 세종대왕 in gold, 이순신 and the fountain by 광화문, 서울월드컵경기장 under its kite roof, 고척스카이돔 by
+  구일, the woods and pond of 서울숲, the ㅅ-shaped 서울대 정문 by 서울대입구, 보신각 and its bell by 종각, 수원화성's wall
+  and 팔달문 by 수원, and 송도 센트럴파크 with its canal and tower by 센트럴파크. In 부산: the glass 부산역, 벡스코,
+  신세계 센텀시티, 자갈치시장 on the harbour, and 동백섬 with its camellias, 누리마루 APEC하우스 and lighthouse by 동백.
 - **Amusement parks (놀이공원)** by their real stations, with rides that really move: **롯데월드** by 잠실 (the
   glass-domed Adventure with its 회전목마 and 스페인 해적선, and Magic Island in 석촌호수 with the white-and-blue Magic
   Castle, the 자이로드롭 and the 아틀란티스 coaster round the lake), **서울랜드** by 대공원 (the 지구별 globe at the gate,

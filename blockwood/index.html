@@ -8361,6 +8361,143 @@ function rideParkRide(dt) {
   if (s.spin) P.yaw -= s.spin;
   R.last = [P.x, P.z];
 }
+/* ---------- more real buildings by the stations ---------- */
+// 명동성당 by 명동, 흥인지문 (동대문) by 동대문, 숭례문 (남대문) by 회현, 광화문광장 with 세종대왕 and 이순신 by 광화문,
+// 서울월드컵경기장 by 월드컵경기장, 고척스카이돔 by 구일, 서울숲, the 서울대 정문 by 서울대입구, 보신각 by 종각, 수원화성
+// and 팔달문 by 수원, 송도 센트럴파크 and its tower by 센트럴파크; in 부산 the glass 부산역, 벡스코, 신세계 센텀시티,
+// 자갈치시장 by the harbour, and 동백섬 with 누리마루 APEC하우스 and its lighthouse by 동백.
+Object.assign(LANDMARKS, {'명동': 'myeongdong', '동대문': 'heunginjimun', '회현': 'sungnyemun', '광화문': 'gwanghwamun', '월드컵경기장': 'worldcup', '구일': 'gocheok',
+  '서울숲': 'seoulforest', '서울대입구': 'snu', '종각': 'bosingak', '수원': 'hwaseong', '센트럴파크': 'songdo'});
+PARK_KEYS.add('nurimaru'); // 동백 shares its corner with 자갈치, which has another
+Object.assign(BUSAN_LANDMARKS, {'부산역': 'busanstation', '벡스코': 'bexco', '센텀시티': 'centum', '자갈치': 'jagalchi', '동백': 'nurimaru'});
+Object.assign(LM_NAMES, {myeongdong: ['명동성당', 'Myeongdong Cathedral'], heunginjimun: ['흥인지문 (동대문)', 'Heunginjimun Gate'], sungnyemun: ['숭례문 (남대문)', 'Sungnyemun Gate'],
+  gwanghwamun: ['광화문광장', 'Gwanghwamun Square'], worldcup: ['서울월드컵경기장', 'Seoul World Cup Stadium'], gocheok: ['고척스카이돔', 'Gocheok Sky Dome'], seoulforest: ['서울숲', 'Seoul Forest'],
+  snu: ['서울대학교', 'Seoul National University'], bosingak: ['보신각', 'Bosingak Belfry'], hwaseong: ['수원화성 팔달문', 'Hwaseong Fortress · Paldalmun'], songdo: ['송도 센트럴파크', 'Songdo Central Park'],
+  busanstation: ['부산역', 'Busan Station'], bexco: ['벡스코', 'BEXCO'], centum: ['신세계 센텀시티', 'Shinsegae Centum City'], jagalchi: ['자갈치시장', 'Jagalchi Market'], nurimaru: ['누리마루 APEC하우스', 'Nurimaru APEC House']});
+// a stone gate with an arch and a two-tier wooden pavilion under tiled roofs (숭례문, 흥인지문, 팔달문)
+function gateCol(u, v, put, cu, cv, w, d) {
+  if (lmBox(u, v, cu - w, cu + w, cv - d, cv + d)) {
+    const arch = Math.abs(u - cu) <= 3, hArch = 5 - Math.max(0, Math.abs(u - cu) - 1);
+    for (let h = 1; h <= 8; h++) put(h, arch && h <= hArch ? AIR : SBRICK);
+    const pw = w - 3, pd = d - 2;
+    if (lmBox(u, v, cu - pw, cu + pw, cv - pd, cv + pd)) for (let h = 9; h <= 12; h++) put(h, lmEdge(u, v, cu - pw, cu + pw, cv - pd, cv + pd) ? ((u + v) % 3 === 0 ? B2.red_wool : B2.terracotta) : AIR);
+  }
+  for (const [ex, h] of [[-1, 13], [-2, 14], [-1, 17], [-3, 18], [-5, 19]]) { // two roofs, each wider than the floor under it
+    const pw = w - 3 - ex, pd = d - 2 - ex, ww = h >= 17 ? pw - 4 : pw, dd = h >= 17 ? pd - 2 : pd;
+    if (lmBox(u, v, cu - ww, cu + ww, cv - dd, cv + dd)) put(h, B2.slate);
+  }
+  const iw = w - 7, id = d - 4;
+  if (lmBox(u, v, cu - iw, cu + iw, cv - id, cv + id)) for (let h = 15; h <= 16; h++) put(h, lmEdge(u, v, cu - iw, cu + iw, cv - id, cv + id) ? B2.red_wool : AIR);
+}
+// a round fortress wall (옹성) on one side of a gate
+const ongCol = (u, v, put, cu, cv, r, side) => { const d = Math.hypot(u - cu, v - cv); if (d >= r - 2 && d <= r && (v - cv) * side > 2 && Math.abs(u - cu) > 4) { for (let h = 1; h <= 6; h++) put(h, SBRICK); if ((u + v) % 2) put(7, SBRICK); } };
+const treeCol = (u, v, put, tu, tv, tall = 5, leaf = LEAVES, log = LOG) => { const dd = Math.hypot(u - tu, v - tv); if (dd < .8) for (let h = 1; h <= tall; h++) put(h, log); for (let h = tall; h <= tall + 4; h++) { const r = 2.8 - Math.abs(h - tall - 2) * .7; if (dd <= r && !(dd < .8 && h === tall)) put(h, leaf); } };
+Object.assign(LM_COL, {
+  myeongdong(u, v, put) { // 명동성당: a red-brick gothic church with a tall spire at the front
+    if (lmBox(u, v, 42, 68, 24, 80)) {
+      const e = lmEdge(u, v, 42, 68, 24, 80);
+      for (let h = 1; h <= 14; h++) put(h, e ? (v % 5 === 2 && h >= 4 && h <= 11 && (u === 42 || u === 68) ? GLASS : BRICK) : h === 1 ? B2.smooth_stone : AIR);
+      for (let h = 15; h <= 28; h++) { const half = 14 - (h - 15) * 1.05; if (Math.abs(u - 55) <= half && Math.abs(u - 55) > half - 1.6) put(h, B2.slate); }
+      if (v === 24 || v === 80) for (let h = 15; h <= 27; h++) if (Math.abs(u - 55) <= 14 - (h - 15) * 1.05) put(h, BRICK);
+    }
+    if (lmBox(u, v, 50, 60, 80, 90)) { // the bell tower and spire
+      const e = lmEdge(u, v, 50, 60, 80, 90);
+      for (let h = 1; h <= 30; h++) put(h, e ? (h % 6 === 4 && (u === 55 || v === 85) ? GLASS : v === 90 && Math.abs(u - 55) <= 1 && h <= 5 ? AIR : BRICK) : AIR);
+      for (let h = 31; h <= 50; h++) { const r = 5.5 * (1 - (h - 31) / 20); if (Math.max(Math.abs(u - 55), Math.abs(v - 85)) <= r) put(h, Math.max(Math.abs(u - 55), Math.abs(v - 85)) > r - 1.3 ? B2.slate : AIR); }
+    }
+    if (u === 55 && v === 85) { for (let h = 51; h <= 55; h++) put(h, B2.gold_block); }
+    if (v === 85 && Math.abs(u - 55) === 1) put(54, B2.gold_block); // the cross
+    if (Math.hypot(u - 55, v - 91) < 2.2 && v === 90) for (let h = 18; h <= 22; h++) if (Math.hypot(u - 55, h - 20) <= 2.2) put(h, B2.lightblue_wool); // the rose window
+  },
+  heunginjimun(u, v, put) { gateCol(u, v, put, 55, 55, 20, 9); ongCol(u, v, put, 55, 55, 30, 1); },
+  sungnyemun(u, v, put) { gateCol(u, v, put, 55, 55, 22, 10); if (Math.abs(v - 55) <= 3 && ((u >= 8 && u < 33) || (u > 77 && u <= 102))) for (let h = 1; h <= 5; h++) put(h, SBRICK); },
+  gwanghwamun(u, v, put) { // 광화문광장: 세종대왕 sitting in gold, 이순신 standing tall, fountains and flowers between
+    if (Math.abs(u - 55) <= 14) put(0, (v % 6 < 3) ? B2.smooth_stone : B2.quartz);
+    if (lmBox(u, v, 48, 62, 30, 44)) { for (let h = 1; h <= 4; h++) put(h, B2.quartz); }
+    if (lmBox(u, v, 51, 59, 33, 41)) { for (let h = 5; h <= 7; h++) put(h, B2.gold_block); } // his lap and throne
+    if (lmBox(u, v, 52, 58, 33, 36)) for (let h = 8; h <= 13; h++) put(h, B2.gold_block); // his body
+    if (lmBox(u, v, 54, 56, 34, 35)) for (let h = 14; h <= 16; h++) put(h, B2.gold_block); // his head
+    if (lmBox(u, v, 50, 60, 52, 64) && !lmBox(u, v, 52, 58, 54, 62)) put(1, B2.quartz);
+    if (lmBox(u, v, 52, 58, 54, 62)) { put(0, WATERB); } // the fountain
+    if (lmBox(u, v, 46, 64, 66, 72)) { put(0, GRASS); put(1, (u + v) % 3 ? B2.red_mushroom : B2.yellow_wool); } // flower beds
+    if (lmBox(u, v, 52, 58, 78, 84)) for (let h = 1; h <= 12; h++) put(h, B2.quartz); // 이순신's tall pedestal
+    if (lmBox(u, v, 54, 56, 80, 82)) for (let h = 13; h <= 20; h++) put(h, B2.coal_block);
+    if (u === 55 && v === 81) for (let h = 21; h <= 22; h++) put(h, B2.coal_block);
+    if (u === 57 && v === 81) for (let h = 15; h <= 21; h++) put(h, B2.iron_block); // his sword
+  },
+  worldcup(u, v, put) { // 서울월드컵경기장: the pitch, stands all round and the white kite-like (방패연) roof on masts
+    const fu = Math.max(0, Math.abs(u - 55) - 24), fv = Math.max(0, Math.abs(v - 55) - 34), d = Math.max(fu, fv);
+    if (d === 0) put(0, (Math.abs(u - 55) === 24 || Math.abs(v - 55) === 34 || v === 55 || (Math.abs(u - 55) <= 10 && Math.abs(v - 55) === 26)) ? B2.white_wool : ((v >> 2) % 2 ? GRASS : B2.lime_wool));
+    else if (d <= 16) { const ht = 2 + Math.round(d * 1.1); for (let h = 1; h <= ht; h++) put(h, h === ht ? (d % 2 ? B2.red_wool : B2.blue_wool) : B2.smooth_stone); if (d >= 10) put(24, B2.white_wool); }
+    for (const [a, b] of [[14, 14], [96, 14], [14, 96], [96, 96], [55, 4], [55, 106], [4, 55], [106, 55]]) if (u === a && v === b) for (let h = 1; h <= 36; h++) put(h, B2.iron_block);
+  },
+  gocheok(u, v, put) { // 고척스카이돔: Korea's first domed ballpark
+    const q0 = ((u - 55) / 48) ** 2 + ((v - 55) / 44) ** 2;
+    if (q0 <= 1) put(0, Math.hypot(u - 40, v - 70) < 22 && u >= 40 && v <= 70 ? B2.terracotta : GRASS);
+    for (let h = 1; h <= 30; h++) { const q = q0 + (h / 30) ** 2; if (q <= 1 && q > .9) put(h, h % 5 === 0 ? B2.iron_block : h < 8 ? B2.quartz : (u + h) % 4 ? B2.lightblue_wool : GLASS); }
+  },
+  seoulforest(u, v, put) { // 서울숲: woods, lawns and a pond
+    put(0, GRASS);
+    if (((u - 75) / 16) ** 2 + ((v - 35) / 12) ** 2 <= 1) { put(0, WATERB); put(-1, WATERB); return; }
+    if (Math.abs(v - 90) <= 1 || Math.abs(u - 30) <= 1) { put(0, B2.gravel); return; }
+    const tu = 9 * Math.floor(u / 9) + 4 + Math.floor(hash2(Math.floor(u / 9), Math.floor(v / 9), 77) * 2), tv = 9 * Math.floor(v / 9) + 4;
+    if (Math.abs(tv - 90) > 4 && Math.abs(tu - 30) > 4 && ((tu - 75) / 19) ** 2 + ((tv - 35) / 15) ** 2 > 1) treeCol(u, v, put, tu, tv, 5 + (tu % 3), (tu + tv) % 2 ? LEAVES : B2.spruce_leaves, (tu + tv) % 2 ? LOG : B2.spruce_log);
+  },
+  snu(u, v, put) { // 서울대 정문: the steel gate shaped like ㅅ, ㄱ, ㄷ, and campus buildings behind it
+    if (v === 90 || v === 91) {
+      for (const [a, dir] of [[30, 1], [62, -1]]) { const k = (u - a) * dir; if (k >= 0 && k <= 16) put(Math.round(1 + k * 1.3), B2.iron_block), put(Math.round(2 + k * 1.3), B2.iron_block); } // ㅅ
+      if (u >= 46 && u <= 84) for (let h = 22; h <= 23; h++) put(h, B2.iron_block); // ㄱ's top
+      if (u >= 83 && u <= 84) for (let h = 1; h <= 23; h++) put(h, B2.iron_block);
+    }
+    for (const [a, b, c, d, ht] of [[10, 45, 10, 40, 24], [60, 100, 10, 40, 18], [10, 40, 50, 75, 16]]) if (lmBox(u, v, a, b, c, d)) { lmShell(put, 1, ht, lmEdge(u, v, a, b, c, d), h => h % 4 === 2 ? GLASS : B2.andesite, 4); put(ht + 1, B2.smooth_stone); }
+  },
+  bosingak(u, v, put) { // 보신각: the belfry, its great bell inside
+    if (lmBox(u, v, 43, 67, 43, 67)) for (let h = 1; h <= 3; h++) put(h, SBRICK);
+    if (lmBox(u, v, 45, 65, 45, 65) && (u === 45 || u === 65 || u === 55) && (v === 45 || v === 65 || v === 55) && !(u === 55 && v === 55)) for (let h = 4; h <= 11; h++) put(h, B2.red_wool);
+    if (lmBox(u, v, 41, 69, 41, 69)) put(12, B2.slate); if (lmBox(u, v, 44, 66, 44, 66)) put(13, B2.slate);
+    if (lmBox(u, v, 47, 63, 47, 63)) for (let h = 14; h <= 15; h++) put(h, lmEdge(u, v, 47, 63, 47, 63) ? B2.red_wool : AIR);
+    if (lmBox(u, v, 45, 65, 45, 65)) put(16, B2.slate); if (lmBox(u, v, 49, 61, 49, 61)) put(17, B2.slate);
+    const d = Math.hypot(u - 55, v - 55); for (let h = 6; h <= 10; h++) if (d <= 1.4 + (10 - h) * .35) put(h, B2.gold_block); // the bell
+    if (u === 55 && v === 55) put(11, B2.iron_block);
+  },
+  hwaseong(u, v, put) { // 수원화성: the stone fortress wall with battlements and 팔달문 in it
+    if (Math.abs(v - 55) <= 2 && Math.abs(u - 55) > 20) { for (let h = 1; h <= 7; h++) put(h, SBRICK); if (Math.abs(v - 55) === 2 && u % 2) put(8, SBRICK); }
+    gateCol(u, v, put, 55, 55, 18, 8); ongCol(u, v, put, 55, 55, 26, 1);
+  },
+  songdo(u, v, put) { // 송도 센트럴파크: a canal through the park, and the tall glass NEATT tower
+    put(0, GRASS);
+    if (v >= 84 && v <= 92) { put(0, WATERB); put(-1, WATERB); return; }
+    const w = h => 12 - h * 5 / 150, du = Math.abs(u - 30), dv = Math.abs(v - 35);
+    for (let h = 1; h <= 150; h++) { const r = w(h); if (du <= r && dv <= r) put(h, du > r - 1 || dv > r - 1 ? (h % 4 === 0 ? B2.iron_block : GLASS) : h % 4 === 0 ? B2.smooth_stone : AIR); }
+    for (const [a, c, ht] of [[62, 14, 70], [86, 14, 56], [62, 48, 62]]) if (lmBox(u, v, a, a + 16, c, c + 20)) { lmShell(put, 1, ht, lmEdge(u, v, a, a + 16, c, c + 20), h => h % 4 === 0 ? B2.quartz : GLASS, 4); put(ht + 1, B2.quartz); }
+  },
+  busanstation(u, v, put) { // 부산역: a long glass station hall with a curved roof
+    if (lmBox(u, v, 8, 102, 30, 72)) { const top = 14 + Math.round(6 * Math.sin(Math.PI * (v - 30) / 42)); lmShell(put, 1, top, lmEdge(u, v, 8, 102, 30, 72), h => h % 7 === 0 ? B2.iron_block : GLASS, 7); put(top + 1, B2.iron_block); if (v === 72 && u % 12 >= 4 && u % 12 <= 6) for (let h = 1; h <= 3; h++) put(h, AIR); }
+    if (lmBox(u, v, 8, 102, 76, 104)) put(0, (u + v) % 6 < 3 ? B2.smooth_stone : B2.quartz); // the square in front
+  },
+  bexco(u, v, put) { // 벡스코: two great exhibition halls with sloping roofs, and a glass atrium between
+    for (const [a, b] of [[6, 48], [62, 104]]) if (lmBox(u, v, a, b, 16, 84)) { const top = 12 + Math.round((v - 16) * .12); lmShell(put, 1, top, lmEdge(u, v, a, b, 16, 84), h => h % 5 === 3 ? GLASS : B2.quartz, 6); put(top + 1, B2.iron_block); }
+    if (lmBox(u, v, 49, 61, 30, 70)) { lmShell(put, 1, 18, lmEdge(u, v, 49, 61, 30, 70), GLASS, 9); put(19, B2.iron_block); }
+  },
+  centum(u, v, put) { // 신세계 센텀시티: once the world's biggest department store
+    if (lmBox(u, v, 6, 104, 14, 92)) { lmShell(put, 1, 30, lmEdge(u, v, 6, 104, 14, 92), h => h % 6 >= 4 ? GLASS : B2.quartz, 6); put(31, B2.smooth_stone); if (v === 92 && u % 16 >= 6 && u % 16 <= 9) for (let h = 1; h <= 3; h++) put(h, AIR); }
+  },
+  jagalchi(u, v, put) { // 자갈치시장: the market by the harbour under its seagull-wing roof
+    if (v <= 28) { put(0, WATERB); put(-1, WATERB); if (v === 28) put(0, SBRICK); return; }
+    if (lmBox(u, v, 14, 96, 38, 72)) {
+      lmShell(put, 1, 10, lmEdge(u, v, 14, 96, 38, 72), h => h % 5 === 3 ? GLASS : B2.quartz, 5);
+      const roof = 11 + Math.round(Math.abs(u - 55) * .3 + (72 - v) * .05); for (let h = 11; h <= roof; h++) put(h, h === roof ? B2.white_wool : AIR);
+    }
+    if (lmBox(u, v, 14, 96, 74, 80) && u % 4 === 0) { put(1, B2.lightblue_wool); put(2, B2.blue_wool); } // fish stalls outside
+  },
+  nurimaru(u, v, put) { // 동백섬: an island of camellia trees with 누리마루 APEC하우스 and the lighthouse, in the sea
+    const d = Math.hypot(u - 55, v - 55);
+    if (d > 48) { put(0, WATERB); put(-1, WATERB); return; }
+    put(0, d > 44 ? SAND : GRASS);
+    if (lmBox(u, v, 40, 70, 30, 52)) { const e = lmEdge(u, v, 40, 70, 30, 52); for (let h = 1; h <= 8; h++) put(h, e ? (h % 4 === 2 ? GLASS : B2.quartz) : AIR); for (const [h, k] of [[9, 0], [10, 2], [11, 5], [12, 8]]) if (lmBox(u, v, 38 + k, 72 - k, 28 + k / 2, 54 - k / 2)) put(h, B2.slate); }
+    if (Math.hypot(u - 82, v - 82) <= 2.5) { for (let h = 1; h <= 18; h++) put(h, h % 6 === 5 ? B2.red_wool : B2.quartz); put(19, B2.lamp); }
+    if (d <= 42 && !lmBox(u, v, 34, 76, 24, 58) && Math.hypot(u - 82, v - 82) > 5) { const tu = 8 * Math.floor(u / 8) + 4, tv = 8 * Math.floor(v / 8) + 4; if (Math.hypot(tu - 55, tv - 55) <= 40 && !lmBox(tu, tv, 32, 78, 22, 60) && Math.hypot(tu - 82, tv - 82) > 6) treeCol(u, v, put, tu, tv, 4, B2.cherry_leaves, B2.darkoak_log); }
+  }});
 // a name sign at the corner of each landmark's block, facing the station's crossing
 const lmSigns = new Map();
 let lmSignT = 0;
