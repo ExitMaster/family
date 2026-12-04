@@ -918,8 +918,22 @@ function heightAt(x, z) {
   const d = fbm(x * .03, z * .03, 3, 50) - .5;
   const m = Math.max(0, fbm(x * .01, z * .01, 3, 90) - .52);
   const h = WATER + 2 + c * 15 + d * 7 + m * m * 300;
-  return Math.max(3, Math.min(LOW - 12, Math.floor(h)));
+  let r = Math.max(3, Math.min(LOW - 12, Math.floor(h)));
+  if (x < -24000 || x > 42800) { // out past Korea's coasts: the sea, with sandy beaches sloping down into it
+    const s = seaDepth(x, z);
+    if (s > 0) return Math.max(3, Math.floor(WATER - Math.min(14, 1 + s / 12)));
+    if (s > -60) r = Math.min(r, WATER + 1 + Math.floor(-s / 6));
+  }
+  return r;
 }
+// the coasts: 서해 (the Yellow Sea) between Korea's west coast and China, and the 대한해협 (Korea Strait) between
+// Korea's east coast and Japan
+function coastW(z) { return -26000 + 400 * Math.sin(z / 2300) + 250 * Math.sin(z / 700 + 1); }
+function coastCN(z) { return -40000 + 500 * Math.sin(z / 1900 + 2) + 300 * Math.sin(z / 600); }
+function coastE(z) { return 44000 + 300 * Math.sin(z / 2100 + 3) + 200 * Math.sin(z / 650); }
+function coastJP(z) { return 50000 + 400 * Math.sin(z / 1700 + 1) + 250 * Math.sin(z / 800 + 2); }
+function zoneAt(x, z) { if (x > -25000 && x < 43000) return 'kr'; if (x < coastCN(z)) return 'cn'; if (x < coastW(z)) return 'sea'; if (x <= coastE(z)) return 'kr'; return x < coastJP(z) ? 'sea' : 'jp'; }
+function seaDepth(x, z) { return x < 9000 ? Math.min(x - coastCN(z), coastW(z) - x) : Math.min(x - coastE(z), coastJP(z) - x); }
 function treeAt(x, z) {
   const f = vnoise(x / 48, z / 48, 200);
   const p = f > .62 ? .05 : f > .45 ? .01 : .0015;
@@ -990,7 +1004,7 @@ function genData(cx, cz) {
     for (let dy = 1; dy <= th; dy++) put(tx, h + dy, tz, tLog, false);
   }
   buildRoads(cx, cz, d);
-  buildVillages(cx, cz, put);
+  if (!foreignBusy(cx * CS + 8, cz * CS + 8)) buildVillages(cx, cz, put);
   const e = edits.get(ck(cx, cz));
   if (e) for (const [i, b] of e) d[i] = IS_LAVA[b] ? AIR : b;
   return d;
@@ -7739,7 +7753,8 @@ const AIRPORTS = [
   {key: 'cju', ko: '제주국제공항', en: 'Jeju International Airport', short: ['제주', 'jeju', 'cju'], x0: -1400, z0: 5764},
   {key: 'pus', ko: '김해국제공항', en: 'Gimhae International Airport', short: ['김해', 'gimhae', 'pus', '부산', 'busan'], x0: 32904, z0: 31364}]; // in 부산
 const AP_W = 440, AP_D = 288;
-for (const A of AIRPORTS) {
+for (const A of AIRPORTS) apInit(A);
+function apInit(A) {
   A.x1 = A.x0 + AP_W - 1; A.z1 = A.z0 + AP_D;
   A.rwZ = A.z0 + 20; A.rwX0 = A.x0 + 12; A.rwX1 = A.x1 - 12;                  // the runway's middle line and ends
   A.tA = A.z0 + 148; A.tL = A.z0 + 203; A.tx0 = A.x0 + 60; A.tx1 = A.x1 - 60;   // the terminal: airside and landside walls, ends
@@ -8601,6 +8616,7 @@ function buildRoads(cx, cz, d) {
     if (heightAt(x, z) <= WATER && !pillar) { for (let k = 1; k <= 2; k++) set(x, h - k, z, STONE); }
     else fillUnder(x, h, z, H);
   };
+  if (zoneAt(ox + 8, oz + 8) !== 'kr') { buildAirports(cx, cz, inC, set, at, fillUnder); buildForeign(cx, cz, inC, set, at, fillUnder); return; } // the sea, Japan or China
   // roads along x (at z = line) and along z (at x = line); crossings belong to the x roads
   for (const axis of ['x', 'z']) {
     const lo = axis === 'x' ? oz : ox;
@@ -10559,6 +10575,7 @@ function addrLine() {
     if (dim !== 'o') return '';
     const ap = airportAt(P.x, P.z);
     if (ap) return `  · ✈ ${apName(ap)}`;
+    { const z0 = zoneAt(P.x, P.z); if (z0 !== 'kr') return foreignAddr(z0); }
     { const L = ktxRide ? ktxRide.L : HSR.find(L => Math.abs(P.z - L.z) <= 10 && P.y > KTX_Y && Math.abs(P.x - hsrStation(L, P.x)) <= 30); if (L) return `  · 🚄 ${L.label} ${hsrName(L, hsrIdxNear(L, P.x))}`; }
     for (const axis of ['x', 'z']) { // underground in a station or on a train
       const across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z, L = subLine(across), Y = SUB[axis].y;
@@ -10861,6 +10878,7 @@ function updateMoney(dt) {
   const b = dim === 'o' && inBusan(P.x, P.z);
   if (wasBusan !== null && b !== wasBusan) toast(b ? (lang === 'en' ? '🌊 Welcome to Busan Metropolitan City!' : '🌊 부산광역시에 오신 것을 환영합니다!') : (lang === 'en' ? 'You left Busan' : '부산을 떠났어요'), 3500);
   wasBusan = b;
+  updateZone();
   // 용돈 every morning at 7:00
   const h = (6 + tod * 24) % 24;
   if (prevHour !== null && prevHour < 7 && h >= 7 && !dead) addWon(10000, '☀️ Good morning! 용돈');
@@ -10911,8 +10929,8 @@ function apTimetable(A, t) { // where the airport's moving plane is: {x, y, pitc
   const p = ((t + hash2(A.x0, A.z0, 77) * 70) % 70 + 70) % 70, gy = ROAD_Y + 1 + PLANE_H;
   if (p < 12) return {x: A.rwX0 + 10 + 1.5 * p * p, y: gy, pitch: 0, liv: 0};                                    // takeoff roll
   if (p < 30) { const s = p - 12; return {x: A.rwX0 + 226 + 40 * s, y: gy + s * s * .45, pitch: .18, liv: 0}; }    // climbing out
-  if (p >= 35 && p < 50) { const s = p - 35; return {x: A.rwX0 - 600 + 40 * s, y: gy + 120 * (1 - s / 15), pitch: -.05, liv: A.key === 'pus' ? 2 : 3}; } // coming in to land (an Air Busan plane at 김해)
-  if (p >= 50 && p < 62) { const s = p - 50; return {x: A.rwX0 + 40 * s - 1.65 * s * s, y: gy, pitch: 0, liv: A.key === 'pus' ? 2 : 3}; }  // rolling out
+  if (p >= 35 && p < 50) { const s = p - 35; return {x: A.rwX0 - 600 + 40 * s, y: gy + 120 * (1 - s / 15), pitch: -.05, liv: A.liv ? LIVERIES.indexOf(livOf(A)) : A.key === 'pus' ? 2 : 3}; } // coming in to land (an Air Busan plane at 김해)
+  if (p >= 50 && p < 62) { const s = p - 50; return {x: A.rwX0 + 40 * s - 1.65 * s * s, y: gy, pitch: 0, liv: A.liv ? LIVERIES.indexOf(livOf(A)) : A.key === 'pus' ? 2 : 3}; }  // rolling out
   return null;
 }
 function updateAirports(dt) {
@@ -10922,7 +10940,7 @@ function updateAirports(dt) {
     let o = apPlanes.get(A.key);
     if (near && !o) { // parked planes nose-in at four of the gates, and the one that comes and goes
       o = {parked: [], mover: null, movLiv: -1};
-      A.gates.forEach((gx, k) => { if (k === 2 || k === 4) return; const g = makeAirliner(LIVERIES[(k + Math.abs(A.x0 + A.z0)) % LIVERIES.length]); g.position.set(gx + 1.5, ROAD_Y + 1 + PLANE_H, A.tA - 33); g.rotation.y = -Math.PI / 2; scene.add(g); o.parked.push(g); });
+      A.gates.forEach((gx, k) => { if (k === 2 || k === 4) return; const g = makeAirliner(A.liv && k % 2 ? livOf(A) : LIVERIES[(k + Math.abs(A.x0 + A.z0)) % LIVERIES.length]); g.position.set(gx + 1.5, ROAD_Y + 1 + PLANE_H, A.tA - 33); g.rotation.y = -Math.PI / 2; scene.add(g); o.parked.push(g); });
       apPlanes.set(A.key, o);
     }
     if (!near && o) { for (const g of o.parked) scene.remove(g); if (o.mover) scene.remove(o.mover); apPlanes.delete(A.key); continue; }
@@ -10937,16 +10955,168 @@ function updateAirports(dt) {
 const apSigns = new Map();
 let apSignT = 0;
 const FARES = {'icn-cju': 89000, 'icn-gmp': 55000, 'gmp-cju': 79000, 'icn-pus': 69000, 'gmp-pus': 62000, 'cju-pus': 55000};
-const fareOf = (a, b) => FARES[a.key + '-' + b.key] || FARES[b.key + '-' + a.key];
-const flightNo = (a, b) => 'KE' + (1200 + AIRPORTS.indexOf(a) * 10 + AIRPORTS.indexOf(b));
+const fareOf = (a, b) => FARES[a.key + '-' + b.key] || FARES[b.key + '-' + a.key] || Math.round((60 + Math.hypot(a.x0 - b.x0, a.z0 - b.z0) * 4.4 / 1000)) * 1000;
+const flightNo = (a, b) => (b.liv || a.liv || 'KE') + (1200 + AIRPORTS.indexOf(a) * 10 + AIRPORTS.indexOf(b));
+/* ---------- other countries across the sea ---------- */
+// Korea is the land between two seas. West of it is 서해 (the Yellow Sea), 14 km of open water with 중국 (China) on
+// the far side; east of 부산 is the 대한해협 (Korea Strait), 6 km across to 일본 (Japan). Japan has 도쿄 (Tokyo Tower,
+// Tokyo Skytree), 오사카 (Osaka Castle) and 후지산 between them; China has 베이징 (the Forbidden City and Tiananmen) with
+// the Great Wall (만리장성) snaking over the hills to its north, and 상하이 (the Oriental Pearl Tower and Shanghai
+// Tower). Fly there from 인천 or 김포 (/flight tokyo), or fly yourself across the sea. /tp 도쿄, /tp 만리장성…
+// (the coasts and zoneAt are with heightAt, near the top)
+const CITY_Y = ROAD_Y;
+const CITIES = [
+  {c: 'jp', ko: '도쿄', en: 'Tokyo', x: 58000, z: 26000, R: 700}, {c: 'jp', ko: '오사카', en: 'Osaka', x: 53500, z: 36000, R: 500},
+  {c: 'cn', ko: '베이징', en: 'Beijing', x: -52000, z: -9000, R: 800}, {c: 'cn', ko: '상하이', en: 'Shanghai', x: -45800, z: 14000, R: 700}];
+const COUNTRY = {jp: {ko: '일본', en: 'Japan', flag: '🇯🇵', hi: 'こんにちは!'}, cn: {ko: '중국', en: 'China', flag: '🇨🇳', hi: '你好!'}};
+const FUJI = {x: 55500, z: 30500, r: 260};
+const wallZ = x => -11500 + 250 * Math.sin(x / 800) + 80 * Math.sin(x / 230); // the Great Wall, north of 베이징
+// their landmarks: a centre, the half-width (u) and half-depth (v) of the ground they stand on, and their columns
+const FLM = [
+  {k: 'tokyotower', ko: '도쿄타워', en: 'Tokyo Tower', x: 57800, z: 26200, hu: 18, hv: 18, col(u, v, put) {
+    const m = Math.max(Math.abs(u), Math.abs(v));
+    for (let h = 1; h <= 150; h++) { const half = 1 + 15 * (1 - h / 150) ** 1.6; if (m <= half && m > half - 1.3 && ((Math.abs(u) > half - 3 && Math.abs(v) > half - 3) || h % 10 === 0 || (h + Math.abs(u) + Math.abs(v)) % 6 === 0)) put(h, Math.floor(h / 15) % 2 ? B2.white_wool : B2.red_wool); }
+    if (m <= 7) for (let h = 62; h <= 66; h++) put(h, m === 7 ? GLASS : h === 62 ? B2.smooth_stone : AIR);
+    if (m <= 4) for (let h = 110; h <= 113; h++) put(h, m === 4 ? GLASS : h === 110 ? B2.smooth_stone : AIR);
+    if (m === 0) for (let h = 151; h <= 172; h++) put(h, Math.floor(h / 4) % 2 ? B2.white_wool : B2.red_wool);
+  }},
+  {k: 'skytree', al: ['스카이트리', 'skytree'], ko: '도쿄 스카이트리', en: 'Tokyo Skytree', x: 58400, z: 25700, hu: 14, hv: 14, col(u, v, put) {
+    const d = Math.hypot(u, v);
+    for (let h = 1; h <= 240; h++) { const r = 10 - 6.5 * h / 240; if (d <= r && d > r - 1.4) put(h, h % 6 === 0 ? B2.iron_block : (h + Math.round(u + v)) % 3 ? B2.white_wool : B2.lightblue_wool); }
+    if (d <= 11) for (let h = 140; h <= 148; h++) put(h, d > 9.8 ? GLASS : h === 140 ? B2.smooth_stone : AIR);
+    if (d <= 8) for (let h = 190; h <= 195; h++) put(h, d > 6.8 ? GLASS : h === 190 ? B2.smooth_stone : AIR);
+    if (d < .8) for (let h = 241; h <= 270; h++) put(h, B2.iron_block);
+  }},
+  {k: 'osakajo', al: ['osakacastle', 'osakajo'], ko: '오사카성', en: 'Osaka Castle', x: 53400, z: 35850, hu: 30, hv: 30, col(u, v, put) {
+    const m = Math.max(Math.abs(u), Math.abs(v));
+    if (m > 27 && m <= 30) { put(0, WATERB); put(-1, WATERB); return; } // the moat
+    for (let h = 1; h <= 10; h++) if (m <= 26 - (h - 1) * .6) put(h, SBRICK);
+    for (let t = 0; t < 5; t++) {
+      const half = 15 - t * 3, hb = 11 + t * 6;
+      if (m <= half) for (let h = hb; h <= hb + 3; h++) put(h, m === half ? (h % 2 && (u + v) % 3 === 0 ? B2.coal_block : B2.quartz) : AIR);
+      if (m <= half + 1 && m >= half - 1) for (let h = hb + 4; h <= hb + 5; h++) put(h, B2.emerald_block);
+      if (m <= half - 1) put(hb + 5, B2.emerald_block);
+    }
+    if (m <= 3) for (let h = 41; h <= 43; h++) put(h, B2.emerald_block);
+    if (Math.abs(u) === 3 && v === 0) put(44, B2.gold_block); // the golden shachihoko
+  }},
+  {k: 'forbidden', al: ['자금성', '톈안먼', '천안문', 'forbiddencity', 'tiananmen', '고궁'], ko: '자금성 · 톈안먼', en: 'Forbidden City · Tiananmen', x: -52000, z: -9000, hu: 76, hv: 132, col(u, v, put) {
+    const au = Math.abs(u);
+    if ((au > 72 && au <= 76 && v <= 88) || (v < -126 && v >= -132)) { put(0, WATERB); put(-1, WATERB); return; } // the moat
+    if (v > 88) { // outside the south wall: Tiananmen and its square
+      if (au <= 30 && Math.abs(v - 120) <= 7) {
+        const arch = [-16, -8, 0, 8, 16].some(c => Math.abs(u - c) <= 2);
+        for (let h = 1; h <= 10; h++) put(h, arch && h <= 6 ? AIR : B2.red_wool);
+        if (au <= 26 && Math.abs(v - 120) <= 5) for (let h = 11; h <= 16; h++) put(h, (au === 26 || Math.abs(v - 120) === 5) && u % 4 === 0 ? B2.red_wool : AIR);
+        for (const [h, k] of [[17, 0], [18, 2], [19, 5], [20, 9]]) if (au <= 28 - k && Math.abs(v - 120) <= 7 - Math.min(5, k / 2)) put(h, B2.yellow_wool);
+      } else put(0, v > 127 ? B2.quartz : B2.smooth_stone);
+      return;
+    }
+    put(0, (u + v) % 6 < 3 ? B2.smooth_stone : B2.quartz);
+    if (au >= 69 || v <= -124 || v >= 86) { for (let h = 1; h <= 8; h++) put(h, (au <= 3 && v >= 86 && h <= 5) ? AIR : B2.red_wool); put(9, B2.yellow_wool); } // the red walls
+    for (const [cu, cv] of [[-69, -124], [69, -124], [-69, 86], [69, 86]]) if (Math.abs(u - cu) <= 4 && Math.abs(v - cv) <= 4) { for (let h = 1; h <= 12; h++) put(h, B2.red_wool); put(13, B2.yellow_wool); put(14, Math.abs(u - cu) <= 2 && Math.abs(v - cv) <= 2 ? B2.yellow_wool : AIR); }
+    for (const [cv, w, d, top] of [[-20, 22, 10, 12], [-70, 16, 8, 10], [40, 18, 6, 9]]) { // the great halls, 태화전 first
+      const dv = Math.abs(v - cv);
+      if (au <= w + 6 && dv <= d + 6) for (let h = 1; h <= 3; h++) put(h, B2.quartz);
+      if (au <= w && dv <= d) for (let h = 4; h <= top; h++) put(h, au === w || dv === d ? (u % 3 === 0 ? B2.red_wool : B2.terracotta) : AIR);
+      for (let k = 0; k <= 4; k++) if (au <= w + 2 - k * 2 && dv <= d + 2 - k) put(top + 1 + k, B2.yellow_wool);
+    }
+  }},
+  {k: 'pearl', al: ['pearltower', 'orientalpearl'], ko: '동방명주', en: 'Oriental Pearl Tower', x: -45700, z: 13900, hu: 16, hv: 16, col(u, v, put) {
+    const d = Math.hypot(u, v);
+    if (d <= 2.5) for (let h = 1; h <= 175; h++) put(h, h % 10 === 0 ? B2.pink_wool : B2.quartz);
+    for (let h = 1; h <= 45; h++) { const r = 11 * (1 - h / 45); for (const a of [Math.PI / 2, Math.PI * 7 / 6, Math.PI * 11 / 6]) if (Math.hypot(u - r * Math.cos(a), v - r * Math.sin(a)) <= 1.4) put(h, B2.quartz); }
+    for (const [hc, r] of [[55, 11], [115, 7], [150, 3.5]]) for (let h = Math.ceil(hc - r); h <= hc + r; h++) { const q = Math.hypot(d, h - hc); if (q <= r && q > r - 1.4) put(h, B2.pink_wool); }
+    if (d >= 4.4 && d <= 5.6 && Math.round(Math.atan2(v, u) * 3 / Math.PI) % 2 === 0) for (let h = 66; h <= 108; h++) put(h, B2.quartz);
+    if (d < .8) for (let h = 176; h <= 205; h++) put(h, B2.iron_block);
+  }},
+  {k: 'shtower', ko: '상하이타워', en: 'Shanghai Tower', x: -45550, z: 14050, hu: 18, hv: 18, col(u, v, put) {
+    const d = Math.hypot(u, v), a = Math.atan2(v, u);
+    for (let h = 1; h <= 250; h++) { const r = 16 - 8 * h / 250, n = h * .012; if (d <= r && d > r - 1.4 && !(Math.cos(a - n) > .95 && d > r - 3)) put(h, h % 5 === 0 ? B2.iron_block : GLASS); if (d <= r - 1.4 && h % 5 === 0) put(h, B2.smooth_stone); }
+  }}];
+const cityAt = (x, z) => CITIES.find(C => Math.abs(x - C.x) <= C.R && Math.abs(z - C.z) <= C.R) || null;
+const flmAt = (x, z, pad = 0) => FLM.find(L => Math.abs(x - L.x) <= L.hu + pad && Math.abs(z - L.z) <= L.hv + pad) || null;
+const fmod = (a, n) => ((a % n) + n) % n;
+// no countryside villages in the cities, on 후지산 or across the Great Wall
+const foreignBusy = (x, z) => zoneAt(x, z) !== 'kr' && (CITIES.some(C => Math.abs(x - C.x) <= C.R + 40 && Math.abs(z - C.z) <= C.R + 40) || Math.hypot(x - FUJI.x, z - FUJI.z) < FUJI.r + 40 || (x > -62100 && x < -42400 && Math.abs(z - wallZ(x)) < 50) || !!airportAt(x, z, 40));
+function buildForeign(cx, cz, inC, set, at, fillUnder) {
+  const ox = cx * CS, oz = cz * CS;
+  for (let x = ox; x < ox + CS; x++) for (let z = oz; z < oz + CS; z++) {
+    if (airportAt(x, z, 2)) continue;
+    const zone = zoneAt(x, z);
+    if (zone === 'sea') continue;
+    const C = cityAt(x, z), L = flmAt(x, z);
+    if (C || L) { // the city: flat ground, streets every 48 blocks, and buildings
+      for (let y = CITY_Y + 1; y <= 64; y++) set(x, y, z, AIR);
+      set(x, CITY_Y - 1, z, STONE); fillUnder(x, CITY_Y - 1, z, H);
+      const mx = fmod(x - (C || L).x, 48), mz = fmod(z - (C || L).z, 48), street = mx < 6 || mz < 6;
+      if (L) { set(x, CITY_Y, z, B2.smooth_stone); L.col(x - L.x, z - L.z, (h, b) => { if (CITY_Y + h >= 1 && CITY_Y + h < H) set(x, CITY_Y + h, z, b); }); continue; }
+      if (flmAt(x, z, 14)) { set(x, CITY_Y, z, (x + z) % 7 ? B2.smooth_stone : B2.quartz); continue; } // a plaza round it
+      if (street) { set(x, CITY_Y, z, (mx === 3 || mz === 3) && !(mx < 6 && mz < 6) ? (zone === 'jp' ? B2.road_white : B2.road_yellow) : B2.asphalt); continue; }
+      if (mx < 8 || mz < 8 || mx > 45 || mz > 45) { set(x, CITY_Y, z, B2.smooth_stone); continue; } // the pavement
+      const lu = mx - 8, lv = mz - 8, li = lu < 18 ? 0 : lu >= 20 ? 1 : -1, lj = lv < 18 ? 0 : lv >= 20 ? 1 : -1;
+      if (li < 0 || lj < 0) { set(x, CITY_Y, z, GRASS); continue; }
+      set(x, CITY_Y, z, B2.smooth_stone);
+      const bx = Math.floor((x - C.x) / 48) * 2 + li, bz = Math.floor((z - C.z) / 48) * 2 + lj, key = hash2(bx, bz, 900 + CITIES.indexOf(C)), key2 = hash2(bx, bz, 950);
+      const dist = Math.max(Math.abs(x - C.x), Math.abs(z - C.z)) / C.R, ht = 5 + Math.floor(key * (8 + 110 * (1 - dist) ** 2));
+      const pu = lu - li * 20, pv = lv - lj * 20, e = pu === 1 || pu === 16 || pv === 1 || pv === 16;
+      if (pu < 1 || pu > 16 || pv < 1 || pv > 16) continue;
+      const pal = zone === 'jp' ? [B2.quartz, B2.white_wool, B2.smooth_stone, B2.andesite, B2.lightblue_wool] : [B2.quartz, B2.sandstone, B2.smooth_stone, B2.terracotta, B2.red_wool], wall = pal[Math.floor(key2 * pal.length)];
+      for (let h = 1; h <= ht; h++) set(x, CITY_Y + h, z, e ? (h % 4 !== 0 && (pu + pv) % 3 !== 0 && h > 1 ? GLASS : wall) : h % 4 === 0 ? B2.smooth_stone : AIR);
+      if (ht < 12) { for (let k = 0; k <= 3; k++) if (pu >= 1 + k && pu <= 16 - k) set(x, CITY_Y + ht + 1 + k, z, zone === 'cn' && key2 > .5 ? B2.yellow_wool : B2.slate); } // a tiled roof on the low ones
+      else set(x, CITY_Y + ht + 1, z, B2.smooth_stone);
+      continue;
+    }
+    // 후지산: a great cone with a snowy top and a crater
+    const fd = Math.hypot(x - FUJI.x, z - FUJI.z);
+    if (zone === 'jp' && fd < FUJI.r) {
+      const g = heightAt(x, z), top = Math.max(g, Math.round(WATER + 2 + 170 * (1 - fd / FUJI.r) ** 1.2 - (fd < 14 ? (14 - fd) * 1.5 : 0)));
+      for (let y = g + 1; y <= Math.min(H - 2, top); y++) set(x, y, z, y > WATER + 120 ? SNOW : y === top ? (y > WATER + 75 ? STONE : GRASS) : y > top - 3 && y <= WATER + 75 ? DIRT : STONE);
+      continue;
+    }
+    // 만리장성: the Great Wall, following the hills
+    if (zone === 'cn' && x > -62000 && x < -42500) {
+      const dz = z - Math.round(wallZ(x)), g = heightAt(x, z), tx = Math.round(x / 300) * 300, tower = Math.abs(x - tx) <= 5;
+      if (tower && Math.abs(dz) <= 5) { for (let h = 1; h <= 12; h++) set(x, g + h, z, (Math.abs(dz) === 5 || Math.abs(x - tx) === 5 || h <= 5) ? (h > 6 && h < 10 && (x + z) % 3 === 0 ? AIR : SBRICK) : AIR); set(x, g + 13, z, B2.slate); if (Math.abs(dz) <= 3 && Math.abs(x - tx) <= 3) set(x, g + 14, z, B2.slate); fillUnder(x, g, z, 6); }
+      else if (Math.abs(dz) <= 3) { const top = Math.abs(dz) === 3 ? 7 : 5; for (let h = 1; h <= top; h++) set(x, g + h, z, SBRICK); if (Math.abs(dz) === 3 && x % 2 === 0) set(x, g + 8, z, SBRICK); for (let h = top + 1; h <= top + 4 && Math.abs(dz) < 3; h++) set(x, g + h, z, AIR); }
+    }
+  }
+}
+// the airports over there, and what they fly
+AIRPORTS.push({key: 'nrt', ko: '나리타국제공항', en: 'Narita International Airport', short: ['나리타', 'narita', 'nrt', '도쿄', 'tokyo', '일본', 'japan'], x0: 59500, z0: 24000, intl: 'jp', liv: 'JL'},
+  {key: 'kix', ko: '간사이국제공항', en: 'Kansai International Airport', short: ['간사이', 'kansai', 'kix', '오사카', 'osaka'], x0: 52800, z0: 37000, intl: 'jp', liv: 'NH'},
+  {key: 'pek', ko: '베이징서우두국제공항', en: 'Beijing Capital International Airport', short: ['베이징', 'beijing', 'pek', '북경', '중국', 'china'], x0: -50700, z0: -8400, intl: 'cn', liv: 'CA'},
+  {key: 'pvg', ko: '상하이푸둥국제공항', en: 'Shanghai Pudong International Airport', short: ['푸둥', 'pudong', 'pvg', '상하이', 'shanghai', '상해'], x0: -44900, z0: 14800, intl: 'cn', liv: 'MU'});
+for (const A of AIRPORTS.slice(-4)) apInit(A);
+LIVERIES.push({k: 'JL', name: 'JAPAN AIRLINES', body: 0xffffff, tail: 0xd7000f, text: '#d7000f'}, {k: 'NH', name: 'ANA', body: 0xffffff, tail: 0x13448f, text: '#13448f'},
+  {k: 'CA', name: 'AIR CHINA', body: 0xffffff, tail: 0xc8102e, text: '#c8102e'}, {k: 'MU', name: 'CHINA EASTERN', body: 0xffffff, tail: 0x1d3f8f, text: '#c8102e'});
+Object.assign(FARES, {'icn-nrt': 320000, 'gmp-nrt': 290000, 'pus-nrt': 260000, 'icn-kix': 280000, 'gmp-kix': 270000, 'pus-kix': 230000, 'cju-kix': 250000,
+  'icn-pek': 330000, 'gmp-pek': 340000, 'icn-pvg': 300000, 'gmp-pvg': 310000, 'pus-pvg': 290000, 'cju-pvg': 260000, 'nrt-kix': 150000, 'pek-pvg': 210000, 'nrt-pek': 420000, 'nrt-pvg': 380000, 'kix-pvg': 330000, 'kix-pek': 400000});
+const livOf = A => (A.liv && LIVERIES.find(l => l.k === A.liv)) || LIVERIES[AIRPORTS.indexOf(A) % 5];
+function foreignAddr(z0) {
+  if (z0 === 'sea') return `  · 🌊 ${P.x < 0 ? (lang === 'en' ? 'Yellow Sea' : '서해') : (lang === 'en' ? 'Korea Strait' : '대한해협')}`;
+  const K = COUNTRY[z0], C = CITIES.find(C => C.c === z0 && Math.hypot(P.x - C.x, P.z - C.z) < C.R * 1.6), L = FLM.find(L => Math.hypot(P.x - L.x, P.z - L.z) < Math.max(L.hu, L.hv) + 40);
+  const wall = z0 === 'cn' && Math.abs(P.z - wallZ(P.x)) < 40 ? (lang === 'en' ? 'Great Wall' : '만리장성') : null, fuji = z0 === 'jp' && Math.hypot(P.x - FUJI.x, P.z - FUJI.z) < FUJI.r + 40 ? (lang === 'en' ? 'Mt Fuji' : '후지산') : null;
+  return `  · ${K.flag} ${lang === 'en' ? K.en : K.ko}${C ? ' ' + (lang === 'en' ? C.en : C.ko) : ''}${L ? ' · ' + (lang === 'en' ? L.en : L.ko) : wall ? ' · ' + wall : fuji ? ' · ' + fuji : ''}`;
+}
+let wasZone = null;
+function updateZone() {
+  const z0 = dim === 'o' ? zoneAt(P.x, P.z) : null;
+  if (wasZone !== null && z0 && z0 !== wasZone && !flight) {
+    if (COUNTRY[z0]) toast(`${COUNTRY[z0].flag} ${lang === 'en' ? `Welcome to ${COUNTRY[z0].en}! ${COUNTRY[z0].hi}` : `${COUNTRY[z0].ko}에 오신 것을 환영합니다! ${COUNTRY[z0].hi}`}`, 4000);
+    else if (z0 === 'sea') toast(lang === 'en' ? `🌊 Out over the ${P.x < 0 ? 'Yellow Sea' : 'Korea Strait'}` : `🌊 ${P.x < 0 ? '서해' : '대한해협'} 위예요`, 3000);
+    else if (z0 === 'kr') toast(lang === 'en' ? '🇰🇷 Welcome back to Korea!' : '🇰🇷 대한민국에 오신 것을 환영합니다!', 3500);
+  }
+  if (z0 && !flight) wasZone = z0;
+}
 function boardTex(A) {
   const key = 'board' + A.key + lang;
   if (signTex[key]) return signTex[key];
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 360;
   const x = cv.getContext('2d'), F = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
   x.fillStyle = '#0e1a33'; x.fillRect(0, 0, 1024, 360); x.fillStyle = '#ffd34d'; x.font = `800 48px ${F}`; x.fillText(lang === 'en' ? 'DEPARTURES' : '출발 DEPARTURES', 40, 64);
-  x.font = `600 38px ${F}`;
-  AIRPORTS.filter(B => B !== A).forEach((B, i) => { x.fillStyle = '#ffffff'; x.fillText(`${flightNo(A, B)}   ${lang === 'en' ? B.short[1][0].toUpperCase() + B.short[1].slice(1) : B.short[0]}   ${fmtWon(fareOf(A, B))}   ${lang === 'en' ? 'Boarding' : '탑승중'}`, 40, 140 + i * 70); });
+  x.font = `600 ${AIRPORTS.length > 5 ? 26 : 38}px ${F}`;
+  AIRPORTS.filter(B => B !== A).forEach((B, i) => { x.fillStyle = '#ffffff'; x.fillText(`${flightNo(A, B)}   ${lang === 'en' ? B.short[1][0].toUpperCase() + B.short[1].slice(1) : B.short[0]}   ${fmtWon(fareOf(A, B))}   ${lang === 'en' ? 'Boarding' : '탑승중'}`, 40, 120 + i * Math.min(70, 180 / (AIRPORTS.length - 2))); });
   x.fillStyle = '#9fd0ff'; x.font = `600 30px ${F}`; x.fillText(lang === 'en' ? 'Buy a ticket: type /flight jeju' : '항공권 구매: /flight 제주', 40, 330);
   const t = new THREE.CanvasTexture(cv); t.anisotropy = 4;
   return signTex[key] = t;
@@ -10983,7 +11153,7 @@ CMDS.flight = CMDS.ticket = CMDS['비행기'] = CMDS['항공권'] = a => {
   if (to === here) return `You're already at ${apName(here)}`;
   if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   if (!payFare(fareOf(here, to), `✈ ${flightNo(here, to)} → ${apName(to)}`)) return null;
-  const liv = LIVERIES[AIRPORTS.indexOf(to) % LIVERIES.length], g = makeAirliner(liv); scene.add(g);
+  const liv = livOf(to.liv ? to : here), g = makeAirliner(liv); scene.add(g);
   flight = {from: here, to, t: 0, g, said: {}}; P.fly = false; held = null; $('#bExit').hidden = true; P.yaw = -Math.PI / 2 + .5; P.pitch = -.1; // facing forward, out of the left windows
   return null;
 };
@@ -11066,6 +11236,22 @@ CMDS.tp = arg => {
   if (parkRide) parkRide = null;
   goTo(X - 119 + gu + .5, ROAD_Y + 1, Z - 119 + gv + 3.5); P.fly = false; P.yaw = 0;
   return lang === 'en' ? `🎡 ${PARKS[k].en}! Walk onto a ride's yellow pad to ride` : `🎡 ${PARKS[k].ko}에 왔어요! 놀이기구 앞 노란 발판에 올라가면 타요`;
+};
+// /tp 도쿄, /tp japan, /tp tokyo tower, /tp 후지산, /tp 만리장성…: over the sea to Japan and China
+CMDS.tpAbroad = CMDS.tp;
+CMDS.tp = arg => {
+  const q = (arg || '').trim().toLowerCase().replace(/\s+/g, ''), is = (...n) => n.some(a => a.toLowerCase().replace(/\s+/g, '') === q);
+  const go = (x, y, z, ko, en, yaw = 0, fly = false) => { if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; } if (parkRide) parkRide = null; goTo(x + .5, y, z + .5); P.fly = fly; P.yaw = yaw; return lang === 'en' ? `Whoosh! ${en}` : `${ko}에 왔어요!`; };
+  if (!q) return CMDS.tpAbroad(arg);
+  const L = FLM.find(L => is(L.ko, L.en, L.k, ...(L.al || [])));
+  if (L) return go(L.x, CITY_Y + 1, L.z + L.hv + 12, L.ko, L.en);
+  const C = CITIES.find(C => is(C.ko, C.en)) || (is('일본', 'japan') && CITIES[0]) || (is('중국', 'china') && CITIES[2]);
+  if (C) return go(C.x + 3, CITY_Y + 1, C.z + (C.en === 'Beijing' ? 125 : 3), (COUNTRY[C.c].flag + ' ' + C.ko), C.en);
+  if (is('후지산', 'fuji', 'mtfuji', 'mountfuji', '富士山')) { const fd = FUJI.r * .75; return go(FUJI.x, Math.round(WATER + 2 + 170 * (1 - fd / FUJI.r) ** 1.2) + 2, FUJI.z + fd, '🗻 후지산', 'Mt Fuji'); } // partway up, facing the top
+  if (is('만리장성', 'greatwall', 'thegreatwall', '장성')) { const x = -52000, z = Math.round(wallZ(x)); return go(x, heightAt(x, z) + 6, z, '🧱 만리장성', 'the Great Wall', Math.PI / 2); }
+  if (is('서해', 'yellowsea', '황해')) return go(-33000, WATER + 8, 0, '🌊 서해', 'the Yellow Sea', 0, true);
+  if (is('대한해협', 'koreastrait')) return go(47000, WATER + 8, 31000, '🌊 대한해협', 'the Korea Strait', 0, true);
+  return CMDS.tpAbroad(arg);
 };
 
 /* ---------- KTX and SRT trains ---------- */
@@ -11335,9 +11521,9 @@ function startPilot(q) {
   const pl = addPlane(A.rwX0 + 16, ROAD_Y + 1, A.rwZ, -Math.PI / 2); pl.job = true;
   for (const ch of pl.g.children) if (ch !== pl.prop) ch.visible = false; // dressed as a little airliner
   pl.prop.visible = false;
-  const jet = makeAirliner(LIVERIES[AIRPORTS.indexOf(B) % LIVERIES.length]); jet.scale.setScalar(.22); jet.rotation.y = Math.PI / 2; jet.position.y = .8; pl.g.add(jet);
+  const jet = makeAirliner(livOf(B.liv ? B : A)); jet.scale.setScalar(.22); jet.rotation.y = Math.PI / 2; jet.position.y = .8; pl.g.add(jet);
   board(pl);
-  const pay = (A.key === 'cju' || B.key === 'cju') ? 600000 : (A.key === 'pus' || B.key === 'pus') ? 450000 : PILOT_PAY[B.key];
+  const pay = (A.intl || B.intl) ? 1500000 : (A.key === 'cju' || B.key === 'cju') ? 600000 : (A.key === 'pus' || B.key === 'pus') ? 450000 : PILOT_PAY[B.key];
   job = {kind: 'pilot', to: B, plane: pl, pay, x: (B.rwX0 + B.rwX1) / 2, z: B.rwZ, y: ROAD_Y + 1, label: lang === 'en' ? `✈ Fly to ${apName(B)} and land on its runway` : `✈ ${apName(B)}까지 비행해서 활주로에 착륙하세요`};
   toast(lang === 'en' ? `✈ Captain! Take off and fly to ${apName(B)} (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m). W speeds up, arrows steer` : `✈ 기장님! ${apName(B)}까지 비행하세요 (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m). W 가속, 방향키 조종`, 4500);
   return null;
@@ -11904,7 +12090,11 @@ function loop(now) {
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();
-    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateMoney(dt); updateAirports(dt); updateLandmarkSigns(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); updateTaxiRide(dt); trafficRules(); updateSpeedCams(dt); rainbowRoad(dt); teslaScreen(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
+    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
+    { // Korea's street grid (its cars, people, trains and signs) goes away when you're abroad or out at sea
+      const d0 = dim; if (dim === 'o' && zoneAt(P.x, P.z) !== 'kr') dim = 'abroad';
+      try { updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateLandmarkSigns(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); updateTraffic(dt); updatePeds(dt); } finally { dim = d0; }
+    }
     if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b); held.t = .22; } }
     updateMobs(dt); updatePets(dt); updateClones(dt); secretLife(dt); updateTNT(dt); updatePlanes(dt); updateCars(dt); updateEnd(dt); updateArrows(dt); updateBow(dt); mpTick(dt);
     if (dim === 'b' && frame % 30 === 0 && getBlock(0, OB_Y, 0) === AIR) nextOneBlock();

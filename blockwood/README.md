@@ -396,6 +396,15 @@ build on it, fly over it. The world saves in the browser.
   castle, 자이언트 디거, 자이언트 드롭). Walk onto a ride's yellow pad to ride: the first ride buys a day pass
   (자유이용권: 롯데월드 ₩62,000, 서울랜드 ₩52,000, 롯데월드 부산 ₩59,000); 어린이대공원 is free to get in and each ride is
   ₩5,000. `/tp 롯데월드`, `/tp 서울랜드`, `/tp 어린이대공원`, `/tp 롯데월드 부산` take you to the gate.
+- **Other countries across the sea**: past Korea's west coast is **서해** (the Yellow Sea), 14 km of open water with
+  **🇨🇳 중국** on the far side; past the east coast is the **대한해협** (Korea Strait), 6 km across to **🇯🇵 일본**. Beaches
+  slope down into the sea, and Korea's roads, cars and trains stop at the coast. Japan has **도쿄** (도쿄타워 and 도쿄
+  스카이트리), **오사카** (오사카성 with its moat and golden roof) and **후지산** with its snowy top; China has **베이징**
+  (자금성 and 톈안먼 with its square) with **만리장성** winding over the hills to the north, and **상하이** (동방명주 and
+  상하이타워). Each country has an airport: **나리타** (JAPAN AIRLINES), **간사이** (ANA), **베이징 서우두** (AIR CHINA)
+  and **상하이 푸둥** (CHINA EASTERN). Fly there: `/flight tokyo` from 인천 is ₩320,000 (`/flight` lists the rest), or
+  `/job pilot narita` pays ₩1,500,000. You're welcomed in each country's language. `/tp 도쿄`, `/tp japan`, `/tp 도쿄타워`,
+  `/tp 후지산`, `/tp 만리장성`, `/tp 상하이`, `/tp 서해`.
 - **Taxis**: `/taxi 강남역` (or a station, school, mart, park, apartment, maple xi, home, or X Z) calls an orange
   택시 that drives you there by itself, stopping at red lights. The meter runs like Seoul's (₩4,800 for the first
   1.6 km, then ₩100 every 131 m; shown under your money) and you pay when you arrive, or when you get out early with
