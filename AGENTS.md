@@ -6,7 +6,7 @@
 ## 배포
 
 - `main`이 곧 사이트다. `main`에 들어가면 1~2분 뒤 unimai.net에 반영된다.
-- `codex/`로 시작하는 브랜치의 PR은 `.github/workflows/auto-merge.yml`이 자동으로 `main`에 합친다(squash).
+- `work` 브랜치(Codex 앱의 Commit & push)나 `codex/` 브랜치 PR은 `.github/workflows/auto-merge.yml`이 자동으로 `main`에 합친다.
 - 첫 화면은 `index.html`, 게임 목록은 그 안의 `GAMES` 배열. 새 게임을 만들면 여기에 등록한다.
 
 ## 원칙

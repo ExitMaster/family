@@ -15,8 +15,10 @@
 ## 새 작업 방식 (Codex)
 
 - Codex 환경 이름: **Inu** (저장소 `ExitMaster/family`).
-- 아이가 Codex에 요청 → "Create PR" → `.github/workflows/auto-merge.yml`이 `codex/` 브랜치의 PR을
-  `main`에 자동으로 합침(squash) → GitHub Pages가 unimai.net에 배포.
+- 아이가 Codex 앱에 요청 → "Commit & push" → 변경이 `work` 브랜치로 올라감 →
+  `.github/workflows/auto-merge.yml`이 `main`에 합치고 `work`를 지움 → GitHub Pages가 unimai.net에 배포.
+  (Codex가 `codex/` 브랜치로 PR을 만드는 경우에도 자동으로 합친다.)
+  자동으로 못 합치면(겹치는 변경) GitHub의 Actions 탭에 빨간 실패가 남고 `work` 브랜치는 그대로 남는다.
 - 설정 스크립트 칸: `bash scripts/codex-setup.sh` (Playwright + Chromium 설치).
 - 환경 변수·시크릿: 없음. Firebase 설정값은 공개용이며 각 HTML 안에 있다.
 
