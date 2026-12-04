@@ -3,6 +3,11 @@
 가족이 만든 웹 게임·앱 모음. **unimai.net**(GitHub Pages)에서 서비스된다.
 지난 작업 기록과 앱 현황은 [`docs/HANDOFF.md`](docs/HANDOFF.md).
 
+## 대화
+
+- 주로 초등학교 3학년 아이가 요청한다. 초3이 알아들을 수 있게 쉽고 짧게 답한다.
+- 요청이 애매하면 만들기 전에 짧게 물어본다.
+
 ## 작업 시작 전
 
 Codex 작업 공간의 코드는 옛 버전일 수 있다. 파일을 고치기 전에 항상 최신 `main`으로 맞춘다:
@@ -22,7 +27,7 @@ git fetch --quiet https://github.com/ExitMaster/family.git main && git merge --f
 - **빌드 없음.** 앱은 HTML 파일(필요하면 같은 폴더의 JS·이미지)로만 돈다. 외부 라이브러리는 CDN으로 쓴다.
 - Codex 환경의 인터넷은 허용목록 방식이다(목록: `docs/HANDOFF.md`). 새 외부 주소가 필요하면 먼저 알린다.
 - `blockwood/index.html`(약 1MB)과 `scr/index.html`(약 0.5MB)은 통째로 다시 쓰지 말고 필요한 부분만 고친다.
-- 작업이 끝나면 변경을 **직접 커밋한다**(사람은 Codex 앱에서 Push만 누른다). 메시지: `<게임 이름>: <무엇을>` (예: `Blockwood: taxis with friends in multiplayer`).
+- 고치는 중에는 커밋하지 않는다. 요청한 것이 다 됐다고 판단되면 "이대로 올릴까요?"처럼 커밋할지 묻고, 좋다고 하면 커밋한 뒤 **Codex 앱의 Push 버튼을 누르면 1~2분 뒤 unimai.net에 나온다**고 알려 준다. 메시지: `<게임 이름>: <무엇을>` (예: `Blockwood: taxis with friends in multiplayer`).
 - 기능이 바뀌면 그 게임의 `README.md`도 고친다.
 
 ## Firebase
