@@ -1217,7 +1217,7 @@ function burst(x, y, z, b, col) {
 const HW = .3, PHGT = 1.8, EYE = 1.62, DAY = 600;
 const P = {x: 0, y: 40, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -.15, onGround: false, fly: false};
 let subRide = null; // riding a subway train
-let won = 10000000, job = null, prevHour = null; // your money, your delivery job
+let won = 10000000, job = null, prevHour = null, parkRide = null; // your money, your delivery job
 let flight = null, fadeEl = null, ktxRide = null, coach = null, taxiRide = null; // on a plane, a KTX, an express bus, in a taxi
 let tod = .08, sel = 0, RD = TOUCH ? 4 : 6, mode = 'c'; // mode: 'c' creative, 's' survival
 const INV = 63; // 9 hotbar slots + a 54-slot backpack
@@ -7916,11 +7916,14 @@ const LM_SIZE = 111;
 const stKo = (axis, line, idx) => { const s = subL(axis, line, SUB_O + SUB_ST * idx).st, n = s.length; return s[((idx % n) + n) % n][0]; };
 // the landmark at the station crossing (X, Z), if either of its stations has one
 // 부산's own landmarks, by its stations
+const PARK_KEYS = new Set(['lotte', 'seoulland', 'childpark', 'lwbusan']); // amusement parks (below): they win a corner shared with another landmark
 const BUSAN_LANDMARKS = {'해운대': 'lct', '광안': 'gwangan', '남포': 'busantower', '사직': 'sajik'};
 function landmarkFor(X, Z) {
   if (airportAt(X - 64, Z - 64, 64)) return null;
-  if (subL('x', Z, X).region || subL('z', X, Z).region) return BUSAN_LANDMARKS[stKo('x', Z, Math.round((X - SUB_O) / SUB_ST))] || BUSAN_LANDMARKS[stKo('z', X, Math.round((Z - SUB_O) / SUB_ST))] || null;
-  return (!subL('x', Z, X).region && LANDMARKS[stKo('x', Z, Math.round((X - SUB_O) / SUB_ST))]) || (!subL('z', X, Z).region && LANDMARKS[stKo('z', X, Math.round((Z - SUB_O) / SUB_ST))]) || null;
+  let a, b;
+  if (subL('x', Z, X).region || subL('z', X, Z).region) { a = BUSAN_LANDMARKS[stKo('x', Z, Math.round((X - SUB_O) / SUB_ST))]; b = BUSAN_LANDMARKS[stKo('z', X, Math.round((Z - SUB_O) / SUB_ST))]; }
+  else { a = !subL('x', Z, X).region && LANDMARKS[stKo('x', Z, Math.round((X - SUB_O) / SUB_ST))]; b = !subL('z', X, Z).region && LANDMARKS[stKo('z', X, Math.round((Z - SUB_O) / SUB_ST))]; }
+  return (b && PARK_KEYS.has(b) ? b : a || b) || null; // an amusement park wins the corner
 }
 // is (x, z) in a landmark's block? (its rectangle runs from X-119 to X-9 and Z-119 to Z-9)
 function landmarkAt(x, z, pad = 0) {
@@ -8118,6 +8121,246 @@ const LM_COL = {
   ipark(u, v, put) { // 용산 아이파크몰
     if (lmBox(u, v, 8, 102, 26, 96)) { lmShell(put, 1, 22, lmEdge(u, v, 8, 102, 26, 96), h => h % 5 === 2 ? GLASS : B2.quartz, 5); put(23, B2.iron_block); }
   }};
+/* ---------- amusement parks (놀이공원) ---------- */
+// Four real amusement parks, each in the block by its real station: 롯데월드 by 잠실 (the glass-domed Adventure with
+// its carousel and pirate ship, and Magic Island in 석촌호수 with the white-and-blue Magic Castle, the Gyro Drop and the
+// Atlantis coaster round the lake), 서울랜드 by 대공원 (the 지구별 globe at the gate, a coaster, a Ferris wheel, King
+// Viking and the Shot Drop), 서울어린이대공원 by 어린이대공원 (lawns, trees and a pond, with a few small rides) and
+// 롯데월드 어드벤처 부산 by 오시리아 on the 동해선 (a pink castle and the Giant Digger coaster). The rides really move.
+// Walk onto a ride's yellow pad to ride it: the first ride in a park buys a day pass (자유이용권); at 어린이대공원 the
+// park is free and each ride costs ₩5,000. /tp 롯데월드 (or 서울랜드, 어린이대공원, 롯데월드 부산) takes you to the gate.
+const PARKS = {
+  lotte: {st: '잠실', ko: '롯데월드', en: 'Lotte World', pass: 62000, gate: [55, 100], al: ['롯데월드', 'lotteworld', 'lotte world', '롯데월드어드벤처', '매직아일랜드'], rides: [
+    {t: 'carousel', u: 20, v: 26, ko: '회전목마', en: 'Carousel'}, {t: 'viking', u: 20, v: 58, ko: '스페인 해적선', en: 'Pirate Ship'},
+    {t: 'drop', u: 90, v: 26, h: 46, ko: '자이로드롭', en: 'Gyro Drop'},
+    {t: 'coaster', ko: '아틀란티스', en: 'Atlantis', pad: [68, 80], pts: [[70, 77, 1.5], [72, 66, 4], [72, 50, 12], [72, 30, 20], [74, 11, 23], [84, 4, 18], [98, 5, 10], [105, 16, 4], [106, 32, 12], [104, 50, 6], [106, 66, 14], [100, 79, 6], [88, 84, 9], [78, 84, 4]]}]},
+  seoulland: {st: '대공원', ko: '서울랜드', en: 'Seoul Land', pass: 52000, gate: [92, 104], al: ['서울랜드', 'seoulland', 'seoul land', '서울대공원'], rides: [
+    {t: 'coaster', ko: '은하열차888', en: 'Galaxy Train 888', pad: [36, 60], pts: [[34, 58, 1.5], [22, 56, 3], [10, 50, 10], [8, 34, 22], [10, 14, 24], [22, 7, 14], [38, 8, 4], [52, 10, 12], [58, 24, 5], [54, 38, 15], [44, 46, 6], [32, 40, 11], [22, 30, 5], [28, 20, 9], [40, 26, 4], [46, 50, 3]]},
+    {t: 'wheel', u: 85, v: 70, R: 16, ko: '대관람차', en: 'Ferris Wheel'}, {t: 'viking', u: 85, v: 30, ko: '킹바이킹', en: 'King Viking'},
+    {t: 'drop', u: 55, v: 80, h: 50, ko: '샷드롭', en: 'Shot Drop'}, {t: 'carousel', u: 25, v: 84, ko: '회전목마', en: 'Carousel'}]},
+  childpark: {st: '어린이대공원', ko: '서울어린이대공원', en: 'Seoul Children\'s Grand Park', ride: 5000, gate: [95, 104], al: ['어린이대공원', '서울어린이대공원', 'childrens park', 'children\'s park', 'childrens grand park'], rides: [
+    {t: 'carousel', u: 75, v: 30, ko: '회전목마', en: 'Carousel'}, {t: 'viking', u: 82, v: 70, ko: '바이킹', en: 'Viking'}, {t: 'wheel', u: 40, v: 78, R: 10, ko: '관람차', en: 'Ferris Wheel'}]},
+  lwbusan: {st: '오시리아', ko: '롯데월드 어드벤처 부산', en: 'Lotte World Adventure Busan', pass: 59000, gate: [95, 104], al: ['롯데월드부산', '롯데월드 부산', 'lotte world busan', '롯데월드어드벤처부산', '롯데월드 어드벤처 부산'], rides: [
+    {t: 'carousel', u: 18, v: 20, ko: '회전목마', en: 'Carousel'}, {t: 'drop', u: 96, v: 16, h: 55, ko: '자이언트 드롭', en: 'Giant Drop'},
+    {t: 'viking', u: 92, v: 52, ko: '바이킹', en: 'Viking'},
+    {t: 'coaster', ko: '자이언트 디거', en: 'Giant Digger', pad: [40, 60], pts: [[40, 62, 1.5], [28, 64, 4], [14, 70, 14], [8, 84, 24], [16, 100, 20], [34, 104, 6], [52, 100, 14], [66, 92, 4], [78, 84, 12], [80, 70, 5], [66, 66, 9], [54, 70, 3], [48, 64, 2]]}]}};
+LANDMARKS['대공원'] = 'seoulland'; LANDMARKS['어린이대공원'] = 'childpark'; BUSAN_LANDMARKS['오시리아'] = 'lwbusan';
+Object.assign(LM_NAMES, {seoulland: ['서울랜드 · 서울대공원', 'Seoul Land · Seoul Grand Park'], childpark: ['서울어린이대공원', 'Seoul Children\'s Grand Park'], lwbusan: ['롯데월드 어드벤처 부산', 'Lotte World Adventure Busan']});
+const padOf = r => r.pad || (r.t === 'wheel' ? [r.u, r.v + 4] : r.t === 'carousel' ? [r.u, r.v + 10] : r.t === 'viking' ? [r.u + 7, r.v] : [r.u, r.v + 5]);
+// a castle: the keep with battlements, a round tower with a cone roof at each corner and a tall one in the middle
+function castleCol(u, v, put, cu, cv, w, d, wall, roof, cr, ch, mr, mh) {
+  if (lmBox(u, v, cu - w, cu + w, cv - d, cv + d)) {
+    const e = lmEdge(u, v, cu - w, cu + w, cv - d, cv + d), top = Math.round(ch * .6);
+    for (let h = 1; h <= top; h++) put(h, e ? (h % 5 === 3 && (u + v) % 3 === 0 ? GLASS : wall) : h === top ? wall : AIR);
+    if (e && (u + v) % 2 === 0) put(top + 1, wall);
+    if (v === cv + d && Math.abs(u - cu) <= 1) for (let h = 1; h <= 4; h++) put(h, AIR); // the gate
+  }
+  for (const [tu, tv, r, ht] of [[cu - w, cv - d, cr, ch], [cu + w, cv - d, cr, ch], [cu - w, cv + d, cr, ch], [cu + w, cv + d, cr, ch], [cu, cv, mr, mh]]) {
+    const dd = Math.hypot(u - tu, v - tv);
+    if (dd <= r) for (let h = 1; h <= ht; h++) put(h, dd > r - 1 ? (h % 6 === 4 ? GLASS : wall) : h % 6 === 0 ? B2.smooth_stone : AIR);
+    const rh = Math.round(r * 2.6);
+    for (let h = ht + 1; h <= ht + rh; h++) { const rr = (r + .8) * (1 - (h - ht) / rh); if (dd <= rr && dd > rr - 1.4) put(h, roof); }
+    if (dd < .8) put(ht + rh + 1, B2.gold_block);
+  }
+}
+const PARK_GROUND = {
+  lotte(u, v, put) { // 석촌호수 with Magic Island, a bridge out to it, and the glass dome of Lotte World Adventure
+    const lake = ((u - 90) / 16) ** 2 + ((v - 45) / 38) ** 2 <= 1, island = ((u - 90) / 8) ** 2 + ((v - 45) / 24) ** 2 <= 1;
+    if (lake && !island) { if (v >= 44 && v <= 46 && u < 84) { put(0, PLANKS); if (v !== 45) put(1, B2.white_wool); } else { put(0, WATERB); put(-1, WATERB); } }
+    if (island) put(0, GRASS);
+    castleCol(u, v, put, 90, 55, 4, 7, B2.quartz, B2.lapis_block, 2.5, 14, 3.5, 22);
+    const q0 = ((u - 20) / 16.5) ** 2 + ((v - 45) / 39.5) ** 2;
+    for (let h = 1; h <= 24; h++) { const q = q0 + (h / 24) ** 2; if (q <= 1 && q > .86 && !(u >= 33 && v >= 41 && v <= 47 && h <= 4)) put(h, u % 8 === 0 || h % 6 === 0 ? B2.iron_block : GLASS); }
+    if (q0 <= 1) put(0, (u + v) % 4 < 2 ? B2.quartz : B2.smooth_stone);
+  },
+  seoulland(u, v, put) { // checked paving and the 지구별 globe by the gate
+    put(0, ((u >> 3) + (v >> 3)) % 2 ? B2.smooth_stone : B2.terracotta);
+    const d = Math.hypot(u - 72, v - 95);
+    if (d <= 2) for (let h = 1; h <= 3; h++) put(h, B2.quartz);
+    for (let h = 3; h <= 19; h++) { const r = Math.hypot(d, h - 11); if (r <= 8 && r > 6.8) put(h, Math.sin(u * .55) + Math.cos(v * .45 + h * .3) > .5 ? B2.lime_wool : B2.lapis_block); }
+  },
+  childpark(u, v, put) { // lawns, trees, a pond and paths
+    const pond = ((u - 28) / 18) ** 2 + ((v - 30) / 14) ** 2 <= 1, path = Math.abs(v - 95) <= 1 || Math.abs(u - 60) <= 1;
+    if (pond) { put(0, WATERB); put(-1, WATERB); return; }
+    if (!path) put(0, GRASS);
+    const tu = 14 * Math.floor(u / 14) + 7, tv = 14 * Math.floor(v / 14) + 7, ok = PARKS.childpark.rides.every(r => Math.hypot(tu - r.u, tv - r.v) > 16) && ((tu - 28) / 22) ** 2 + ((tv - 30) / 18) ** 2 > 1 && Math.abs(tv - 95) > 4 && Math.abs(tu - 60) > 4 && tv < 100;
+    if (ok) { const dd = Math.hypot(u - tu, v - tv); if (dd < .8) for (let h = 1; h <= 4; h++) put(h, LOG); for (let h = 4; h <= 8; h++) { const r = 2.6 - Math.abs(h - 6) * .6; if (dd <= r && !(dd < .8 && h === 4)) put(h, LEAVES); } }
+  },
+  lwbusan(u, v, put) { // checked paving and the big pink castle
+    put(0, ((u >> 3) + (v >> 3)) % 2 ? B2.smooth_stone : B2.pink_wool);
+    castleCol(u, v, put, 55, 32, 13, 8, B2.pink_wool, B2.lightblue_wool, 3, 20, 4.5, 30);
+  }};
+function parkCol(k, u, v, put) {
+  const pk = PARKS[k];
+  PARK_GROUND[k](u, v, put);
+  for (const r of pk.rides) {
+    const du = u - r.u, dv = v - r.v;
+    if (r.t === 'carousel' && Math.hypot(du, dv) <= 7.6) put(0, B2.quartz);
+    if (r.t === 'viking' && Math.abs(du) <= 4 && Math.abs(dv) <= 9) put(0, B2.quartz);
+    if (r.t === 'drop') { if (Math.abs(du) <= 1 && Math.abs(dv) <= 1) { for (let h = 1; h <= r.h; h++) put(h, h % 6 === 0 ? B2.red_wool : B2.iron_block); put(r.h + 1, B2.lamp); } else if (Math.hypot(du, dv) <= 4.5) put(0, B2.quartz); }
+    const [pu, pv] = padOf(r); if (Math.abs(u - pu) <= 1 && Math.abs(v - pv) <= 1) put(0, B2.road_yellow);
+  }
+  const [gu, gv] = pk.gate; // the gate: two pillars and a beam over the way in
+  if (v === gv && (u === gu - 6 || u === gu + 6)) for (let h = 1; h <= 8; h++) put(h, B2.pink_wool);
+  if (v === gv && Math.abs(u - gu) <= 6) { put(9, B2.pink_wool); put(10, B2.yellow_wool); }
+}
+{ const lotteTower = LM_COL.lotte; LM_COL.lotte = (u, v, put) => { lotteTower(u, v, put); parkCol('lotte', u, v, put); }; }
+for (const k of ['seoulland', 'childpark', 'lwbusan']) LM_COL[k] = (u, v, put) => parkCol(k, u, v, put);
+
+// the rides: moving meshes. Each has idle(t) (it runs by the clock) and seat(t), which moves it for a rider t seconds
+// into their ride and gives back the rider's spot, or null when the ride's over.
+const PM = c => cMat('park' + c, () => new THREE.MeshLambertMaterial({color: c}));
+const PV = (x, y, z) => new THREE.Vector3(x, y, z);
+function pBeam(g, m, a, b, t) { const d = new THREE.Vector3().subVectors(b, a), o = new THREE.Mesh(boxG, m); o.scale.set(t, t, d.length()); o.position.copy(a).addScaledVector(d, .5); o.lookAt(b); g.add(o); return o; }
+function pBox(g, m, sx, sy, sz, x, y, z) { const o = new THREE.Mesh(boxG, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); g.add(o); return o; }
+const wpos = o => { o.updateWorldMatrix(true, false); return new THREE.Vector3().setFromMatrixPosition(o.matrixWorld); };
+function makeWheel(ox, oz, R) {
+  const g = new THREE.Group(), y0 = ROAD_Y + 1, C = PV(ox, y0 + R + 2.6, oz), steel = PM(0xe8e8ee), rot = new THREE.Group();
+  for (const s of [-1, 1]) for (const e of [-1, 1]) pBeam(g, steel, PV(ox + e * R * .55, y0 - 1, oz + s * 2.4), PV(ox, C.y, oz + s * 1.2), .5);
+  pBeam(g, steel, PV(ox, C.y, oz - 2.4), PV(ox, C.y, oz + 2.4), .7);
+  const n = Math.max(8, Math.round(R)), cols = [0xe53935, 0xfdd835, 0x1e88e5, 0x43a047, 0xec407a];
+  for (const s of [-1, 1]) { const t = new THREE.Mesh(new THREE.TorusGeometry(R, .2, 6, 64), steel); t.position.z = s; rot.add(t); for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n; pBeam(rot, steel, PV(0, 0, s), PV(R * Math.sin(a), -R * Math.cos(a), s), .14); } }
+  rot.position.copy(C); g.add(rot);
+  const gond = [];
+  for (let i = 0; i < n; i++) {
+    const q = new THREE.Group(), m = PM(cols[i % cols.length]);
+    pBox(q, m, 1.8, .2, 1.6, 0, -1.95, 0); pBox(q, m, 1.9, .25, 1.7, 0, -.35, 0);
+    for (const [a, b] of [[-.8, -.7], [.8, -.7], [-.8, .7], [.8, .7]]) pBox(q, steel, .1, 1.5, .1, a, -1.15, b);
+    pBox(q, m, 1.8, .6, .08, 0, -1.6, .76); pBox(q, m, 1.8, .6, .08, 0, -1.6, -.76);
+    const seat = new THREE.Object3D(); seat.position.set(0, -1.85, 0); q.add(seat); q.seat = seat;
+    g.add(q); gond.push(q);
+  }
+  const set = t => { const th = 2 * Math.PI * t / 72; rot.rotation.z = th; gond.forEach((q, i) => { const a = th + 2 * Math.PI * i / n; q.position.set(C.x + R * Math.sin(a), C.y - R * Math.cos(a), C.z); }); return th; };
+  let mine = 0, t0 = 0;
+  return {g, dur: 72, idle: t => set(t),
+    start(t) { const th = 2 * Math.PI * t / 72; mine = ((Math.round(-th / (2 * Math.PI / n)) % n) + n) % n; t0 = t; },
+    seat(rt) { if (rt >= 72) return null; set(t0 + rt); return {p: wpos(gond[mine].seat)}; }};
+}
+function makeCarousel(ox, oz) {
+  const g = new THREE.Group(), y0 = ROAD_Y + 1, rot = new THREE.Group(), gold = PM(0xf2c14e), cols = [0xffffff, 0xf48fb1, 0x81d4fa, 0xfff176];
+  pBox(g, PM(0xd7ccc8), 1, 1, 1, 0, 0, 0).visible = false;
+  const plat = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, .35, 32), PM(0xb71c1c)); plat.position.y = .15; rot.add(plat);
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 5.6, 16), gold); col.position.y = 3; rot.add(col);
+  const trim = new THREE.Mesh(new THREE.CylinderGeometry(7.8, 7.8, .7, 32), PM(0xfafafa)); trim.position.y = 5.9; rot.add(trim);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(7.9, 2.8, 24), PM(0xe53935)); roof.position.y = 7.6; rot.add(roof);
+  const horses = [];
+  for (let i = 0; i < 12; i++) {
+    const b = 2 * Math.PI * i / 12, hx = 5 * Math.cos(b), hz = 5 * Math.sin(b), h = new THREE.Group(), m = PM(cols[i % 4]);
+    pBox(rot, gold, .1, 5.4, .1, hx, 3, hz);
+    pBox(h, m, .45, .7, 1.4, 0, 0, 0); pBox(h, m, .35, .6, .4, 0, .45, .7); for (const [a, c] of [[-.15, -.5], [.15, -.5], [-.15, .5], [.15, .5]]) pBox(h, m, .12, .6, .12, a, -.55, c);
+    const seat = new THREE.Object3D(); seat.position.set(0, .2, 0); h.add(seat); h.seat = seat;
+    h.position.set(hx, 2, hz); h.rotation.y = -b; rot.add(h); horses.push(h);
+  }
+  rot.position.set(ox, y0, oz); g.add(rot);
+  const set = t => { const ph = 2 * Math.PI * t / 14; rot.rotation.y = ph; horses.forEach((h, i) => { h.position.y = 1.8 + .45 * Math.sin(t * 2.4 + i * 1.7); }); return ph; };
+  let t0 = 0, last = 0;
+  return {g, dur: 28, idle: t => set(t), start(t) { t0 = t; last = set(t); },
+    seat(rt) { if (rt >= 28) return null; const ph = set(t0 + rt), spin = ph - last; last = ph; return {p: wpos(horses[0].seat), spin}; }};
+}
+function makeViking(ox, oz) {
+  const g = new THREE.Group(), y0 = ROAD_Y + 1, piv = PV(ox, y0 + 13, oz), steel = PM(0xcfd8dc), wood = PM(0x8d5a2b), red = PM(0xc62828), sw = new THREE.Group();
+  for (const s of [-1, 1]) for (const e of [-1, 1]) pBeam(g, steel, PV(ox + s * 3.4, y0 - 1, oz + e * 6), PV(ox + s * 3.4, piv.y, oz), .5);
+  pBeam(g, steel, PV(ox - 3.6, piv.y, oz), PV(ox + 3.6, piv.y, oz), .5);
+  pBox(sw, wood, 2.8, 1.4, 13, 0, -10, 0); pBox(sw, wood, 2.8, 2.4, 1.2, 0, -9.4, -6.8); pBox(sw, wood, 2.8, 2.4, 1.2, 0, -9.4, 6.8);
+  pBox(sw, red, 2.9, .3, 13.2, 0, -9.2, 0);
+  for (let k = -5; k <= 5; k += 2) pBox(sw, PM(0x6d4c41), 2.4, .5, .3, 0, -9, k);
+  for (const s of [-1, 1]) for (const e of [-1, 1]) pBeam(sw, steel, PV(s * 1.6, 0, 0), PV(s * 1.4, -9.3, e * 5), .25);
+  const seat = new THREE.Object3D(); seat.position.set(0, -9.25, 5.6); sw.add(seat);
+  sw.position.copy(piv); g.add(sw);
+  const swing = t => { const A = 1.2 * Math.max(0, Math.min(1, t / 10, (30 - t) / 8)); sw.rotation.x = t >= 30 ? 0 : A * Math.sin(2 * Math.PI * t / 5.2); };
+  return {g, dur: 30, idle: t => swing(t % 40), start() {}, seat(rt) { if (rt >= 30) { swing(30); return null; } swing(rt); return {p: wpos(seat)}; }};
+}
+function makeDrop(ox, oz, H) {
+  const g = new THREE.Group(), y0 = ROAD_Y + 1, ring = new THREE.Group(), top = H - 3;
+  const tor = new THREE.Mesh(new THREE.TorusGeometry(2.4, .35, 6, 24), PM(0xfdd835)); tor.rotation.x = Math.PI / 2; ring.add(tor);
+  for (let i = 0; i < 8; i++) { const a = 2 * Math.PI * i / 8, s = new THREE.Group(); pBox(s, PM(0x1e88e5), .9, 1.1, .3, 0, .6, -.15); pBox(s, PM(0x1e88e5), .9, .2, .7, 0, .1, .2); s.position.set(2.9 * Math.sin(a), 0, 2.9 * Math.cos(a)); s.rotation.y = a; ring.add(s); }
+  const seat = new THREE.Object3D(); seat.position.set(0, .2, 3.1); ring.add(seat);
+  ring.position.set(ox, y0, oz); g.add(ring);
+  const ht = t => t < 14 ? .5 + (top - .5) * (1 - Math.cos(Math.PI * t / 14)) / 2 : t < 17 ? top : t < 18.6 ? top - (top - 12) * ((t - 17) / 1.6) ** 2 : t < 21 ? 12 - 11.5 * (1 - Math.cos(Math.PI * (t - 18.6) / 2.4)) / 2 : .5;
+  const set = t => { ring.position.y = y0 + ht(t); };
+  return {g, dur: 23, idle: t => set(t % 30), start() {}, seat(rt) { if (rt >= 23) { set(23); return null; } set(rt); if (rt > 17 && rt < 17.1) noise(1.4, 'lowpass', 600, 1, .5); return {p: wpos(seat), yaw: 0}; }};
+}
+function makeCoaster(pk, r, X0, Z0) {
+  const g = new THREE.Group(), y0 = ROAD_Y + 1, W = ([u, v, h]) => PV(X0 + u + .5, y0 + h, Z0 + v + .5);
+  const curve = new THREE.CatmullRomCurve3(r.pts.map(W), true, 'centripetal'), L = curve.getLength(), up = PV(0, 1, 0);
+  const N = Math.round(L / 1.2), railM = PM(0x26a69a), tieM = PM(0x5d4037), supM = PM(0xb0bec5);
+  for (const s of [-.6, .6]) { const pts = []; for (let k = 0; k < N; k++) { const p = curve.getPointAt(k / N), tg = curve.getTangentAt(k / N), lat = new THREE.Vector3().crossVectors(tg, up).normalize(); pts.push(p.addScaledVector(lat, s)); } g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), N * 2, .13, 5, true), railM)); }
+  for (let k = 0; k < N; k++) {
+    const p = curve.getPointAt(k / N), tg = curve.getTangentAt(k / N), o = new THREE.Mesh(boxG, tieM); o.scale.set(1.6, .14, .28); o.position.copy(p).y -= .1; o.lookAt(o.position.clone().add(tg)); g.add(o);
+    if (k % 5 === 0 && p.y > y0 + 1) pBeam(g, supM, PV(p.x, y0 - 1, p.z), PV(p.x, p.y - .2, p.z), .3);
+  }
+  let ymax = -1e9, uTop = 0; for (let k = 0; k < 400; k++) { const y = curve.getPointAt(k / 400).y; if (y > ymax) { ymax = y; uTop = k / 400; } }
+  const cars = [], seats = [];
+  for (let c = 0; c < 3; c++) { const car = new THREE.Group(), m = PM([0xe53935, 0xfdd835, 0x1e88e5][c]); pBox(car, m, 1.5, .7, 1.9, 0, .5, 0); pBox(car, m, 1.5, .8, .2, 0, 1.1, -.85); const st = new THREE.Object3D(); st.position.set(0, .7, .1); car.add(st); seats.push(st); g.add(car); cars.push(car); }
+  let u = 0, done = false;
+  const place = () => cars.forEach((car, c) => { const uc = ((u - c * 2.3 / L) % 1 + 1) % 1, p = curve.getPointAt(uc); car.position.copy(p); car.lookAt(p.clone().add(curve.getTangentAt(uc))); });
+  const step = dt => { const y = curve.getPointAt(u).y, v = u < uTop ? 4.5 : Math.sqrt(4.5 * 4.5 + 2 * 14 * Math.max(0, ymax - y)); u += v * dt / L; if (u >= 1) { u -= 1; return true; } return false; };
+  return {g, dur: 999, coaster: true, idle: (t, dt) => { step(dt || 0); place(); }, start() { u = 0; done = false; place(); },
+    seat(rt, dt) { if (done || step(dt)) { done = true; u = 0; place(); return null; } place(); const tg = curve.getTangentAt(u); return {p: wpos(seats[0]), yaw: Math.atan2(-tg.x, -tg.z)}; }};
+}
+function makePark(k, X, Z) {
+  const pk = PARKS[k], X0 = X - 119, Z0 = Z - 119, g = new THREE.Group(), rides = [];
+  for (const r of pk.rides) {
+    const ox = X0 + (r.u ?? 0) + .5, oz = Z0 + (r.v ?? 0) + .5;
+    const o = r.t === 'wheel' ? makeWheel(ox, oz, r.R) : r.t === 'carousel' ? makeCarousel(ox, oz) : r.t === 'viking' ? makeViking(ox, oz) : r.t === 'drop' ? makeDrop(ox, oz, r.h) : makeCoaster(pk, r, X0, Z0);
+    const [pu, pv] = padOf(r); Object.assign(o, {r, pk, k, px: X0 + pu + .5, pz: Z0 + pv + .5});
+    const price = pk.ride ? ` · ${fmtWon(pk.ride)}` : '';
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(5, .9), new THREE.MeshBasicMaterial({map: hangulTex(`🎢 ${lang === 'en' ? r.en : r.ko}${price}`, '#7b1fa2', 640, 112), side: THREE.DoubleSide}));
+    sign.position.set(o.px, ROAD_Y + 4, o.pz); o.g.add(sign);
+    g.add(o.g); rides.push(o);
+  }
+  const gs = new THREE.Mesh(new THREE.PlaneGeometry(12, 1.6), new THREE.MeshBasicMaterial({map: hangulTex(lang === 'en' ? pk.en : pk.ko, '#e91e63', 1024, 136), side: THREE.DoubleSide}));
+  gs.position.set(X0 + pk.gate[0] + .5, ROAD_Y + 7.6, Z0 + pk.gate[1] + 1.1); g.add(gs);
+  scene.add(g);
+  return {k, g, rides};
+}
+const parks = new Map(), parkPass = new Set();
+let parkScanT = 0, parkCool = null;
+function updateParks(dt) {
+  if ((parkScanT -= dt) <= 0) {
+    parkScanT = 1;
+    const want = new Set();
+    if (dim === 'o') for (let X = SUB_O + SUB_ST * Math.floor((P.x - 300 - SUB_O) / SUB_ST); X <= P.x + 420; X += SUB_ST) for (let Z = SUB_O + SUB_ST * Math.floor((P.z - 300 - SUB_O) / SUB_ST); Z <= P.z + 420; Z += SUB_ST) {
+      const k = landmarkFor(X, Z);
+      if (!PARKS[k]) continue;
+      const key = X + '_' + Z + lang; want.add(key);
+      if (!parks.has(key)) parks.set(key, makePark(k, X, Z));
+    }
+    for (const [key, pk] of parks) if (!want.has(key) && !(parkRide && pk.rides.includes(parkRide.o))) { scene.remove(pk.g); parks.delete(key); }
+  }
+  const t = serverNow() / 1000, free = dim === 'o' && !riding && !driving && !passenger && !subRide && !ktxRide && !flight && !coach && !parkRide && !(job && job.kind === 'train') && !dead;
+  for (const pk of parks.values()) for (const o of pk.rides) {
+    if (!(parkRide && parkRide.o === o)) o.idle(t, dt);
+    const d = Math.hypot(P.x - o.px, P.z - o.pz);
+    if (parkCool === o && d > 2.2) parkCool = null;
+    if (free && parkCool !== o && d < 1.4 && Math.abs(P.y - (ROAD_Y + 1)) < 1.3) startParkRide(o, t);
+  }
+}
+function startParkRide(o, t) {
+  const pk = PARKS[o.k], name = lang === 'en' ? o.r.en : o.r.ko;
+  parkCool = o;
+  if (pk.pass && !parkPass.has(o.k)) { if (!payFare(pk.pass, lang === 'en' ? `${pk.en} day pass` : `${pk.ko} 자유이용권`)) return; parkPass.add(o.k); }
+  if (pk.ride && !payFare(pk.ride, name)) return;
+  P.fly = false; held = null;
+  o.start(t);
+  parkRide = {o, t: 0, last: null};
+  [523, 659, 784, 1046].forEach((f, i) => tone(f, f, .18, .05, 'triangle', null, i * .14));
+  toast(lang === 'en' ? `🎢 ${name}! Hold on tight` : `🎢 ${name} 출발! 꽉 잡으세요`, 2500);
+}
+function rideParkRide(dt) {
+  const R = parkRide, o = R.o;
+  if (dim !== 'o' || (R.last && Math.hypot(P.x - R.last[0], P.z - R.last[1]) > 3)) { parkRide = null; return; } // you went somewhere else
+  R.t += dt;
+  const s = o.seat(R.t, dt);
+  if (!s) { // the ride's over: step off beside its pad
+    parkRide = null; P.x = o.px; P.z = o.pz + 2.6; P.y = ROAD_Y + 1.05; P.vx = P.vy = P.vz = 0; st.fallY = null;
+    toast(lang === 'en' ? `That was fun! (${o.r.en})` : `재밌었다! (${o.r.ko})`, 2000); return;
+  }
+  P.x = s.p.x; P.y = s.p.y; P.z = s.p.z; P.vx = P.vy = P.vz = 0; st.fallY = null;
+  if (s.yaw != null && o.coaster) P.yaw = s.yaw;
+  if (s.spin) P.yaw -= s.spin;
+  R.last = [P.x, P.z];
+}
 // a name sign at the corner of each landmark's block, facing the station's crossing
 const lmSigns = new Map();
 let lmSignT = 0;
@@ -10674,6 +10917,19 @@ CMDS.tp = arg => {
   if (A) { if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; } goTo(A.hall[0], ROAD_Y + 1, A.hall[1]); P.fly = false; return lang === 'en' ? `Whoosh! ${apName(A)}` : `${apName(A)}에 왔어요!`; }
   return CMDS.tpSt(arg);
 };
+// /tp 롯데월드, /tp 서울랜드…: to the park's gate
+CMDS.tpPark = CMDS.tp;
+CMDS.tp = arg => {
+  const q = (arg || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const k = Object.keys(PARKS).find(k => PARKS[k].al.some(a => a.toLowerCase() === q || a.toLowerCase().replace(/\s/g, '') === q.replace(/\s/g, '')));
+  if (!k) return CMDS.tpPark(arg);
+  const s = findStation(PARKS[k].st);
+  if (!s) return 'Not found';
+  const X = s.axis === 'x' ? s.S : s.line, Z = s.axis === 'x' ? s.line : s.S, [gu, gv] = PARKS[k].gate;
+  if (parkRide) parkRide = null;
+  goTo(X - 119 + gu + .5, ROAD_Y + 1, Z - 119 + gv + 3.5); P.fly = false; P.yaw = 0;
+  return lang === 'en' ? `🎡 ${PARKS[k].en}! Walk onto a ride's yellow pad to ride` : `🎡 ${PARKS[k].ko}에 왔어요! 놀이기구 앞 노란 발판에 올라가면 타요`;
+};
 
 /* ---------- KTX and SRT trains ---------- */
 // Five-car high-speed trains with a sloping nose at each end: KTX-산천 white with a blue stripe, SRT with a purple nose
@@ -11507,10 +11763,11 @@ function loop(now) {
     else if (ktxRide && !dead) rideKTX(dt);
     else if (coach && !dead) rideCoach(dt);
     else if (job && job.kind === 'train' && !dead) driveTrain(dt);
+    else if (parkRide && !dead) rideParkRide(dt);
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();
-    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateMoney(dt); updateAirports(dt); updateLandmarkSigns(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); updateTaxiRide(dt); trafficRules(); updateSpeedCams(dt); rainbowRoad(dt); teslaScreen(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
+    updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateMoney(dt); updateAirports(dt); updateLandmarkSigns(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); updateTaxiRide(dt); trafficRules(); updateSpeedCams(dt); rainbowRoad(dt); teslaScreen(dt); updateTraffic(dt); updatePeds(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b); held.t = .22; } }
     updateMobs(dt); updatePets(dt); updateClones(dt); secretLife(dt); updateTNT(dt); updatePlanes(dt); updateCars(dt); updateEnd(dt); updateArrows(dt); updateBow(dt); mpTick(dt);
     if (dim === 'b' && frame % 30 === 0 && getBlock(0, OB_Y, 0) === AIR) nextOneBlock();

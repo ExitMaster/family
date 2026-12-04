@@ -383,6 +383,14 @@ build on it, fly over it. The world saves in the browser.
   red-brick 서울역, 코엑스 and the Trade Tower by 삼성, the Olympic Stadium by 종합운동장, 평화의문 by 올림픽공원,
   N서울타워 on 남산 by 충무로, 센트럴시티 by 고속터미널, 판교 테크노밸리, 인천 차이나타운, the SKY-L65 towers by 청량리,
   Samsung Town by 강남, 아이파크몰 by 용산, and 메이플자이 (201동–206동) by 반포. `/tp 잠실` and look up!
+- **Amusement parks (놀이공원)** by their real stations, with rides that really move: **롯데월드** by 잠실 (the
+  glass-domed Adventure with its 회전목마 and 스페인 해적선, and Magic Island in 석촌호수 with the white-and-blue Magic
+  Castle, the 자이로드롭 and the 아틀란티스 coaster round the lake), **서울랜드** by 대공원 (the 지구별 globe at the gate,
+  은하열차888, a Ferris wheel, 킹바이킹, 샷드롭, a carousel), **서울어린이대공원** by 어린이대공원 (lawns, trees and a pond,
+  with a carousel, a viking and a small Ferris wheel) and **롯데월드 어드벤처 부산** by 오시리아 on the 동해선 (a pink
+  castle, 자이언트 디거, 자이언트 드롭). Walk onto a ride's yellow pad to ride: the first ride buys a day pass
+  (자유이용권: 롯데월드 ₩62,000, 서울랜드 ₩52,000, 롯데월드 부산 ₩59,000); 어린이대공원 is free to get in and each ride is
+  ₩5,000. `/tp 롯데월드`, `/tp 서울랜드`, `/tp 어린이대공원`, `/tp 롯데월드 부산` take you to the gate.
 - **Taxis**: `/taxi 강남역` (or a station, school, mart, park, apartment, maple xi, home, or X Z) calls an orange
   택시 that drives you there by itself, stopping at red lights. The meter runs like Seoul's (₩4,800 for the first
   1.6 km, then ₩100 every 131 m; shown under your money) and you pay when you arrive, or when you get out early with
