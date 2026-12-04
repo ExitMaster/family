@@ -41,8 +41,6 @@ await page.goto('file://' + path.join(ROOT, 'timer.html'));
 두 가지 방법이 있다.
 
 1. **실서버**: Codex 환경은 Firebase 실서버(`unimai-game-hub`)에 접속할 수 있다.
-   실제 게임과 같은 데이터베이스이므로 `AGENTS.md`의 "실서버 규칙"을 지킨다
-   (테스트 방 이름은 `test-`로 시작, 끝나면 지우기, `hangulMarket` 금지).
 2. **가짜 Firebase**: 여러 명이 동시에 하는 상황을 깔끔하게 재현하거나 실서버를
    어지럽히고 싶지 않을 때 쓴다. 아래 방법.
 
