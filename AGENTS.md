@@ -14,7 +14,7 @@ git fetch --quiet https://github.com/ExitMaster/family.git main && git merge --f
 ## 배포
 
 - `main`이 곧 사이트다. `main`에 들어가면 1~2분 뒤 unimai.net에 반영된다.
-- `work` 브랜치(Codex 앱의 Commit & push)나 `codex/` 브랜치 PR은 `.github/workflows/auto-merge.yml`이 자동으로 `main`에 합친다.
+- `work` 브랜치(Codex 앱의 Push)나 `codex/` 브랜치 PR은 `.github/workflows/auto-merge.yml`이 자동으로 `main`에 합친다.
 - 첫 화면은 `index.html`, 게임 목록은 그 안의 `GAMES` 배열. 새 게임을 만들면 여기에 등록한다.
 
 ## 원칙
@@ -22,7 +22,8 @@ git fetch --quiet https://github.com/ExitMaster/family.git main && git merge --f
 - **빌드 없음.** 앱은 HTML 파일(필요하면 같은 폴더의 JS·이미지)로만 돈다. 외부 라이브러리는 CDN으로 쓴다.
 - Codex 환경의 인터넷은 허용목록 방식이다(목록: `docs/HANDOFF.md`). 새 외부 주소가 필요하면 먼저 알린다.
 - `blockwood/index.html`(약 1MB)과 `scr/index.html`(약 0.5MB)은 통째로 다시 쓰지 말고 필요한 부분만 고친다.
-- 커밋 메시지: `<게임 이름>: <무엇을>` (예: `Blockwood: taxis with friends in multiplayer`). 기능이 바뀌면 그 게임의 `README.md`도 고친다.
+- 작업이 끝나면 변경을 **직접 커밋한다**(사람은 Codex 앱에서 Push만 누른다). 메시지: `<게임 이름>: <무엇을>` (예: `Blockwood: taxis with friends in multiplayer`).
+- 기능이 바뀌면 그 게임의 `README.md`도 고친다.
 
 ## Firebase
 

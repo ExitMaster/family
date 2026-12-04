@@ -15,11 +15,16 @@
 ## 새 작업 방식 (Codex)
 
 - Codex 환경 이름: **Inu** (저장소 `ExitMaster/family`).
-- 아이가 Codex 앱에 요청 → "Commit & push" → 변경이 `work` 브랜치로 올라감 →
+- 아이가 Codex 앱에 요청 → Codex가 직접 커밋 → 앱에서 "Push"(버튼이 켜지기까지 잠깐 걸림) → 변경이 `work` 브랜치로 올라감 →
   `.github/workflows/auto-merge.yml`이 `main`에 합치고 `work`를 지움 → GitHub Pages가 unimai.net에 배포.
   (Codex가 `codex/` 브랜치로 PR을 만드는 경우에도 자동으로 합친다.)
   자동으로 못 합치면(겹치는 변경) GitHub의 Actions 탭에 빨간 실패가 남고 `work` 브랜치는 그대로 남는다.
-- 설정 스크립트 칸: `bash scripts/codex-setup.sh` (Playwright + Chromium 설치).
+- Inu 설정 화면은 두 칸이다.
+  - Install Script: `bash /workspace/family/scripts/codex-setup.sh` (Playwright + Chromium 설치).
+  - Start skill: 개발 서버 띄우는 법 + "작업 전 최신 main으로 맞추기". 단, 세션 시작 때 자동으로 실행되지는
+    않아서 같은 내용을 `AGENTS.md`에도 넣었다.
+- Codex 작업 공간은 캐시된 옛 코드에서 시작할 수 있다(2026-12-04에 두 번 확인). 그래서 작업 전에
+  최신 `main`을 받아 온다. 레포는 `/workspace/family`에 있다.
 - 환경 변수·시크릿: 없음. Firebase 설정값은 공개용이며 각 HTML 안에 있다.
 
 ### 인터넷 허용목록 (Inu)
@@ -36,6 +41,7 @@
 | `tile.openstreetmap.org`, `nominatim.openstreetmap.org` | trip 지도·주소 검색 |
 | `docs.google.com` | trip 구글시트 CSV |
 | `unimai.net`, `exitmaster.github.io` | 배포된 사이트 확인 |
+| `github.com` | 작업 전 최신 `main` 받아 오기 (`git fetch`) |
 | `unimai-game-hub-default-rtdb.asia-southeast1.firebasedatabase.app` | Firebase Realtime Database (실서버) |
 | `identitytoolkit.googleapis.com`, `securetoken.googleapis.com` | Firebase 익명 로그인 |
 
