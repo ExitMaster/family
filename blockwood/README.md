@@ -405,6 +405,20 @@ build on it, fly over it. The world saves in the browser.
   and **상하이 푸둥** (CHINA EASTERN). Fly there: `/flight tokyo` from 인천 is ₩320,000 (`/flight` lists the rest), or
   `/job pilot narita` pays ₩1,500,000. You're welcomed in each country's language. `/tp 도쿄`, `/tp japan`, `/tp 도쿄타워`,
   `/tp 후지산`, `/tp 만리장성`, `/tp 상하이`, `/tp 서해`.
+- **The 한강 (Han River)** runs east–west across 서울 between 압구정 and 옥수, from **팔당댐** in the east all the way
+  west into 서해. Every road crosses it on a bridge, named like the real ones from west to east (일산대교 … 양화대교,
+  마포대교, 한강대교, 반포대교, 한남대교, **동호대교** where 3호선 crosses, 성수대교, 잠실대교, 올림픽대교 … 팔당대교),
+  with name signs at both ends. **반포대교** has its 달빛무지개분수: rainbow jets arcing out of both sides at night.
+  Both banks are **한강공원**: a sandy edge, a bike path, lamps, benches, trees and little 편의점 for 한강라면. Streams run
+  into it: **중랑천** from the north (with **청계천**, a stone channel below the street with walkways, stepping stones and
+  lamps, flowing into it), **탄천** and **안양천** from the south. `/tp 한강`, `/tp 반포대교`, `/tp 달빛무지개분수`,
+  `/tp 청계천`, `/tp 중랑천`, `/tp 팔당댐`.
+- **Lakes by their stations**: **일산호수공원** by 정발산 (달맞이섬, the red walk round the lake, the singing fountain),
+  **몽촌호수** and the earth walls of **몽촌토성** with the 나홀로나무 by 몽촌토성, and **보라매공원** (a running track and a
+  pond) by 보라매공원. (석촌호수 is by 롯데월드.)
+- **Beaches**: in 부산 **해운대해수욕장** by 중동, **광안리해수욕장** by 민락, **송정해수욕장** by 송정 and
+  **다대포해수욕장** (with its 낙조분수) by 다대포해수욕장, with beach umbrellas and lifeguard towers; and on the real coasts
+  **을왕리**, **만리포** and **대천** on 서해 and **경포** and **속초** on 동해, with wide sand. `/tp 을왕리`, `/tp 경포해수욕장`.
 - **Taxis**: `/taxi 강남역` (or a station, school, mart, park, apartment, maple xi, home, or X Z) calls an orange
   택시 that drives you there by itself, stopping at red lights. The meter runs like Seoul's (₩4,800 for the first
   1.6 km, then ₩100 every 131 m; shown under your money) and you pay when you arrive, or when you get out early with

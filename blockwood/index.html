@@ -922,8 +922,11 @@ function heightAt(x, z) {
   if (x < -24000 || x > 42800) { // out past Korea's coasts: the sea, with sandy beaches sloping down into it
     const s = seaDepth(x, z);
     if (s > 0) return Math.max(3, Math.floor(WATER - Math.min(14, 1 + s / 12)));
-    if (s > -60) r = Math.min(r, WATER + 1 + Math.floor(-s / 6));
+    const bw = s > -120 && coastBeach(x, z) ? 46 : 0; // a named beach has wide sand
+    if (bw && -s <= bw) r = WATER + 1; // flat sand down to the water
+    else if (s > -60 - bw) r = Math.min(r, WATER + 1 + Math.floor(Math.max(0, -s - bw) / 6));
   }
+  if (z > -2900 && z < 5400 && x < 12100) { const rv = riverAt(x, z); if (rv) r = riverFloor(rv); }
   return r;
 }
 // the coasts: 서해 (the Yellow Sea) between Korea's west coast and China, and the 대한해협 (Korea Strait) between
@@ -934,6 +937,41 @@ function coastE(z) { return 44000 + 300 * Math.sin(z / 2100 + 3) + 200 * Math.si
 function coastJP(z) { return 50000 + 400 * Math.sin(z / 1700 + 1) + 250 * Math.sin(z / 800 + 2); }
 function zoneAt(x, z) { if (x > -25000 && x < 43000) return 'kr'; if (x < coastCN(z)) return 'cn'; if (x < coastW(z)) return 'sea'; if (x <= coastE(z)) return 'kr'; return x < coastJP(z) ? 'sea' : 'jp'; }
 function seaDepth(x, z) { return x < 9000 ? Math.min(x - coastCN(z), coastW(z) - x) : Math.min(x - coastE(z), coastJP(z) - x); }
+// Seoul's rivers. The 한강 runs east–west between 압구정 and 옥수 (3호선 crosses it on 동호대교), from 팔당댐 in the east
+// all the way west to 서해, with 한강공원 on both banks; 중랑천 joins it from the north (with 청계천 running into
+// 중랑천 from 시청 way), and 탄천 and 안양천 from the south. ax is the way a river runs; c is where it runs along; water
+// is |across - c| <= w and its banks reach w + bank.
+const RIVERS = [
+  {k: 'han', ko: '한강', en: 'Han River', ax: 'x', a0: -30000, a1: 12000, c: 1256, w: 46, bank: 14, deep: 6},
+  {k: 'jungnang', ko: '중랑천', en: 'Jungnangcheon', ax: 'z', a0: 1300, a1: 5300, c: 232, w: 7, bank: 6, deep: 2},
+  {k: 'tan', ko: '탄천', en: 'Tancheon', ax: 'z', a0: -2800, a1: 1212, c: 360, w: 7, bank: 6, deep: 2},
+  {k: 'anyang', ko: '안양천', en: 'Anyangcheon', ax: 'z', a0: -2800, a1: 1212, c: -1560, w: 7, bank: 6, deep: 2},
+  {k: 'cheonggye', ko: '청계천', en: 'Cheonggyecheon', ax: 'x', a0: -5570, a1: 238, c: 1768, w: 3, bank: 4, deep: 2, canal: true}];
+function riverAt(x, z, pad = 0) {
+  if (z > 5400 + pad || z < -2900 - pad || x > 12100 + pad || x < -30100 - pad) return null;
+  for (const R of RIVERS) {
+    const along = R.ax === 'x' ? x : z, across = R.ax === 'x' ? z : x;
+    if (along >= R.a0 - pad && along <= R.a1 + pad && Math.abs(across - R.c) <= R.w + R.bank + pad) return {R, d: Math.abs(across - R.c), along, across};
+  }
+  return null;
+}
+// the ground there: the river bed, deeper in the middle; the banks a little above the water
+function riverFloor(rv) {
+  const {R, d} = rv;
+  if (R.canal) return WATER - 2;
+  if (d <= R.w) return Math.max(3, WATER - Math.min(R.deep, 1 + Math.floor((R.w - d) / 3)));
+  return WATER + 2;
+}
+// real beaches on the real coasts, with wide sand (side w: the west coast on 서해, e: the east coast on 동해)
+const COAST_BEACHES = [
+  {k: 'eurwangni', ko: '을왕리해수욕장', en: 'Eurwangni Beach', side: 'w', z0: -700, z1: -100},
+  {k: 'mallipo', ko: '만리포해수욕장', en: 'Mallipo Beach', side: 'w', z0: 5200, z1: 5900},
+  {k: 'daecheon', ko: '대천해수욕장', en: 'Daecheon Beach', side: 'w', z0: 9000, z1: 10400},
+  {k: 'sokcho', ko: '속초해수욕장', en: 'Sokcho Beach', side: 'e', z0: -15000, z1: -14300},
+  {k: 'gyeongpo', ko: '경포해수욕장', en: 'Gyeongpo Beach', side: 'e', z0: -9200, z1: -8200}];
+const coastBeach = (x, z) => COAST_BEACHES.find(B => (B.side === 'w') === (x < 9000) && z >= B.z0 && z <= B.z1) || null;
+// does a rectangle touch a river (with its banks)?
+const riverInRect = (x0, z0, x1, z1) => RIVERS.some(R => { const [a0, a1, c0, c1] = R.ax === 'x' ? [x0, x1, z0, z1] : [z0, z1, x0, x1]; return a1 >= R.a0 && a0 <= R.a1 && c1 >= R.c - R.w - R.bank && c0 <= R.c + R.w + R.bank; });
 function treeAt(x, z) {
   const f = vnoise(x / 48, z / 48, 200);
   const p = f > .62 ? .05 : f > .45 ? .01 : .0015;
@@ -1004,7 +1042,7 @@ function genData(cx, cz) {
     for (let dy = 1; dy <= th; dy++) put(tx, h + dy, tz, tLog, false);
   }
   buildRoads(cx, cz, d);
-  if (!foreignBusy(cx * CS + 8, cz * CS + 8)) buildVillages(cx, cz, put);
+  if (!foreignBusy(cx * CS + 8, cz * CS + 8) && !riverInRect(cx * CS - 40, cz * CS - 40, cx * CS + 56, cz * CS + 56)) buildVillages(cx, cz, put);
   const e = edits.get(ck(cx, cz));
   if (e) for (const [i, b] of e) d[i] = IS_LAVA[b] ? AIR : b;
   return d;
@@ -7934,7 +7972,7 @@ const stKo = (axis, line, idx) => { const s = subL(axis, line, SUB_O + SUB_ST * 
 const PARK_KEYS = new Set(['lotte', 'seoulland', 'childpark', 'lwbusan']); // amusement parks (below): they win a corner shared with another landmark
 const BUSAN_LANDMARKS = {'해운대': 'lct', '광안': 'gwangan', '남포': 'busantower', '사직': 'sajik'};
 function landmarkFor(X, Z) {
-  if (airportAt(X - 64, Z - 64, 64)) return null;
+  if (airportAt(X - 64, Z - 64, 64) || riverInRect(X - 121, Z - 121, X - 7, Z - 7)) return null;
   let a, b;
   if (subL('x', Z, X).region || subL('z', X, Z).region) { a = BUSAN_LANDMARKS[stKo('x', Z, Math.round((X - SUB_O) / SUB_ST))]; b = BUSAN_LANDMARKS[stKo('z', X, Math.round((Z - SUB_O) / SUB_ST))]; }
   else { a = !subL('x', Z, X).region && LANDMARKS[stKo('x', Z, Math.round((X - SUB_O) / SUB_ST))]; b = !subL('z', X, Z).region && LANDMARKS[stKo('z', X, Math.round((Z - SUB_O) / SUB_ST))]; }
@@ -8540,7 +8578,7 @@ function updateLandmarkSigns(dt) {
 // Bus stops (정류장) half way between crossings, on both sides of the road: a glass shelter with a bench and a roof.
 // Not under the highways or over the water.
 const BUS_OFF = 64;
-const busStopAt = (axis, line, a) => { const x = axis === 'x' ? a : line, z = axis === 'x' ? line : a; return !onHighway(x, z, 3) && heightAt(x, z) > WATER + 1 && !airportAt(x, z, 8); };
+const busStopAt = (axis, line, a) => { const x = axis === 'x' ? a : line, z = axis === 'x' ? line : a; return !onHighway(x, z, 3) && heightAt(x, z) > WATER + 1 && !airportAt(x, z, 8) && !riverAt(x, z, 8); };
 function buildBusStops(cx, cz, inC, set) {
   const ox = cx * CS, oz = cz * CS;
   for (const axis of ['x', 'z']) {
@@ -8574,6 +8612,7 @@ function garageSpec(axis, line, j) {
   if (axis === 'z' && HSR.some(L => Math.abs(along - L.z) < 34)) return null; // the KTX or SRT line overhead
   const s = hash2(j, line * 3 + (axis === 'x' ? 5 : 9), 778) < .5 ? -1 : 1, F = roadH(axis, line, along);
   { const [hx, hz] = axis === 'x' ? [along, line + s * 12] : [line + s * 12, along], hg = heightAt(hx, hz); if (hg <= WATER + 1 || hg > F + 8 || onHighway(hx, hz, 12) || landmarkAt(hx, hz, 14)) return null; } // not on the sea, and not inside a mountain
+  { const o0 = line + s * 3, o1 = line + s * 19, [x0, x1, z0, z1] = axis === 'x' ? [along - 16, along + 16, Math.min(o0, o1), Math.max(o0, o1)] : [Math.min(o0, o1), Math.max(o0, o1), along - 16, along + 16]; if (riverInRect(x0, z0, x1, z1)) return null; } // not in the 한강 or its parks
   const kr = hash2(j, line * 11 + (axis === 'x' ? 3 : 7), 781);
   let kind = kr < .1 ? 'gas' : kr < .45 ? 'house' : kr < .6 ? 'apt' : kr < .65 ? 'cave' : kr < .72 ? 'garage' : kr < .79 ? 'school' : kr < .9 ? 'store' : 'park';
   if (kind === 'apt' && aptFloors(F) < 3) kind = 'house'; // up in the hills there's no room for a tower
@@ -8616,6 +8655,8 @@ function buildRoads(cx, cz, d) {
     if (heightAt(x, z) <= WATER && !pillar) { for (let k = 1; k <= 2; k++) set(x, h - k, z, STONE); }
     else fillUnder(x, h, z, H);
   };
+  const coastal = ox < -24000 || ox > 42800;
+  if (coastal) buildCoastBeaches(cx, cz, set);
   if (zoneAt(ox + 8, oz + 8) !== 'kr') { buildAirports(cx, cz, inC, set, at, fillUnder); buildForeign(cx, cz, inC, set, at, fillUnder); return; } // the sea, Japan or China
   // roads along x (at z = line) and along z (at x = line); crossings belong to the x roads
   for (const axis of ['x', 'z']) {
@@ -8632,6 +8673,7 @@ function buildRoads(cx, cz, d) {
           // Korean markings: a solid yellow centre line, white edges, and zebra crosswalks (횡단보도) before every crossing
           const dc = Math.abs(a - nearLine(a)) - .5, zebra = dc >= 4 && dc <= 6;
           const paint = cross ? B2.asphalt : zebra ? (((w % 2) + 2) % 2 ? B2.asphalt : B2.road_white) : Math.abs(w) === ROAD_W ? B2.road_white : w === 0 ? B2.road_yellow : B2.asphalt;
+          if (coastal && heightAt(x, z) <= WATER + 1) continue; // the road ends at the beach
           lay(x, z, h, paint, Math.abs(w) === ROAD_W && ((a % 10) + 10) % 10 === 0);
         }
       }
@@ -8677,6 +8719,7 @@ function buildRoads(cx, cz, d) {
   buildAirports(cx, cz, inC, set, at, fillUnder);
   buildKTX(cx, cz, inC, set, fillUnder);
   buildLandmarks(cx, cz, inC, set, fillUnder);
+  buildRivers(cx, cz, inC, set, at, fillUnder);
 }
 function buildGarageAt(g, inC, lay, set, at, fillUnder) {
   const F = g.F;
@@ -10576,6 +10619,7 @@ function addrLine() {
     const ap = airportAt(P.x, P.z);
     if (ap) return `  · ✈ ${apName(ap)}`;
     { const z0 = zoneAt(P.x, P.z); if (z0 !== 'kr') return foreignAddr(z0); }
+    { const rv = P.y > WATER - 6 && riverAt(P.x, P.z); if (rv) return riverAddr(rv); const B = coastBeach(P.x, P.z); if (B && seaDepth(P.x, P.z) > -60) return `  · 🏖 ${lang === 'en' ? B.en : B.ko}`; }
     { const L = ktxRide ? ktxRide.L : HSR.find(L => Math.abs(P.z - L.z) <= 10 && P.y > KTX_Y && Math.abs(P.x - hsrStation(L, P.x)) <= 30); if (L) return `  · 🚄 ${L.label} ${hsrName(L, hsrIdxNear(L, P.x))}`; }
     for (const axis of ['x', 'z']) { // underground in a station or on a train
       const across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z, L = subLine(across), Y = SUB[axis].y;
@@ -11253,6 +11297,237 @@ CMDS.tp = arg => {
   if (is('대한해협', 'koreastrait')) return go(47000, WATER + 8, 31000, '🌊 대한해협', 'the Korea Strait', 0, true);
   return CMDS.tpAbroad(arg);
 };
+/* ---------- the 한강 and Seoul's streams, lakes and beaches ---------- */
+// (RIVERS, riverAt and COAST_BEACHES are up with heightAt.) The 한강's bridges are where the roads cross it, named from
+// west to east like the real ones, with 동호대교 where 3호선 crosses; 반포대교 has its 달빛무지개분수 (moonlight rainbow
+// fountain) at night. Along both banks run the 한강공원: a sandy edge, a bike path, lamps, trees and 편의점 for 라면.
+const HAN = RIVERS[0];
+const HAN_BRIDGES = [['일산대교', 'Ilsan Bridge'], ['김포대교', 'Gimpo Bridge'], ['행주대교', 'Haengju Bridge'], ['방화대교', 'Banghwa Bridge'], ['마곡대교', 'Magok Bridge'],
+  ['가양대교', 'Gayang Bridge'], ['월드컵대교', 'World Cup Bridge'], ['성산대교', 'Seongsan Bridge'], ['양화대교', 'Yanghwa Bridge'], ['당산철교', 'Dangsan Railway Bridge'],
+  ['서강대교', 'Seogang Bridge'], ['마포대교', 'Mapo Bridge'], ['원효대교', 'Wonhyo Bridge'], ['한강철교', 'Hangang Railway Bridge'], ['한강대교', 'Hangang Bridge'],
+  ['동작대교', 'Dongjak Bridge'], ['반포대교', 'Banpo Bridge'], ['한남대교', 'Hannam Bridge'], ['동호대교', 'Dongho Bridge'], ['성수대교', 'Seongsu Bridge'],
+  ['영동대교', 'Yeongdong Bridge'], ['청담대교', 'Cheongdam Bridge'], ['잠실대교', 'Jamsil Bridge'], ['잠실철교', 'Jamsil Railway Bridge'], ['올림픽대교', 'Olympic Bridge'],
+  ['천호대교', 'Cheonho Bridge'], ['광진교', 'Gwangjin Bridge'], ['강동대교', 'Gangdong Bridge'], ['미사대교', 'Misa Bridge'], ['팔당대교', 'Paldang Bridge']];
+const HAN_B0 = 18; // 동호대교 is on the road at x = 40
+const hanBridgeX = i => ROAD_O + ROAD_G * (i - HAN_B0);
+const hanBridge = x => { const i = Math.round((nearLine(x) - ROAD_O) / ROAD_G) + HAN_B0; return HAN_BRIDGES[i] || null; };
+const PALDANG = HAN.a1; // 팔당댐 closes the river's east end
+function buildRivers(cx, cz, inC, set, at, fillUnder) {
+  const ox = cx * CS, oz = cz * CS;
+  if (!riverInRect(ox, oz, ox + CS - 1, oz + CS - 1)) return;
+  for (let x = ox; x < ox + CS; x++) for (let z = oz; z < oz + CS; z++) {
+    const rv = riverAt(x, z);
+    if (!rv) continue;
+    const {R, d, along} = rv, b = d - R.w, g = riverFloor(rv), fm = fmod(along, 384);
+    if (Math.abs(along - nearLine(along)) <= ROAD_W + 1) continue; // a road crosses here on its bridge
+    if (R.k === 'han' && along > PALDANG - 8) { // 팔당댐: a concrete wall with its sluice gates
+      const top = ROAD_Y + 6, face = along === PALDANG - 8;
+      for (let y = g + 1; y <= top; y++) set(x, y, z, face && fmod(z, 10) < 5 && y > WATER - 2 && y < top - 1 ? B2.iron_block : B2.smooth_stone);
+      if (along === PALDANG || along === PALDANG - 8) set(x, top + 1, z, B2.iron_block);
+      continue;
+    }
+    if (R.canal) { // 청계천: a stone channel below the street with walkways, stepping stones and lamps in the walls
+      if (b <= 0) { if (fmod(along, 64) === 32 && fmod(z, 2) === 0) set(x, WATER, z, SBRICK); continue; }
+      if (b < R.bank) { for (let y = g; y <= WATER; y++) set(x, y, z, STONE); set(x, WATER + 1, z, B2.smooth_stone); for (let y = WATER + 2; y <= ROAD_Y + 6; y++) set(x, y, z, AIR); continue; }
+      const st = fmod(along, 96), top = st >= 1 && st <= 3 ? WATER + 1 + st : ROAD_Y; // steps up to the street now and then
+      for (let y = g; y <= top; y++) set(x, y, z, y === WATER + 3 && fmod(along, 16) === 8 ? B2.lamp : SBRICK);
+      for (let y = top + 1; y <= ROAD_Y + 6; y++) set(x, y, z, AIR);
+      if (top === ROAD_Y && st > 3) set(x, ROAD_Y + 1, z, fmod(along, 3) ? AIR : B2.iron_block);
+      fillUnder(x, g, z, 8);
+      continue;
+    }
+    if (b <= 0) continue; // the water itself
+    const y = g;
+    for (let yy = y + 1; yy <= y + 10; yy++) set(x, yy, z, AIR);
+    if (R.k !== 'han') { set(x, y, z, b <= 1 ? SAND : b === 3 || b === 4 ? B2.asphalt : GRASS); continue; }
+    // 한강공원
+    const shop = fm >= 100 && fm <= 106 && b >= 11;
+    set(x, y, z, b <= 2 ? SAND : b >= 8 && b <= 10 ? (b === 9 && fmod(along, 4) < 2 ? B2.road_white : B2.asphalt) : GRASS);
+    if (shop) { // a little 편의점 for 라면 by the river
+      const edge = fm === 100 || fm === 106 || b === 11 || b === R.bank;
+      set(x, y, z, B2.smooth_stone);
+      for (let h = 1; h <= 4; h++) set(x, y + h, z, edge ? (b === 11 && h >= 2 && h <= 3 && fm !== 100 && fm !== 106 ? GLASS : b === 11 && fm === 103 && h <= 2 ? AIR : B2.white_wool) : AIR);
+      set(x, y + 5, z, B2.lime_wool);
+      continue;
+    }
+    if (b === 7 && fmod(along, 24) === 0) { for (let h = 1; h <= 3; h++) set(x, y + h, z, B2.iron_block); set(x, y + 4, z, B2.lamp); }
+    if (b === 6 && fmod(along, 24) === 12) set(x, y + 1, z, PLANKS); // a bench
+    const tA = Math.round(along / 9) * 9, tb = b - 12;
+    if (Math.abs(along - tA) <= 1 && Math.abs(tb) <= 1 && fmod(tA, 384) > 110) {
+      if (along === tA && tb === 0) for (let h = 1; h <= 4; h++) set(x, y + h, z, LOG);
+      for (let h = 4; h <= 5; h++) if (!(along === tA && tb === 0 && h === 4)) set(x, y + h, z, LEAVES);
+      if (along === tA && tb === 0) set(x, y + 6, z, LEAVES);
+    }
+  }
+}
+// beach umbrellas and lifeguard towers along the coast beaches
+function buildCoastBeaches(cx, cz, set) {
+  const ox = cx * CS, oz = cz * CS;
+  if (!(ox < -24000 || ox > 42800) || !coastBeach(ox, oz + 8) && !coastBeach(ox, oz)) return;
+  const UMB = [B2.red_wool, B2.yellow_wool, B2.lightblue_wool, B2.pink_wool, B2.lime_wool, B2.white_wool];
+  for (let x = ox; x < ox + CS; x++) for (let z = oz; z < oz + CS; z++) {
+    const B = coastBeach(x, z);
+    if (!B) continue;
+    const inl = -Math.floor(seaDepth(x, z)), y = WATER + 1;
+    if (inl < 4 || inl > 44) continue;
+    const tz = Math.round(z / 14) * 14, row = [16, 26, 36].find(r => Math.abs(inl - r) <= 2);
+    if (row && Math.abs(z - tz) <= 2) { // an umbrella
+      const c = UMB[Math.floor(hash2(tz, row, 61) * UMB.length)];
+      if (z === tz && inl === row) for (let h = 1; h <= 3; h++) set(x, y + h, z, B2.white_wool);
+      if (Math.abs(z - tz) + Math.abs(inl - row) <= 3) set(x, y + 4, z, c);
+    }
+    const lz = Math.round(z / 210) * 210;
+    if (Math.abs(z - lz) <= 1 && Math.abs(inl - 9) <= 1) { // a lifeguard tower
+      const corner = Math.abs(z - lz) === 1 && Math.abs(inl - 9) === 1;
+      for (let h = 1; h <= 3; h++) if (corner) set(x, y + h, z, B2.white_wool);
+      set(x, y + 4, z, PLANKS); if (corner) set(x, y + 5, z, B2.red_wool); set(x, y + 7, z, B2.red_wool);
+      if (corner) set(x, y + 6, z, B2.white_wool);
+    }
+  }
+}
+// signs on the bridges and by the beaches, the 편의점 signs, and 반포대교's rainbow fountain at night
+const riverSigns = new Map();
+let riverSignT = 0, rainbow = null;
+function riverSign(text, x, y, z, ry, w = 9, bg = '#1f4e9c') {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 6), new THREE.MeshBasicMaterial({map: hangulTex(text, bg, 768, 128), side: THREE.DoubleSide}));
+  m.position.set(x, y, z); m.rotation.y = ry; return m;
+}
+function updateRiverSigns(dt) {
+  if ((riverSignT -= dt) > 0) return;
+  riverSignT = 1.5;
+  const want = new Set(), add = (key, make) => { want.add(key); if (!riverSigns.has(key)) { const g = make(); scene.add(g); riverSigns.set(key, g); } };
+  const en = lang === 'en';
+  if (dim === 'o') {
+    for (const R of RIVERS) {
+      const across = R.ax === 'x' ? P.z : P.x, along = R.ax === 'x' ? P.x : P.z;
+      if (Math.abs(across - R.c) > 500 || along < R.a0 - 500 || along > R.a1 + 500) continue;
+      for (let L = nearLine(Math.max(R.a0, along - 400)); L <= Math.min(R.a1, along + 400); L += ROAD_G) {
+        const bn = R.k === 'han' ? hanBridge(L) : null, name = bn ? (en ? bn[1] : `${bn[0]}  ${bn[1]}`) : en ? R.en : `${R.ko}  ${R.en}`;
+        add(R.k + L + lang, () => {
+          const g = new THREE.Group(), e = R.w + (R.canal ? 0 : R.bank) + .4;
+          for (const s of [-1, 1]) {
+            const ac = R.c + s * e, al = L + ROAD_W + 1.3;
+            g.add(riverSign(name, R.ax === 'x' ? al : ac, ROAD_Y + 2.6, R.ax === 'x' ? ac : al, R.ax === 'x' ? 0 : Math.PI / 2, bn ? 9 : 7, bn ? '#1f4e9c' : '#2f6f4f'));
+          }
+          return g;
+        });
+      }
+      if (R.k === 'han') for (let s0 = Math.floor((along - 400) / 384) * 384; s0 <= along + 400; s0 += 384) for (const s of [-1, 1]) {
+        if (s0 + 103 > PALDANG - 10) continue;
+        add('shop' + s0 + s + lang, () => riverSign(en ? '🍜 Convenience store' : '🍜 편의점 · 한강라면', s0 + 103.5, WATER + 2 + 5.6, R.c + s * (R.w + 10.6), 0, 6, '#3a8f3a'));
+      }
+    }
+    for (const B of COAST_BEACHES) {
+      const zm = (B.z0 + B.z1) / 2;
+      if (Math.abs(P.z - zm) > (B.z1 - B.z0) / 2 + 400) continue;
+      for (let z = B.z0 + 60; z <= B.z1 - 60; z += 280) {
+        const x = (B.side === 'w' ? coastW(z) + 48 : coastE(z) - 48);
+        if (Math.abs(P.x - x) > 500) continue;
+        add('beach' + B.k + z + lang, () => { const g = new THREE.Group(); g.add(riverSign(en ? `🏖 ${B.en}` : `🏖 ${B.ko}  ${B.en}`, x, WATER + 5, z, Math.PI / 2, 10, '#1d6fa5')); const p = new THREE.Mesh(boxG, cMat('bpole', () => new THREE.MeshLambertMaterial({color: 0xdddddd}))); p.scale.set(.3, 4, .3); p.position.set(x, WATER + 3, z + 5.3); g.add(p); return g; });
+      }
+    }
+  }
+  for (const [k, g] of riverSigns) if (!want.has(k)) { scene.remove(g); riverSigns.delete(k); }
+  // 달빛무지개분수: rainbow jets arcing out of both sides of 반포대교, in the evening and at night
+  const bx = hanBridgeX(16), near = dim === 'o' && Math.abs(P.x - bx) < 450 && Math.abs(P.z - HAN.c) < 450;
+  if (near && !rainbow) {
+    const pos = [], col = [];
+    for (const s of [-1, 1]) for (let z = HAN.c - HAN.w + 2; z <= HAN.c + HAN.w - 2; z += 1.5) for (let t = 0; t <= 1; t += .05) {
+      pos.push(bx + .5 + s * (ROAD_W + 1 + 15 * t), ROAD_Y - .5 + 4 * t - (4 + ROAD_Y - .5 - WATER) * t * t, z); col.push(0, 0, 0);
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    rainbow = new THREE.Points(geo, new THREE.PointsMaterial({size: .45, vertexColors: true, transparent: true, opacity: .85})); scene.add(rainbow);
+  }
+  if (!near && rainbow) { scene.remove(rainbow); rainbow.geometry.dispose(); rainbow = null; }
+  if (rainbow) {
+    rainbow.visible = dayAmt < .6;
+    const c = rainbow.geometry.attributes.color, p = rainbow.geometry.attributes.position, t = performance.now() / 4000, cl = new THREE.Color();
+    for (let i = 0; i < c.count; i++) { cl.setHSL(((p.getZ(i) / 40 + t) % 1 + 1) % 1, .9, .6); c.setXYZ(i, cl.r, cl.g, cl.b); }
+    c.needsUpdate = true;
+  }
+}
+function riverAddr(rv) {
+  const {R, d} = rv, en = lang === 'en';
+  if (R.k === 'han') {
+    const bn = hanBridge(P.x);
+    if (onLine(P.x) && P.y >= ROAD_Y) return `  · 🌉 ${bn ? (en ? bn[1] : bn[0]) : en ? 'a bridge' : '다리'} · ${en ? 'Han River' : '한강'}`;
+    if (P.x > PALDANG - 10) return `  · 🏗 ${en ? 'Paldang Dam' : '팔당댐'}`;
+    return d <= R.w ? `  · 🌊 ${en ? 'Han River' : '한강'}${bn ? ` (${en ? bn[1] : bn[0]})` : ''}` : `  · 🌳 ${en ? 'Hangang Park' : '한강공원'}${bn ? ` (${en ? bn[1] : bn[0]})` : ''}`;
+  }
+  return `  · 🌊 ${en ? R.en : R.ko}`;
+}
+// /tp 한강, /tp 반포대교, /tp 청계천, /tp 팔당댐, /tp 달빛무지개분수, /tp 을왕리해수욕장…
+CMDS.tpRiver = CMDS.tp;
+CMDS.tp = arg => {
+  const q = (arg || '').trim().toLowerCase().replace(/\s+/g, ''), is = (...n) => n.some(a => a.toLowerCase().replace(/\s+/g, '') === q);
+  const go = (x, y, z, ko, en, yaw = 0) => { if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; } if (parkRide) parkRide = null; goTo(x + .5, y, z + .5); P.fly = false; P.yaw = yaw; return lang === 'en' ? `Whoosh! ${en}` : `${ko}에 왔어요!`; };
+  if (!q) return CMDS.tpRiver(arg);
+  if (is('한강', 'hanriver', 'han', 'hangang', '한강공원', 'hangangpark')) return go(ROAD_O + 30, WATER + 3, HAN.c - HAN.w - 9, '🌳 한강공원', 'Hangang Park', Math.PI);
+  const bi = HAN_BRIDGES.findIndex(([ko, en]) => is(ko, ko.replace(/대교$|교$/, ''), en, en.replace(/ bridge$/i, '')));
+  if (bi >= 0) return go(hanBridgeX(bi) + 1, ROAD_Y + 1, HAN.c, '🌉 ' + HAN_BRIDGES[bi][0], HAN_BRIDGES[bi][1], Math.PI);
+  if (is('달빛무지개분수', '무지개분수', 'rainbowfountain', 'moonlightrainbowfountain')) { const r = go(hanBridgeX(16) + 30, WATER + 3, HAN.c - HAN.w - 6, '🌈 반포대교 달빛무지개분수', 'the Moonlight Rainbow Fountain', Math.PI / 2 + .5); P.yaw = Math.PI * .75; return r; }
+  if (is('팔당댐', 'paldangdam', '팔당')) return go(PALDANG - 4, ROAD_Y + 7, HAN.c, '🏗 팔당댐', 'Paldang Dam', Math.PI / 2);
+  const R = RIVERS.find(R => R.k !== 'han' && is(R.ko, R.en, R.ko.replace(/천$/, '')));
+  if (R) { const m = Math.round((R.a0 + R.a1) / 2 / ROAD_G) * ROAD_G + 64, ac = R.c + R.w + (R.canal ? 2 : 3); return go(R.ax === 'x' ? m : ac, R.canal ? WATER + 2 : WATER + 3, R.ax === 'x' ? ac : m, '🌊 ' + R.ko, R.en); }
+  const B = COAST_BEACHES.find(B => is(B.ko, B.ko.replace(/해수욕장$/, ''), B.en, B.en.replace(/ beach$/i, '')));
+  if (B) { let z = Math.round((B.z0 + B.z1) / 2); while (onHighway(B.side === 'w' ? coastW(z) + 30 : coastE(z) - 30, z, 8)) z += 24; const x = Math.round(B.side === 'w' ? coastW(z) + 30 : coastE(z) - 30); return go(x, WATER + 2, z, '🏖 ' + B.ko, B.en, B.side === 'w' ? -Math.PI / 2 : Math.PI / 2); }
+  return CMDS.tpRiver(arg);
+};
+// lakes and beaches by their stations: 일산호수공원 by 정발산, 몽촌호수 and the walls of 몽촌토성 by 몽촌토성, 보라매공원
+// by 보라매공원; in 부산 해운대해수욕장 by 중동, 광안리해수욕장 by 민락, 송정해수욕장 by 송정, 다대포해수욕장 by 다대포해수욕장
+const lmTrees = (u, v, put, ok, gap = 11, tall = 5) => { const tu = Math.round(u / gap) * gap + 3, tv = Math.round(v / gap) * gap + 3; if (ok(tu, tv) && tu > 4 && tv > 4 && tu < LM_SIZE - 5 && tv < LM_SIZE - 5) treeCol(u, v, put, tu, tv, tall); };
+const pondCol = (put, deep = 2) => { put(0, WATERB); for (let k = 1; k < deep; k++) put(-k, WATERB); put(-deep, SAND); };
+function beachCol(u, v, put, seed) {
+  const shore = 42 + Math.round(3 * Math.sin(u / 9 + seed) + 2 * Math.sin(u / 4 + seed * 2));
+  if (v < shore) { put(0, WATERB); put(-1, WATERB); put(-2, v < shore - 12 ? WATERB : SAND); put(-3, SAND); return; }
+  if (v > 98) { put(0, (u + v) % 4 ? B2.smooth_stone : B2.quartz); if (v === 99 && u % 12 === 6) { for (let h = 1; h <= 4; h++) put(h, B2.iron_block); put(5, B2.lamp); } return; } // the promenade
+  put(0, SAND); put(-1, SAND); put(-2, SAND);
+  const UMB = [B2.red_wool, B2.yellow_wool, B2.lightblue_wool, B2.pink_wool, B2.lime_wool, B2.white_wool];
+  const tu = Math.round((u - 5) / 10) * 10 + 5, tv = Math.round((v - 60) / 10) * 10 + 60;
+  if (tv >= 60 && tv <= 90 && Math.abs(u - tu) + Math.abs(v - tv) <= 2) { if (u === tu && v === tv) for (let h = 1; h <= 3; h++) put(h, B2.white_wool); put(4, UMB[Math.floor(hash2(tu, tv, 62 + seed) * UMB.length)]); }
+  if (Math.abs(u - 55) <= 1 && Math.abs(v - shore - 8) <= 1) { const c = Math.abs(u - 55) === 1 && Math.abs(v - shore - 8) === 1; if (c) for (let h = 1; h <= 3; h++) put(h, B2.white_wool); put(4, PLANKS); if (c) { put(5, B2.red_wool); put(6, B2.white_wool); } put(7, B2.red_wool); } // the lifeguard tower
+}
+Object.assign(LM_COL, {
+  ilsanlake(u, v, put) { // 일산호수공원: a big lake with 달맞이섬, a red walk all the way round and the 노래하는 분수
+    const e = ((u - 55) / 47) ** 2 + ((v - 55) / 40) ** 2, isl = ((u - 72) / 9) ** 2 + ((v - 48) / 7) ** 2;
+    if (isl <= 1) { put(0, GRASS); treeCol(u, v, put, 72, 48, 5); return; }
+    if (e <= 1) {
+      if (v >= 47 && v <= 49 && u > 80) { put(0, PLANKS); if (v !== 48) put(1, B2.iron_block); put(-1, WATERB); return; } // the bridge to the island
+      pondCol(put, 3);
+      const fd = Math.hypot(u - 35, v - 64);
+      if (fd < 1.2) for (let h = 1; h <= 9; h++) put(h, h === 9 ? B2.white_wool : GLASS);
+      else if (fd >= 3 && fd < 4 && Math.round(Math.atan2(v - 64, u - 35) * 4 / Math.PI) % 2 === 0) for (let h = 1; h <= 4; h++) put(h, GLASS);
+      return;
+    }
+    if (e <= 1.16) { put(0, B2.terracotta); return; }
+    put(0, GRASS); lmTrees(u, v, put, (a, c) => ((a - 55) / 47) ** 2 + ((c - 55) / 40) ** 2 > 1.4);
+  },
+  mongchon(u, v, put) { // 올림픽공원: 몽촌호수, the grassy earth walls of 몽촌토성 and the 나홀로나무 on its hill
+    if (((u - 72) / 26) ** 2 + ((v - 74) / 17) ** 2 <= 1) { pondCol(put, 2); if (v === 74 && u >= 64 && u <= 80) { put(0, PLANKS); put(-1, WATERB); } return; }
+    put(0, GRASS);
+    const rr = Math.abs(Math.hypot((u - 48) / 1.2, v - 42) - 32);
+    if (rr < 5) { const hh = Math.max(1, Math.round(4 - rr * .8)); for (let h = 1; h <= hh; h++) put(h, h === hh ? GRASS : DIRT); }
+    const hd = Math.hypot(u - 40, v - 36);
+    if (hd < 9) { const hh = Math.max(0, Math.round(4 - hd * .45)); for (let h = 1; h <= hh; h++) put(h, h === hh ? GRASS : DIRT); treeCol(u, v, (h, b) => put(h + 4, b), 40, 36, 6); }
+  },
+  boramae(u, v, put) { // 보라매공원: a running track round a big lawn, a pond with a fountain, and trees
+    const tr = ((u - 55) / 45) ** 2 + ((v - 40) / 28) ** 2;
+    if (tr <= 1 && tr >= .8) { put(0, B2.terracotta); return; }
+    if (tr < .8) { put(0, GRASS); return; }
+    if (((u - 40) / 18) ** 2 + ((v - 88) / 10) ** 2 <= 1) { pondCol(put, 2); if (Math.hypot(u - 40, v - 88) < 1.2) for (let h = 1; h <= 5; h++) put(h, GLASS); return; }
+    put(0, GRASS); lmTrees(u, v, put, (a, c) => ((a - 55) / 45) ** 2 + ((c - 40) / 28) ** 2 > 1.25 && ((a - 40) / 18) ** 2 + ((c - 88) / 10) ** 2 > 1.5, 10);
+  },
+  haeundaebeach(u, v, put) { beachCol(u, v, put, 1); },
+  gwangallibeach(u, v, put) { beachCol(u, v, put, 2); },
+  songjeongbeach(u, v, put) { beachCol(u, v, put, 3); },
+  dadaepobeach(u, v, put) { // 다대포: wide flat sand and the 꿈의 낙조분수 on the promenade
+    if (v > 98) { const fd = Math.hypot(u - 55, v - 104); if (fd < 5) { put(0, fd < 4 ? WATERB : B2.quartz); put(-1, B2.quartz); if (fd < 1) for (let h = 1; h <= 4; h++) put(h, GLASS); return; } }
+    beachCol(u, v, put, 4);
+  }});
+Object.assign(LANDMARKS, {'정발산': 'ilsanlake', '몽촌토성': 'mongchon', '보라매공원': 'boramae'});
+Object.assign(BUSAN_LANDMARKS, {'중동': 'haeundaebeach', '민락': 'gwangallibeach', '송정': 'songjeongbeach', '다대포해수욕장': 'dadaepobeach'});
+Object.assign(LM_NAMES, {ilsanlake: ['일산호수공원', 'Ilsan Lake Park'], mongchon: ['몽촌호수 · 몽촌토성', 'Mongchon Lake · Mongchontoseong'], boramae: ['보라매공원', 'Boramae Park'],
+  haeundaebeach: ['해운대해수욕장', 'Haeundae Beach'], gwangallibeach: ['광안리해수욕장', 'Gwangalli Beach'], songjeongbeach: ['송정해수욕장', 'Songjeong Beach'], dadaepobeach: ['다대포해수욕장', 'Dadaepo Beach']});
 
 /* ---------- KTX and SRT trains ---------- */
 // Five-car high-speed trains with a sloping nose at each end: KTX-산천 white with a blue stripe, SRT with a purple nose
@@ -12093,7 +12368,7 @@ function loop(now) {
     updateWeather(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     { // Korea's street grid (its cars, people, trains and signs) goes away when you're abroad or out at sea
       const d0 = dim; if (dim === 'o' && zoneAt(P.x, P.z) !== 'kr') dim = 'abroad';
-      try { updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateLandmarkSigns(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); updateTraffic(dt); updatePeds(dt); } finally { dim = d0; }
+      try { updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateLandmarkSigns(dt); updateRiverSigns(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); updateTraffic(dt); updatePeds(dt); } finally { dim = d0; }
     }
     if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b); held.t = .22; } }
     updateMobs(dt); updatePets(dt); updateClones(dt); secretLife(dt); updateTNT(dt); updatePlanes(dt); updateCars(dt); updateEnd(dt); updateArrows(dt); updateBow(dt); mpTick(dt);
