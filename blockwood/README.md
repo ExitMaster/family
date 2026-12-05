@@ -297,6 +297,7 @@ build on it, fly over it. The world saves in the browser.
   a live **Reality View** of the road ahead. Press **C** (touch: **View**) to cycle through chase, driver's seat,
   hood-free front camera, and side camera. The corner display keeps showing Reality View in all four. Type `/fsd`
   to toggle Autopilot.
+  In the driver's seat, the two side mirrors and the center rear-view mirror show live traffic behind the car.
   It works up on the highways too (올림픽대로 and 경부고속도로):
   it keeps to the lane you're in, goes faster (from 100 km/h) and has no traffic lights to stop for. Tap A or D to
   change lanes (holding it takes over), and it passes slower cars by itself and then moves back out of the fast lane.

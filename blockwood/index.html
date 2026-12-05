@@ -7039,6 +7039,8 @@ function modelIcon(m) {
 for (const m of MODELS) { item(m.item, m.name, modelIcon(m), {max: 1}); PALETTE.push(m.item); } // no recipes: in Survival you buy cars (/buy car)
 let carHum = null, carView = 0, seatView = 0, hornT = 0;
 const CAR_VIEWS = [['Chase camera', '추적 시점'], ['Driver’s seat', '운전석 시점'], ['Front camera', '앞 범퍼 시점'], ['Side camera', '옆 시점']];
+const mirrorGlass = new THREE.PlaneGeometry(1, 1);
+const mirrorIdle = new THREE.MeshBasicMaterial({color: 0x91b0c3});
 const carGeos = {};
 // an outline: rounded through the points, except the sharp ones
 function outlinePath(sh, pts, first = true) {
@@ -7163,7 +7165,21 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
   if (m.badge === 'K') { const bz = noseAt(m, m.fy - .12) - .035, k1 = box(silver, .02, .1, .012, -.05, m.fy - .12, bz), k2 = box(silver, .02, .065, .012, -.015, m.fy - .1, bz), k3 = box(silver, .02, .065, .012, -.015, m.fy - .145, bz); k2.rotation.z = -.7; k3.rotation.z = .7; }
   if (m.badge === 'H') { const bz = noseAt(m, m.fy - .12) - .035; box(silver, .025, .09, .012, -.045, m.fy - .12, bz); box(silver, .025, .09, .012, .045, m.fy - .12, bz); const hb = box(silver, .09, .022, .012, 0, m.fy - .12, bz); hb.rotation.z = .3; }
   const cz = m.cabin ? m.cabin[0] : m.axles[0] + .9, beltY = m.cabin ? noseAtTop(m, cz) : m.floor + .5;
-  for (const s of [-1, 1]) { box(paint, .2, .11, .09, s * (hw + .03), beltY + .08, cz + .15); box(black, .08, .05, .06, s * (hw - .05), beltY + .05, cz + .15); } // mirrors
+  const mirrors = [], mirror = (x, y, z, width, height, yaw = 0) => {
+    box(black, width + .04, height + .04, .1, x, y, z).rotation.y = yaw;
+    const pane = mesh(mirrorGlass, mirrorIdle, x + Math.sin(yaw) * .052, y, z + Math.cos(yaw) * .052);
+    pane.scale.set(width, height, 1); pane.rotation.y = yaw;
+    mirrors.push(pane);
+  };
+  for (const side of [-1, 1]) {
+    const x = side * (hw + .12), y = beltY + .14, z = cz + .05;
+    box(paint, .22, .07, .1, side * (hw + .01), y - .025, z);
+    mirror(x, y, z, .30, .15, -side * .22);
+  }
+  // The rear-view mirror sits above the dashboard, within reach from the driver's seat.
+  const rearY = (m.eye || m.floor + .61) + .22, rearZ = m.seats[0][1] - .85;
+  box(black, .055, .11, .07, 0, rearY + .11, rearZ);
+  mirror(0, rearY, rearZ, .46, .16, -.12);
   // doors: a panel on each side that swings open (Model X back doors lift up like wings, Cybercab's open upwards)
   const doors = [];
   const [dy0, dy1] = m.doorY || [m.yb + .1, Math.min(beltY - .04, m.floor + .38)];
@@ -7207,7 +7223,7 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
   const pool = new THREE.Mesh(HL.poolGeo, HL.pool); pool.rotation.x = -Math.PI / 2; pool.position.set(0, .04, fz - 5.2); pool.scale.set(1.1, 2, 1); beams.add(pool);
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(m.W + .2, m.L + .3), shadowM); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02; g.add(shadow);
   g.add(body); g.rotation.order = 'YXZ'; scene.add(g);
-  const car = {g, body, tablet, wheels, doors, tailM, beams, m, mi: m.i, x, y, z, yaw, color, id: id || 1 + Math.floor(Math.random() * 1e9), speed: 0, steer: 0, vy: 0, vis: y, tilt: 0, brake: false,
+  const car = {g, body, tablet, mirrors, wheels, doors, tailM, beams, m, mi: m.i, x, y, z, yaw, color, id: id || 1 + Math.floor(Math.random() * 1e9), speed: 0, steer: 0, vy: 0, vis: y, tilt: 0, brake: false,
     painted: [...body.children.filter(o => o.material === paint), ...doors.map(d => d.panel)]};
   if (!remote) cars.push(car);
   syncCar(car, 0);
@@ -10099,6 +10115,42 @@ function renderRealityView(now) {
     renderer.setRenderTarget(previousTarget);
     if (car.tablet) car.tablet.visible = true;
   }
+}
+const mirrorCam = new THREE.PerspectiveCamera(47, 2, .15, 74);
+const mirrorViews = [-1, 1, 0].map(side => {
+  const target = new THREE.WebGLRenderTarget(192, 80, {minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter});
+  target.texture.repeat.x = -1; target.texture.offset.x = 1; // reflections read left-to-right in reverse
+  return {side, target, material: new THREE.MeshBasicMaterial({map: target.texture, fog: false, toneMapped: false})};
+});
+let mirrorCar = null, mirrorNext = 0, mirrorRefresh = 0;
+function renderCarMirrors(now) {
+  const car = playing && carView === 1 && !dead ? driving : null;
+  if (mirrorCar !== car) {
+    if (mirrorCar) for (const pane of mirrorCar.mirrors) pane.material = mirrorIdle;
+    mirrorCar = car; mirrorNext = 0; mirrorRefresh = 0;
+  }
+  if (!car || now < mirrorRefresh) return;
+  mirrorRefresh = now + 33; // stagger the mirrors so one frame only draws one additional view
+  const i = mirrorNext, {side, target, material} = mirrorViews[i], pane = car.mirrors[i];
+  mirrorNext = (i + 1) % mirrorViews.length;
+  const backX = Math.sin(car.yaw), backZ = Math.cos(car.yaw), rightX = backZ, rightZ = -backX;
+  const x = car.x + backX * (side ? pane.position.z : car.m.L / 2 + .2) + rightX * (pane.position.x + side * .12);
+  const z = car.z + backZ * (side ? pane.position.z : car.m.L / 2 + .2) + rightZ * (pane.position.x + side * .12);
+  const y = car.vis + (side ? pane.position.y : Math.max(car.m.Ht, pane.position.y));
+  mirrorCam.aspect = pane.scale.x / pane.scale.y;
+  mirrorCam.updateProjectionMatrix();
+  mirrorCam.position.set(x, y, z);
+  mirrorCam.lookAt(x + backX * 10 + rightX * side * 2.4, y - .9, z + backZ * 10 + rightZ * side * 2.4);
+  const previousTarget = renderer.getRenderTarget(), visible = car.g.visible;
+  car.g.visible = false; // the car must not reflect its own screens
+  try {
+    renderer.setRenderTarget(target);
+    renderer.render(scene, mirrorCam);
+  } finally {
+    renderer.setRenderTarget(previousTarget);
+    car.g.visible = visible;
+  }
+  pane.material = material;
 }
 // how close things are on each side of a car: front, right, back, left (metres)
 function carGaps(c) {
@@ -14732,6 +14784,7 @@ function loop(now) {
   drawStats();
   if (saveDirty && now - lastSave > 4000) persist();
   renderRealityView(now);
+  renderCarMirrors(now);
   const frontBody = playing && carView === 2 ? driving?.g : null, visible = frontBody?.visible;
   if (frontBody) frontBody.visible = false;
   try { renderer.render(scene, cam); } finally { if (frontBody) frontBody.visible = visible; }
