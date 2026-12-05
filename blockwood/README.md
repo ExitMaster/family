@@ -20,7 +20,7 @@ build on it, fly over it. The world saves in the browser.
 | Backpack & crafting | `E` (touch: Bag button) |
 | Eat | right click while holding food (Survival) |
 | Trade | right click a villager (Survival) |
-| Airplane | place it, right click to get in; `W` speeds up, `S` slows down, arrow keys steer (`←` `→` turn, `↑` climb, `↓` dive) or look where you want to fly, `V` autopilots to the nearest villager's house and lands by the door (touch: Land button), `Shift`, `Q` or `X` to get out (touch: stick up to speed up, Exit button) |
+| Airplane | place it, right click to get in; `W` speeds up, `S` slows down, arrow keys steer (`←` `→` turn, `↑` climb, `↓` dive) or look where you want to fly, `C` switches between trailing and forward views (touch: View), `V` lands at the nearest villager's house (touch: Land), `Shift`, `Q` or `X` to get out (touch: Exit) |
 | Chat | `T`, `Enter` or `/` (touch: 💬 button). In a multiplayer room everyone sees it. Commands: `/help`, `/find`, `/tp NAME`, `/tp X Y Z`, `/spawn`, `/trade NAME`, `/pvp on|off`, `/kick NAME`, `/kill`, `/clone`, `/unclone`, `/summon NAME`, `/mobs`, `/day`, `/night`, `/weather rain|storm|clear`, `/seed`, `/spawn`, `/fly`, `/clear` |
 | Bow | hold right click to pull back, let go to shoot (longer pull = faster, harder arrow) |
 | Ender pearl | right click to teleport to where you look |
@@ -345,11 +345,14 @@ build on it, fly over it. The world saves in the browser.
   to the south). Each has a runway with white markings, a taxiway, an apron with Korean Air, Asiana, Jeju Air and
   T'way planes parked at the gates, jet bridges, a long glass terminal with an arched roof, check-in counters, a
   departures board, parking by the road and a control tower. A plane lands and another takes off every 70 seconds.
-  `/tp incheon airport` (or 김포공항, 제주공항) takes you to the terminal; there, `/flight jeju` buys a ticket (₩89,000
-  to Jeju, ₩55,000 to Gimpo) and you fly: takeoff roll, climbing into the clouds, the descent, touchdown and the
-  arrivals hall at the other end.
+  `/tp incheon airport` (or `/tp gmp`, `/tp cju`) takes you to the terminal. Type `/flight` to see which cities and
+  airlines fly nonstop from that airport. `/flight paris on air france` chooses your airline by name, and `/flight paris on af`
+  does the same by code. Routes without a nonstop flight show where to change planes. Gates, check-in counters and
+  runway traffic use the same airlines as the tickets. Flights and fares are simplified for the game.
+  Watch takeoff, cruise and landing from behind the plane or press `C` (touch: View) for the cabin. Farther airports
+  get longer cruises. Long-haul flights use bigger, faster jets.
 - **김해국제공항** (Gimhae) in 부산, west of the city, with blue-tailed AIR BUSAN planes. Flights to and from 인천
-  (₩69,000), 김포 (₩62,000) and 제주 (₩55,000); `/tp 김해공항`. `/job pilot` from 김해 pays ₩450,000.
+  (₩69,000), 김포 (₩62,000) and 제주 (₩55,000); `/tp 김해공항`. The Busan–Incheon pilot job pays ₩450,000.
 - **KTX (고속열차)**: an elevated high-speed line runs east–west across the world at z = 360, over the roads and
   highways, through the hills and over the sea, with a station every 1024 blocks — 서울, 광명, 천안아산, 오송, 대전,
   김천구미, 동대구, 신경주, 울산, 부산. Each has platforms under a canopy and stairs down to the street.
@@ -430,9 +433,33 @@ build on it, fly over it. The world saves in the browser.
   coast and **밴쿠버 (Vancouver)**: teal glass towers, **Canada Place** with its five white sails, **Harbour Centre**
   with the round lookout on top, the **Science World** dome and **Stanley Park** (big spruce trees, the seawall path and
   totem poles). Taxis are yellow or black, and cars keep right. **YVR (밴쿠버국제공항)** is just west of downtown, with
-  **AIR CANADA** flights from every airport: `/flight vancouver` from 인천 is ₩1,450,000, and `/job pilot vancouver`
+  **AIR CANADA** flights from Incheon, Narita, Kansai, Beijing and Shanghai. `/flight vancouver` from 인천 is ₩1,450,000, and `/job pilot vancouver`
   pays ₩3,000,000. You're welcomed with "Hello! Bonjour!". `/tp 밴쿠버`, `/tp canada`, `/tp 캐나다플레이스`,
   `/tp 스탠리파크`, `/tp yvr airport`, `/tp 태평양`.
+- **🇺🇸 미국 (United States)**: beyond Canada, explore **New York** and its **Statue of Liberty**, or head to
+  **San Diego** and see the **Old Point Loma Lighthouse**. From Incheon, `/flight new york` lands at JFK
+  (₩1,700,000). For San Diego, change planes in Tokyo Narita with Japan Airlines or in Vancouver with Air Canada.
+  You can fly between New York and San Diego on Delta, Alaska Airlines or JetBlue. Use `/tp new york`, `/tp san diego`, `/tp statue of liberty`,
+  or `/tp point loma` to visit directly. Walk into the **Broadway Theatre** (`/tp broadway`) or the **Balboa Theatre**
+  (`/tp balboa`) through the entrance under the lights. Both have seats and a stage.
+- **🌴 하와이 (Hawaii)**: fly to **Honolulu** from Incheon, Narita, Vancouver or San Diego. Explore the island with
+  `/tp hawaii`, or visit **Waikiki Beach** (`/tp waikiki`), **Diamond Head** (`/tp diamond head`), the **Hawaii Theatre**
+  (`/tp hawaii theatre`) and the **Honolulu Zoo** (`/tp honolulu zoo`).
+- **🇫🇷 프랑스 (France)**: beyond western China, **Paris** has low stone buildings and the **Eiffel Tower**.
+  From Incheon, `/flight paris` lands at Paris Charles de Gaulle Airport (₩1,450,000). Use `/tp paris` or
+  `/tp eiffel tower` to visit directly. The **Palais Garnier** (`/tp palais garnier`) has an auditorium under its dome.
+- **🇬🇧 영국 (United Kingdom)**: visit **London** and the open-air **Globe Theatre** with `/tp london` and `/tp globe`.
+  Cars keep left. Fly to Heathrow with `/flight london` from Incheon, Paris, Frankfurt, San Diego or New York.
+- **🇩🇪 독일 (Germany)**: **Frankfurt** has tall glass towers and the **Alte Oper** theater. Use `/tp frankfurt`,
+  `/tp alte oper`, or `/flight frankfurt` from Incheon, Heathrow, Paris or Nairobi.
+- **🇰🇪 케냐 (Kenya)**: fly to **Nairobi** from Paris, London, Frankfurt or New York. Use `/tp nairobi` for the city,
+  `/tp kenya national theatre` for a show hall, or `/tp safari` to visit the savanna. Kenya is the only region where
+  wild land animals spawn out in the open. Look for herds of zebras, giraffes and elephants, and watch for lions.
+  Fish, pets and zoo animals are still in the game.
+- **City zoos**: `/zoo` takes you to the zoo for the city you're in. You can also use `/tp seoul zoo`, `/tp ueno zoo`,
+  `/tp tennoji zoo`, `/tp shanghai zoo`, `/tp vancouver zoo`, `/tp central park zoo`, `/tp san diego zoo`,
+  `/tp paris zoo`, `/tp london zoo`, `/tp frankfurt zoo`, `/tp nairobi zoo`, or `/tp beijing zoo`.
+  Walk inside to see the animals in their enclosures.
 - **🚢 크루즈선 BLOCKWOOD STAR (블록우드 스타)**: a big navy-and-white cruise liner sails between **부산항
   국제크루즈터미널** and **Canada Place** in Vancouver, where it docks right next to the five white sails in Burrard
   Inlet. Walk onto the yellow pad at the end of the pier to board (₩2,900,000). Before it leaves you can walk around the
@@ -490,7 +517,9 @@ build on it, fly over it. The world saves in the browser.
   waving passenger, stop, take them to their road address and get the meter fare (from ₩4,800, sometimes a tip), then
   the next one. `/job bus` puts you in a city bus on its route: stop at the next four bus stops (₩3,000 each, ₩10,000
   bonus at the end). `/job pilot` at an airport puts you in a little jet on the runway: fly to the other airport and
-  land on its runway (₩150,000 to 김포, ₩600,000 to or from 제주). `/job quit` stops. The taxi, bus or jet you're
+  land on its runway (₩600,000 to or from 제주, ₩3,000,000 for a long-haul route). Bigger long-haul jets can cruise at
+  up to 190 blocks per second. `C` (touch: View) switches from the trailing view to the forward view, and `/job quit`
+  stops the job. The taxi, bus or jet you're
   given goes away when the job ends (it isn't saved and can't be picked up), so it's not a free car in Survival.
 - **Train drivers (기관사)**: `/job ktx`, `/job srt`, `/job itx`, `/job arex` or `/job subway` puts you in the cab of
   that line's train at its nearest station (`/job ktx 호남`, `/job ktx 강릉` for the other KTX lines), facing the way

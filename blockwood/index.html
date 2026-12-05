@@ -272,6 +272,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
   <div id="tbtns">
     <button class="tb" id="bExit" type="button" hidden>Exit</button>
     <button class="tb" id="bLand" type="button" hidden>Land</button>
+    <button class="tb" id="bAirView" type="button" hidden>View</button>
     <button class="tb" id="bBag" type="button">Bag</button>
     <button class="tb" id="bMode" type="button">Break</button>
     <button class="tb" id="bFly" type="button">Fly</button>
@@ -325,7 +326,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Express bus</dt><dd>At the 고속버스터미널 (<code>/tp 고속터미널</code>), <code>/고속버스 부산</code> buys a ticket down 경부고속도로</dd>
       <dt>Airport</dt><dd><code>/tp incheon airport</code>, then <code>/flight jeju</code> (or 김포) buys a ticket and flies you there</dd>
       <dt>Subway</dt><dd>Take the stairs down from the street (or type <code>/subway</code>), wait on the platform and right-click the train to get on. <kbd>W</kbd>/<kbd>S</kbd> walk inside, <kbd>Shift</kbd> gets off at a station</dd>
-      <dt>Airplane</dt><dd>Place it, right click to get in. <kbd>W</kbd>/<kbd>S</kbd> speed up and slow down, arrow keys steer (<kbd>↑</kbd> climb, <kbd>↓</kbd> dive, <kbd>←</kbd><kbd>→</kbd> turn), <kbd>V</kbd> autopilots to the nearest villager's house, <kbd>Shift</kbd> to get out</dd>
+      <dt>Airplane</dt><dd>Place it, right click to get in. <kbd>W</kbd>/<kbd>S</kbd> speed up and slow down, arrow keys steer (<kbd>↑</kbd> climb, <kbd>↓</kbd> dive, <kbd>←</kbd><kbd>→</kbd> turn), <kbd>C</kbd> changes the view, <kbd>V</kbd> autopilots to the nearest villager's house, <kbd>Shift</kbd> to get out</dd>
       <dt>Nether</dt><dd>Build an obsidian frame 4 wide and 5 tall, light it with flint and steel, and walk in. Piglins there trade for gold ingots.</dd>
       <dt>The End</dt><dd>Craft an eye of ender (ender pearl + glowstone) and right click the ground with it to open an End portal. Jump in, break the crystals on the towers, then beat the Ender Dragon.</dd>
       <dt>Bow</dt><dd>Hold right click to pull back, let go to shoot. Survival needs arrows (1 stick + 1 cobblestone makes 4).</dd>
@@ -939,9 +940,29 @@ function coastJP(z) { return 50000 + 400 * Math.sin(z / 1700 + 1) + 250 * Math.s
 // and past Japan's east coast the 태평양 (Pacific Ocean), 19 km across to 캐나다 (Canada)
 function coastJPE(z) { return 61000 + 300 * Math.sin(z / 1900) + 150 * Math.sin(z / 700 + 1); }
 function coastCA(z) { return 80000 + 300 * Math.sin(z / 2500 + 2) + 150 * Math.sin(z / 800); }
-function zoneAt(x, z) { if (x > -25000 && x < 43000) return 'kr'; if (x < coastCN(z)) return 'cn'; if (x < coastW(z)) return 'sea'; if (x <= coastE(z)) return 'kr'; if (x < coastJP(z)) return 'sea'; if (x <= coastJPE(z)) return 'jp'; return x < coastCA(z) ? 'sea' : 'ca'; }
-function seaDepth(x, z) { return x < 9000 ? Math.min(x - coastCN(z), coastW(z) - x) : x < 56000 ? Math.min(x - coastE(z), coastJP(z) - x) : Math.min(x - coastJPE(z), coastCA(z) - x); }
-const seaName = x => x < 0 ? (lang === 'en' ? 'Yellow Sea' : '서해') : x < 56000 ? (lang === 'en' ? 'Korea Strait' : '대한해협') : (lang === 'en' ? 'Pacific Ocean' : '태평양');
+const inKenya = (x, z) => x < -74000 && x >= -102000 && z >= 22000;
+function hawaiiCoast(x, z) {
+  if (Math.abs(x - 70000) > 3500 || Math.abs(z - 23800) > 2450) return Infinity;
+  return (Math.hypot((x - 70000) / 3300, (z - 23800) / 2250) - 1) * 2250;
+}
+function zoneAt(x, z) {
+  if (inKenya(x, z)) return 'ke';
+  if (hawaiiCoast(x, z) <= 0) return 'us';
+  if (x <= -106000) return 'gb';
+  if (x < -102000) return 'sea'; // the English Channel
+  if (x < -87500) return 'de';
+  if (x < -74000) return 'fr'; // France beyond western China
+  if (x > 96000) return 'us'; // the United States beyond eastern Canada
+  if (x > -25000 && x < 43000) return 'kr';
+  if (x < coastCN(z)) return 'cn';
+  if (x < coastW(z)) return 'sea';
+  if (x <= coastE(z)) return 'kr';
+  if (x < coastJP(z)) return 'sea';
+  if (x <= coastJPE(z)) return 'jp';
+  return x < coastCA(z) ? 'sea' : 'ca';
+}
+function seaDepth(x, z) { return x < -100000 ? Math.min(x + 106000, -102000 - x) : x < 9000 ? Math.min(x - coastCN(z), coastW(z) - x) : x < 56000 ? Math.min(x - coastE(z), coastJP(z) - x) : Math.min(x - coastJPE(z), coastCA(z) - x, hawaiiCoast(x, z)); }
+const seaName = x => x < -100000 ? (lang === 'en' ? 'English Channel' : '영국 해협') : x < 0 ? (lang === 'en' ? 'Yellow Sea' : '서해') : x < 56000 ? (lang === 'en' ? 'Korea Strait' : '대한해협') : (lang === 'en' ? 'Pacific Ocean' : '태평양');
 // Seoul's rivers. The 한강 runs east–west between 압구정 and 옥수 (3호선 crosses it on 동호대교), from 팔당댐 in the east
 // all the way west to 서해, with 한강공원 on both banks; 중랑천 joins it from the north (with 청계천 running into
 // 중랑천 from 시청 way), and 탄천 and 안양천 from the south. ax is the way a river runs; c is where it runs along; water
@@ -974,10 +995,11 @@ const COAST_BEACHES = [
   {k: 'daecheon', ko: '대천해수욕장', en: 'Daecheon Beach', side: 'w', z0: 9000, z1: 10400},
   {k: 'sokcho', ko: '속초해수욕장', en: 'Sokcho Beach', side: 'e', z0: -15000, z1: -14300},
   {k: 'gyeongpo', ko: '경포해수욕장', en: 'Gyeongpo Beach', side: 'e', z0: -9200, z1: -8200}];
-const coastBeach = (x, z) => COAST_BEACHES.find(B => (B.side === 'w') === (x < 9000) && z >= B.z0 && z <= B.z1) || null;
+const coastBeach = (x, z) => x < -74000 || x > 96000 ? null : COAST_BEACHES.find(B => (B.side === 'w') === (x < 9000) && z >= B.z0 && z <= B.z1) || null;
 // does a rectangle touch a river (with its banks)?
 const riverInRect = (x0, z0, x1, z1) => RIVERS.some(R => { const [a0, a1, c0, c1] = R.ax === 'x' ? [x0, x1, z0, z1] : [z0, z1, x0, x1]; return a1 >= R.a0 && a0 <= R.a1 && c1 >= R.c - R.w - R.bank && c0 <= R.c + R.w + R.bank; });
 function treeAt(x, z) {
+  if (inKenya(x, z)) return hash2(x, z, 300) < .0015;
   const f = vnoise(x / 48, z / 48, 200);
   const p = f > .62 ? .05 : f > .45 ? .01 : .0015;
   return hash2(x, z, 300) < p;
@@ -1004,13 +1026,14 @@ function genData(cx, cz) {
   for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const h = hg[(x + 2) + (z + 2) * W], wx = ox + x, wz = oz + z;
     const beach = h <= WATER + 1, peak = h > WATER + 17, base = H * (x + CS * z), caveTop = h > WATER + 2 ? h : h - 5;
+    const dry = inKenya(wx, wz) && vnoise(wx / 32, wz / 32, 817) > .52;
     for (let y = 0; y < H; y++) {
       let b;
       if (y === 0 || (y === 1 && hash3(wx, 1, wz) < .5)) b = BEDROCK;
       else if (y >= 2 && y <= caveTop && caveAt(wx, y, wz)) continue;
       else if (y < h - 3) b = (y < h - 5 && hash3(wx, y, wz) < .012) ? COAL : (y < 34 && hash3(wx, y, wz, 43) < .007) ? IRON : (y < 7 && hash3(wx, y, wz, 59) < .03) ? OBSIDIAN : underStone(wx, y, wz);
       else if (y < h) b = peak ? STONE : beach ? SAND : DIRT;
-      else if (y === h) b = peak ? (h > WATER + 21 ? SNOW : STONE) : beach ? SAND : GRASS;
+      else if (y === h) b = peak ? (h > WATER + 21 ? SNOW : STONE) : beach || dry ? SAND : GRASS;
       else if (y <= WATER) b = WATERB;
       else break;
       d[base + y] = b;
@@ -1047,7 +1070,8 @@ function genData(cx, cz) {
     for (let dy = 1; dy <= th; dy++) put(tx, h + dy, tz, tLog, false);
   }
   buildRoads(cx, cz, d);
-  if (!foreignBusy(cx * CS + 8, cz * CS + 8) && !riverInRect(cx * CS - 40, cz * CS - 40, cx * CS + 56, cz * CS + 56)) buildVillages(cx, cz, put);
+  if (zoneAt(ox + 8, oz + 8) === 'kr') buildSeoulZoo(d, ox, oz);
+  if (!seoulZooNear(ox + 8, oz + 8, 48) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
   const e = edits.get(ck(cx, cz));
   if (e) for (const [i, b] of e) d[i] = IS_LAVA[b] ? AIR : b;
   return d;
@@ -1842,6 +1866,7 @@ addEventListener('keydown', e => {
   }
   if (flight) {
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) toast(lang === 'en' ? 'The seatbelt sign is on: stay in your seat until we land' : '안전벨트 표시등이 켜져 있어요. 착륙할 때까지 앉아 계세요', 2000);
+    if (e.code === 'KeyC' && !e.repeat) toggleAirView();
     if (e.code === 'KeyM' && !e.repeat) toggleSound();
     if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); }
     return;
@@ -1862,6 +1887,7 @@ addEventListener('keydown', e => {
   }
   if (riding) {
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { exitPlane(); return; }
+    if (e.code === 'KeyC' && !e.repeat) { toggleAirView(); return; }
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if (e.code === 'KeyM' && !e.repeat) toggleSound();
     if (e.code === 'KeyV' && !e.repeat) autoLand();
@@ -2093,17 +2119,15 @@ try { for (const k of JSON.parse(localStorage.getItem(NOMORE_KEY) || '[]')) if (
 function addMob(kind, x, y, z) {
   const g = new THREE.Group(), legs = KINDS[kind].build(g);
   scene.add(g);
-  mobs.push({id: ++mobSeq, kind, g, legs, x, y, z, vx: 0, vy: 0, vz: 0, yaw: Math.random() * 6.28, ry: 0, t: 0, walk: false, flee: 0, hp: KINDS[kind].hp, ph: 0, ground: false});
-  if (noMore.has(kind)) { const m = mobs[mobs.length - 1]; m.y = -50; m.noDrop = true; g.visible = false; } // gone before it's ever seen
+  const m = {id: ++mobSeq, kind, g, legs, x, y, z, vx: 0, vy: 0, vz: 0, yaw: Math.random() * 6.28, ry: 0, t: 0, walk: false, flee: 0, hp: KINDS[kind].hp, ph: 0, ground: false};
+  mobs.push(m);
+  if (noMore.has(kind)) { m.y = -50; m.noDrop = true; g.visible = false; } // gone before it's ever seen
+  return m;
 }
 function removeMob(i) { scene.remove(mobs[i].g); mobs.splice(i, 1); }
 function clearMobs() { clearPlanes(); clearArrows(); while (mobs.length) removeMob(0); for (const e of tnts) scene.remove(e.m); tnts.length = 0; }
-const LAND = ['pig', 'sheep', 'cow', 'chicken', 'rabbit'], LAND_W = [3, 3, 3, 3, 1.5];
-function pickKind() {
-  let r = Math.random() * LAND_W.reduce((a, b) => a + b);
-  for (let i = 0; i < LAND.length; i++) if ((r -= LAND_W[i]) < 0) return LAND[i];
-  return LAND[0];
-}
+const LAND = ['pig', 'sheep', 'cow', 'chicken', 'rabbit'];
+const SAFARI_ANIMALS = ['zebra', 'zebra', 'giraffe', 'giraffe', 'elephant', 'lion'];
 function trySpawn() {
   const ang = Math.random() * 6.283, r = 18 + Math.random() * 30;
   const x = Math.floor(P.x + Math.cos(ang) * r), z = Math.floor(P.z + Math.sin(ang) * r);
@@ -2116,10 +2140,12 @@ function trySpawn() {
       return;
     }
     if (getBlock(x, y + 1, z) !== AIR || getBlock(x, y + 2, z) !== AIR) return;
-    const kind = landKind(b, x, y, z);
-    if (!kind) return;
-    addMob(kind, x + .5, y + 1, z + .5);
-    if (Math.random() < .5 && getBlock(x + 1, y + 1, z) === AIR && getBlock(x + 1, y, z) !== AIR) addMob(kind, x + 1.5, y + 1, z + .5);
+    if (dim !== 'o' || !inKenya(x, z) || (b !== GRASS && b !== SAND) || cityAt(x, z) || airportAt(x, z)) return;
+    const kind = SAFARI_ANIMALS[Math.floor(Math.random() * SAFARI_ANIMALS.length)], K = KINDS[kind];
+    if (boxHits(x + .5, y + 1, z + .5, K.hw, K.h)) return;
+    addMob(kind, x + .5, y + 1, z + .5).wild = true;
+    const x2 = x + 3;
+    if (Math.random() < .65 && inKenya(x2, z) && !cityAt(x2, z) && !airportAt(x2, z) && SOLID[getBlock(x2, y, z)] && !boxHits(x2 + .5, y + 1, z + .5, K.hw, K.h)) addMob(kind, x2 + .5, y + 1, z + .5).wild = true;
     return;
   }
 }
@@ -2140,11 +2166,12 @@ function moveMob(m, K, a, d) {
 }
 function updateMobs(dt) {
   if ((spawnT -= dt) <= 0) {
-    spawnT = 1.5;
+    const safari = dim === 'o' && inKenya(P.x, P.z);
+    spawnT = safari ? .45 : 1.5;
     let pass = 0, host = 0;
     for (const m of mobs) if (KINDS[m.kind].hostile) host++; else pass++;
     const lead = mpLeader();
-    if (lead && pass < 12 && dim !== 'e' && dim !== 'a') { if (dim === 'n') netherSpawn('piglin'); else trySpawn(); }
+    if (lead && pass < (safari ? 26 : 12) && dim !== 'e' && dim !== 'a') { if (dim === 'n') netherSpawn('piglin'); else trySpawn(); }
     if (lead) spawnVillagers();
     if (mode === 's' && !dead && host < 5 && mpLeader(true)) { if (dim === 'n') netherSpawn('magma'); else if (dim === 'o') trySpawnZombie(); }
   }
@@ -2152,7 +2179,7 @@ function updateMobs(dt) {
   for (let i = mobs.length - 1; i >= 0; i--) {
     const m = mobs[i], K = KINDS[m.kind], dx = m.x - P.x, dz = m.z - P.z;
     if (m.ridden) { if (m === mount) { rideMob(m, K, dt); continue; } m.ridden = false; }
-    if (dx * dx + dz * dz > 90 * 90 || m.y < -10) { removeMob(i); continue; }
+    if (dx * dx + dz * dz > 90 * 90 || m.y < -10 || (m.wild && !m.pet && !inKenya(m.x, m.z))) { removeMob(i); continue; }
     if (K.swim) { swim(m, K, dt); continue; }
     if (K.fly) { flyMob(m, K, dt); continue; }
     m.t -= dt; m.flee -= dt; m.hurry = 0;
@@ -3100,16 +3127,16 @@ function planeHits(x, y, z) {
 }
 function board(pl) {
   if (mount) dismount();
-  riding = pl; P.fly = false; P.yaw = pl.yaw; P.pitch = -.1;
+  riding = pl; pl.forwardView = false; P.fly = false; P.yaw = pl.yaw; P.pitch = -.1;
   mine.on = false; held = null;
-  $('#bExit').hidden = $('#bLand').hidden = false;
-  toast(TOUCH ? 'Push the stick up to speed up, look up to take off' : 'W/S speed · Arrows steer · V lands at a village house · Shift gets out', 4500);
+  $('#bExit').hidden = $('#bLand').hidden = $('#bAirView').hidden = false;
+  toast(TOUCH ? 'Push the stick up to speed up, look up to take off' : 'W/S speed · Arrows steer · C view · V lands at a village house · Shift gets out', 4500);
   engineOn();
 }
 function exitPlane() {
   const pl = riding;
   if (!pl) return;
-  riding = null; pl.auto = null; engineOff(); $('#bExit').hidden = $('#bLand').hidden = true;
+  riding = null; pl.auto = null; engineOff(); $('#bExit').hidden = $('#bLand').hidden = $('#bAirView').hidden = true;
   P.x = pl.x + Math.cos(pl.yaw) * 2.8; P.z = pl.z - Math.sin(pl.yaw) * 2.8; P.y = pl.y + .1;
   for (let i = 0; i < 8 && collides(); i++) P.y += 1;
   P.vx = P.vy = P.vz = 0; st.fallY = null;
@@ -3207,6 +3234,7 @@ function autoFly(pl, dt) {
 }
 function flyPlane(dt) {
   const pl = riding;
+  const maxSpeed = pl.maxSpeed || 42;
   if (pl.auto) { if (!engine && S.on) engineOn(); autoFly(pl, dt); return; }
   if (!engine && S.on) engineOn();
   const thr = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + joy.y + (keys.Space || keys.touchJump ? 1 : 0);
@@ -3216,11 +3244,12 @@ function flyPlane(dt) {
     if (!pl.arrows) { P.yaw = pl.yaw; P.pitch = pl.pitch - .1; pl.arrows = true; }
     P.yaw -= ax * 1.6 * dt;
     P.pitch = Math.max(-1.2, Math.min(1.2, P.pitch + ay * 1.2 * dt));
-    if (ay > 0 && pl.speed < 20) pl.speed = Math.min(42, pl.speed + 14 * dt); // pulling up also speeds up so you can take off
+    if (ay > 0 && pl.speed < 20) pl.speed = Math.min(maxSpeed, pl.speed + 14 * dt); // pulling up also speeds up so you can take off
   } else pl.arrows = false;
   if (planeHits(pl.x, pl.y + .05, pl.z)) pl.y += Math.min(1, 6 * dt); // wedged in the ground: pop up
   const ground = planeHits(pl.x, pl.y - .08, pl.z);
-  pl.speed = Math.max(0, Math.min(42, pl.speed + (thr > .2 ? 14 : thr < -.2 ? -20 : ground ? -6 : -1.5) * dt));
+  const thrust = pl.maxSpeed && !ground ? 32 : 14, brakes = pl.maxSpeed ? 40 : 20;
+  pl.speed = Math.max(0, Math.min(maxSpeed, pl.speed + (thr > .2 ? thrust : thr < -.2 ? -brakes : ground ? -6 : -1.5) * dt));
   // steer towards where the camera looks; bank into the turn
   let dy = P.yaw - pl.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
   const rate = ground ? 1.4 : 1.8;
@@ -3280,10 +3309,25 @@ function updatePlanes(dt) {
     syncPlane(pl);
   }
 }
-function chaseCam() {
-  const cp = Math.cos(P.pitch), f = [-Math.sin(P.yaw) * cp, Math.sin(P.pitch), -Math.cos(P.yaw) * cp];
-  cam.position.set(riding.x - f[0] * 9, riding.y + 3.2 - f[1] * 9, riding.z - f[2] * 9);
+function toggleAirView() {
+  const plane = flight || riding;
+  if (!plane) return;
+  plane.forwardView = !plane.forwardView;
+  const inside = flight ? (lang === 'en' ? 'Cabin view' : '객실 시점') : (lang === 'en' ? 'Forward view' : '전방 시점');
+  toast(plane.forwardView ? inside : (lang === 'en' ? 'Trailing view' : '비행기 뒤 시점'), 1200);
 }
+function planeCam() {
+  const pl = riding, hx = -Math.sin(pl.yaw), hz = -Math.cos(pl.yaw);
+  if (pl.forwardView) {
+    const nose = pl.maxSpeed ? 6.6 : pl.job ? 4.3 : 3.4;
+    cam.position.set(pl.x + hx * nose, Math.max(pl.y + 1, pl.y + 1.5 + Math.sin(pl.pitch) * nose), pl.z + hz * nose);
+    return;
+  }
+  const back = pl.maxSpeed ? 19 : pl.job ? 14 : 9, side = pl.job ? 4 : 2;
+  cam.position.set(pl.x - hx * back - hz * side, pl.y + (pl.maxSpeed ? 8 : pl.job ? 6 : 4), pl.z - hz * back + hx * side);
+  cam.lookAt(pl.x + hx * 3, pl.y + 1, pl.z + hz * 3);
+}
+$('#bAirView').addEventListener('click', toggleAirView);
 $('#bExit').addEventListener('click', () => { if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(); if (fRide) leaveFTrain(); if (fhRide) leaveFH(); if (voyage) leaveVoyage(); if (ski) leaveSki(); if (ktxRide) leaveKTX(); });
 $('#bLand').addEventListener('click', autoLand);
 
@@ -5140,20 +5184,10 @@ function slimeBody(g, c, s) {
   return [];
 }
 Object.assign(KINDS, NEW_KINDS);
-// any land animal can be a pet; these are the grass ones and how often they turn up
-[['horse', 1.2], ['donkey', .5], ['wolf', .8], ['fox', .6], ['cat', .5], ['panda', .2], ['bee', .7], ['parrot', .35], ['goat', 0], ['frog', 0], ['turtle', 0]]
-  .forEach(([k, w]) => { LAND.push(k); LAND_W.push(w); });
+// These animals can be kept as pets.
+LAND.push('horse', 'donkey', 'wolf', 'fox', 'cat', 'panda', 'bee', 'parrot', 'goat', 'frog', 'turtle');
 const kindName = k => (KINDS[k] && KINDS[k].name) || petName(k);
 
-function nearWater(x, y, z) { for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) if (getBlock(x + dx, y, z + dz) === WATERB) return true; return false; }
-function landKind(b, x, y, z) {
-  const r = Math.random();
-  if (b === GRASS) return nearWater(x, y, z) && r < .25 ? 'frog' : y > WATER + 16 && r < .35 ? 'goat' : pickKind();
-  if (b === SAND) return r < .15 ? 'turtle' : r < .3 ? 'rabbit' : null;
-  if (b === SNOW) return r < .1 ? 'polarbear' : r < .3 ? 'goat' : r < .45 ? 'rabbit' : r < .55 ? 'fox' : null;
-  if (b === STONE && y > WATER + 14) return r < .2 ? 'goat' : null;
-  return null;
-}
 function waterSpawn(x, y, z) {
   let d = 0; while (d < 8 && getBlock(x, y - d, z) === WATERB) d++;
   const r = Math.random();
@@ -5854,7 +5888,7 @@ Object.assign(KINDS, MORE);
 // any animal that isn't a monster or a fighter can be a pet; spawn lists by place
 const SPAWNS = {};
 for (const [k, K] of Object.entries(MORE)) {
-  if (!K.hostile && !K.neutral && !K.swim) LAND.push(k), LAND_W.push(0);
+  if (!K.hostile && !K.neutral && !K.swim) LAND.push(k);
   if (K.sp) (SPAWNS[K.sp] = SPAWNS[K.sp] || []).push([k, K.w || 1]);
   if (!K.hostile && !K.fly && !K.swim && K.hw >= .15 && !K.biped) UPRIGHT.add(k);
 }
@@ -5865,14 +5899,7 @@ function pickSp(tag) {
   return list[0][0];
 }
 {
-  const oldLand = landKind, oldWater = waterSpawn, oldMonster = pickMonster;
-  landKind = (b, x, y, z) => {
-    const r = Math.random();
-    if (b === GRASS && r < .4) return pickSp('grass');
-    if (b === SAND && r < .5) return pickSp('sand');
-    if (b === SNOW && r < .5) return pickSp('snow');
-    return oldLand(b, x, y, z);
-  };
+  const oldWater = waterSpawn, oldMonster = pickMonster;
   waterSpawn = (x, y, z) => {
     let d = 0; while (d < 8 && getBlock(x, y - d, z) === WATERB) d++;
     if (Math.random() < .4) {
@@ -6047,6 +6074,7 @@ function underStone(wx, y, wz) {
 }
 // which tree grows where: spruce up high, birch, dark oak and cherry groves, oak everywhere else
 function treeKind(wx, wz, h) {
+  if (inKenya(wx, wz)) return [B2.acacia_log, B2.acacia_leaves];
   if (h > WATER + 12) return [B2.spruce_log, B2.spruce_leaves];
   const s = vnoise(wx / 90, wz / 90, 400);
   if (s < .3) return [B2.birch_log, B2.birch_leaves];
@@ -10980,8 +11008,8 @@ function liveryTex(text, color) {
   return signTex[key] = t;
 }
 // an airliner, nose along +x: fuselage, wings, engines, tail in the airline's colours, its name on both sides
-function makeAirliner(liv) {
-  const g = new THREE.Group(), M = (k, c) => cMat('ap' + k, () => new THREE.MeshLambertMaterial({color: c}));
+function makeAirliner(liv, airborne = false) {
+  const g = new THREE.Group(), M = (k, c) => cMat((airborne ? 'airborne' : 'ap') + k, () => new THREE.MeshLambertMaterial({color: c, fog: !airborne}));
   const body = M(liv.k + 'b', liv.body), tail = M(liv.k + 't', liv.tail), dark = M('win', 0x1a2530), metal = M('eng', 0xb9bec5), wing = M('wing', 0xcdd1d6), black = M('gear', 0x222222);
   const cyl = new THREE.CylinderGeometry(1, 1, 1, 16), add = (geo, m, sx, sy, sz, x, y, z, rz = 0) => { const o = new THREE.Mesh(geo, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); o.rotation.z = rz; g.add(o); return o; };
   add(cyl, body, 2.1, 30, 2.1, 0, 0, 0, Math.PI / 2);
@@ -10993,18 +11021,19 @@ function makeAirliner(liv) {
   add(boxG, tail, 4.5, 6.5, .35, -19.5, 4, 0);
   for (const s of [-1, 1]) { add(cyl, metal, 1.05, 4.6, 1.05, 1.8, -2.25, s * 7.5, Math.PI / 2); add(boxG, black, .5, 1.3, .5, -1.5, -2.8, s * 2.2); }
   add(boxG, black, .4, 1.3, .4, 11, -2.8, 0);
-  for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(11, 1.4), new THREE.MeshBasicMaterial({map: liveryTex(liv.name, liv.text), transparent: true})); m.position.set(3, 1.45, s * 2.14); m.rotation.y = s > 0 ? 0 : Math.PI; g.add(m); }
+  for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(11, 1.4), new THREE.MeshBasicMaterial({map: liveryTex(liv.name, liv.text), transparent: true, fog: !airborne})); m.position.set(3, 1.45, s * 2.14); m.rotation.y = s > 0 ? 0 : Math.PI; g.add(m); }
   return g;
 }
 // the planes near you: parked at the gates, and one landing then one taking off every 70 seconds
 const apPlanes = new Map();
 let apT = 0;
 function apTimetable(A, t) { // where the airport's moving plane is: {x, y, pitch} or null
-  const p = ((t + hash2(A.x0, A.z0, 77) * 70) % 70 + 70) % 70, gy = ROAD_Y + 1 + PLANE_H;
-  if (p < 12) return {x: A.rwX0 + 10 + 1.5 * p * p, y: gy, pitch: 0, liv: 0};                                    // takeoff roll
-  if (p < 30) { const s = p - 12; return {x: A.rwX0 + 226 + 40 * s, y: gy + s * s * .45, pitch: .18, liv: 0}; }    // climbing out
-  if (p >= 35 && p < 50) { const s = p - 35; return {x: A.rwX0 - 600 + 40 * s, y: gy + 120 * (1 - s / 15), pitch: -.05, liv: A.liv ? LIVERIES.indexOf(livOf(A)) : A.key === 'pus' ? 2 : 3}; } // coming in to land (an Air Busan plane at 김해)
-  if (p >= 50 && p < 62) { const s = p - 50; return {x: A.rwX0 + 40 * s - 1.65 * s * s, y: gy, pitch: 0, liv: A.liv ? LIVERIES.indexOf(livOf(A)) : A.key === 'pus' ? 2 : 3}; }  // rolling out
+  const elapsed = t + hash2(A.x0, A.z0, 77) * 70, p = fmod(elapsed, 70), gy = ROAD_Y + 1 + PLANE_H;
+  const carriers = A.carriers, liv = carriers[fmod(Math.floor(elapsed / 70) + (p >= 35 ? 1 : 0), carriers.length)];
+  if (p < 12) return {x: A.rwX0 + 10 + 1.5 * p * p, y: gy, pitch: 0, liv};                                    // takeoff roll
+  if (p < 30) { const s = p - 12; return {x: A.rwX0 + 226 + 40 * s, y: gy + s * s * .45, pitch: .18, liv}; }    // climbing out
+  if (p >= 35 && p < 50) { const s = p - 35; return {x: A.rwX0 - 600 + 40 * s, y: gy + 120 * (1 - s / 15), pitch: -.05, liv}; } // landing
+  if (p >= 50 && p < 62) { const s = p - 50; return {x: A.rwX0 + 40 * s - 1.65 * s * s, y: gy, pitch: 0, liv}; }  // rolling out
   return null;
 }
 function updateAirports(dt) {
@@ -11013,14 +11042,15 @@ function updateAirports(dt) {
     const near = dim === 'o' && Math.hypot(P.x - (A.x0 + AP_W / 2), P.z - (A.z0 + AP_D / 2)) < 900;
     let o = apPlanes.get(A.key);
     if (near && !o) { // parked planes nose-in at four of the gates, and the one that comes and goes
-      o = {parked: [], mover: null, movLiv: -1};
-      A.gates.forEach((gx, k) => { if (k === 2 || k === 4) return; const g = makeAirliner(A.liv && k % 2 ? livOf(A) : LIVERIES[(k + Math.abs(A.x0 + A.z0)) % LIVERIES.length]); g.position.set(gx + 1.5, ROAD_Y + 1 + PLANE_H, A.tA - 33); g.rotation.y = -Math.PI / 2; scene.add(g); o.parked.push(g); });
+      o = {parked: [], mover: null, movLiv: null};
+      const carriers = A.carriers;
+      A.gates.forEach((gx, k) => { if (k === 2 || k === 4) return; const g = makeAirliner(carriers[o.parked.length % carriers.length]); g.position.set(gx + 1.5, ROAD_Y + 1 + PLANE_H, A.tA - 33); g.rotation.y = -Math.PI / 2; scene.add(g); o.parked.push(g); });
       apPlanes.set(A.key, o);
     }
     if (!near && o) { for (const g of o.parked) scene.remove(g); if (o.mover) scene.remove(o.mover); apPlanes.delete(A.key); continue; }
     if (!o) continue;
     const m = apTimetable(A, t);
-    if (m && o.movLiv !== m.liv) { if (o.mover) scene.remove(o.mover); o.mover = makeAirliner(LIVERIES[m.liv]); o.movLiv = m.liv; scene.add(o.mover); }
+    if (m && o.movLiv !== m.liv) { if (o.mover) scene.remove(o.mover); o.mover = makeAirliner(m.liv); o.movLiv = m.liv; scene.add(o.mover); }
     if (o.mover) { o.mover.visible = !!m; if (m) { o.mover.position.set(m.x, m.y, A.rwZ); o.mover.rotation.set(0, 0, m.pitch); } }
   }
   updateApSigns(dt);
@@ -11028,9 +11058,60 @@ function updateAirports(dt) {
 // the signs: the airport's name on the front, airline names over the counters, and the departures board
 const apSigns = new Map();
 let apSignT = 0;
-const FARES = {'icn-cju': 89000, 'icn-gmp': 55000, 'gmp-cju': 79000, 'icn-pus': 69000, 'gmp-pus': 62000, 'cju-pus': 55000};
-const fareOf = (a, b) => FARES[a.key + '-' + b.key] || FARES[b.key + '-' + a.key] || Math.round((60 + Math.hypot(a.x0 - b.x0, a.z0 - b.z0) * 4.4 / 1000)) * 1000;
-const flightNo = (a, b) => (b.liv || a.liv || 'KE') + (1200 + AIRPORTS.indexOf(a) * 10 + AIRPORTS.indexOf(b));
+// A sampling of real nonstop passenger routes. Prices are in Blockwood won.
+const AIR_ROUTES = {
+  'icn-cju': [89000, '7C'], 'icn-pus': [69000, 'KE'],
+  'gmp-cju': [79000, '7C', 'BX', 'KE', 'OZ'], 'gmp-pus': [62000, 'BX', '7C', 'KE'],
+  'cju-pus': [55000, 'BX', '7C', 'KE'],
+  'icn-nrt': [320000, 'KE', 'OZ', '7C', 'BX'], 'icn-kix': [280000, 'KE', 'OZ', '7C', 'BX', 'MM'],
+  'gmp-kix': [270000, '7C', 'OZ', 'MM'], 'pus-nrt': [260000, 'BX', '7C', 'KE'],
+  'pus-kix': [230000, 'BX', '7C'], 'cju-kix': [250000, 'TW'], 'nrt-kix': [150000, 'MM'],
+  'icn-pek': [330000, 'CA', 'KE', 'OZ'], 'gmp-pek': [340000, 'CA', 'OZ', 'KE'], 'cju-pek': [260000, 'KE'],
+  'icn-pvg': [300000, 'MU', 'KE', 'OZ', '7C'], 'pus-pvg': [290000, 'MU', '7C', 'KE'], 'cju-pvg': [260000, 'MU'],
+  'pek-pvg': [210000, 'CA', 'MU'], 'nrt-pek': [420000, 'CA', 'NH', 'JL'], 'nrt-pvg': [380000, 'MU', 'JL', 'NH', 'CA'],
+  'kix-pvg': [330000, 'MU', 'JL', 'NH', 'MM'], 'kix-pek': [400000, 'CA'],
+  'icn-yvr': [1450000, 'AC', 'KE'], 'nrt-yvr': [1100000, 'JL', 'AC'], 'kix-yvr': [1200000, 'AC'],
+  'pek-yvr': [1500000, 'AC', 'CA'], 'pvg-yvr': [1400000, 'AC'],
+  'icn-jfk': [1700000, 'KE', 'OZ'], 'icn-cdg': [1450000, 'AF', 'KE', 'OZ'],
+  'jfk-san': [380000, 'DL', 'AS', 'B6'], 'jfk-cdg': [810000, 'AF', 'DL', 'B6'],
+  'nrt-san': [1250000, 'JL'], 'yvr-san': [310000, 'AC'], 'yvr-jfk': [390000, 'B6'],
+  'icn-lhr': [1520000, 'KE', 'OZ', 'VS'], 'icn-fra': [1460000, 'LH', 'KE', 'OZ'],
+  'lhr-fra': [180000, 'LH', 'BA'], 'lhr-cdg': [155000, 'AF', 'BA'], 'fra-cdg': [160000, 'AF', 'LH'],
+  'lhr-san': [990000, 'BA'], 'lhr-jfk': [730000, 'BA', 'VS', 'DL'],
+  'cdg-nbo': [820000, 'KQ', 'AF'], 'lhr-nbo': [850000, 'KQ', 'BA'],
+  'fra-nbo': [860000, 'LH'], 'jfk-nbo': [1590000, 'KQ'],
+  'icn-hnl': [1120000, 'KE', 'YP'], 'nrt-hnl': [890000, 'NH', 'JL', 'ZG'],
+  'yvr-hnl': [650000, 'AC', 'WS'], 'san-hnl': [560000, 'AS', 'WN']
+};
+const AIRPORT_LOCATIONS = {
+  icn: [37.46, 126.44], gmp: [37.56, 126.79], cju: [33.51, 126.49], pus: [35.18, 128.94],
+  nrt: [35.77, 140.39], kix: [34.43, 135.24], pek: [40.08, 116.60], pvg: [31.14, 121.81],
+  yvr: [49.19, -123.18], jfk: [40.64, -73.78], san: [32.73, -117.19], cdg: [49.01, 2.55],
+  lhr: [51.47, -.45], fra: [50.03, 8.57], nbo: [-1.32, 36.93], hnl: [21.32, -157.92]
+};
+function flightDistance(A, B) {
+  const rad = Math.PI / 180, [a, x] = AIRPORT_LOCATIONS[A.key], [b, y] = AIRPORT_LOCATIONS[B.key];
+  const chord = Math.sin((b - a) * rad / 2) ** 2 + Math.cos(a * rad) * Math.cos(b * rad) * Math.sin((y - x) * rad / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(Math.min(1, chord)));
+}
+const routeOf = (a, b) => AIR_ROUTES[a.key + '-' + b.key] || AIR_ROUTES[b.key + '-' + a.key];
+const flightDestinations = A => AIRPORTS.filter(B => routeOf(A, B));
+const airlineByCode = code => LIVERIES.find(l => l.k === code);
+const airportAirlines = A => [...new Set(flightDestinations(A).flatMap(B => routeOf(A, B).slice(1)))].map(airlineByCode);
+const flightNo = (a, b, liv) => liv.k + (1200 + AIRPORTS.indexOf(a) * AIRPORTS.length + AIRPORTS.indexOf(b));
+function connectingFlights(from, to) {
+  const paths = [[from]], seen = new Set([from]);
+  for (let i = 0; i < paths.length; i++) {
+    const path = paths[i];
+    for (const next of flightDestinations(path[path.length - 1])) {
+      if (seen.has(next)) continue;
+      const nextPath = [...path, next];
+      if (next === to) return nextPath.slice(1);
+      paths.push(nextPath); seen.add(next);
+    }
+  }
+  return [];
+}
 /* ---------- other countries across the sea ---------- */
 // Korea is the land between two seas. West of it is 서해 (the Yellow Sea), 14 km of open water with 중국 (China) on
 // the far side; east of 부산 is the 대한해협 (Korea Strait), 6 km across to 일본 (Japan). Japan has 도쿄 (Tokyo Tower,
@@ -11042,8 +11123,31 @@ const CITY_Y = ROAD_Y;
 const CITIES = [
   {c: 'jp', ko: '도쿄', en: 'Tokyo', x: 58000, z: 26000, R: 700}, {c: 'jp', ko: '오사카', en: 'Osaka', x: 53500, z: 36000, R: 500},
   {c: 'cn', ko: '베이징', en: 'Beijing', x: -52000, z: -9000, R: 800}, {c: 'cn', ko: '상하이', en: 'Shanghai', x: -45800, z: 14000, R: 700},
-  {c: 'ca', ko: '밴쿠버', en: 'Vancouver', x: 82000, z: 14000, R: 600}];
-const COUNTRY = {jp: {ko: '일본', en: 'Japan', flag: '🇯🇵', hi: 'こんにちは!'}, cn: {ko: '중국', en: 'China', flag: '🇨🇳', hi: '你好!'}, ca: {ko: '캐나다', en: 'Canada', flag: '🇨🇦', hi: 'Hello! Bonjour!'}};
+  {c: 'ca', ko: '밴쿠버', en: 'Vancouver', x: 82000, z: 14000, R: 600},
+  {c: 'us', ko: '뉴욕', en: 'New York', x: 104000, z: 17000, R: 700, skyline: 155,
+    walls: [B2.andesite, BRICK, B2.smooth_stone, B2.quartz, B2.lightblue_wool]},
+  {c: 'us', ko: '샌디에이고', en: 'San Diego', al: ['샌디에고'], x: 100000, z: 27500, R: 500, skyline: 44,
+    walls: [B2.sandstone, B2.quartz, B2.terracotta, WOOL, B2.lightblue_wool]},
+  {c: 'fr', ko: '파리', en: 'Paris', x: -80000, z: -4500, R: 620, skyline: 16,
+    walls: [B2.sandstone, B2.quartz, B2.smooth_stone]},
+  {c: 'gb', ko: '런던', en: 'London', x: -108800, z: -10500, R: 660, skyline: 43,
+    walls: [BRICK, B2.sandstone, B2.smooth_stone, B2.quartz]},
+  {c: 'de', ko: '프랑크푸르트', en: 'Frankfurt', x: -92000, z: -1500, R: 580, skyline: 110,
+    walls: [B2.andesite, B2.sandstone, B2.lightblue_wool, B2.smooth_stone]},
+  {c: 'ke', ko: '나이로비', en: 'Nairobi', x: -88000, z: 27900, R: 480, skyline: 48,
+    walls: [B2.sandstone, B2.terracotta, B2.quartz, B2.lightblue_wool]},
+  {c: 'us', ko: '호놀룰루', en: 'Honolulu', al: ['hawaii', 'oahu', '하와이', '오아후'], x: 69840, z: 24400, R: 520, skyline: 44,
+    walls: [B2.sandstone, B2.quartz, B2.lightblue_wool, B2.smooth_stone]}];
+const COUNTRY = {
+  jp: {ko: '일본', en: 'Japan', flag: '🇯🇵', hi: 'こんにちは!'},
+  cn: {ko: '중국', en: 'China', flag: '🇨🇳', hi: '你好!'},
+  ca: {ko: '캐나다', en: 'Canada', flag: '🇨🇦', hi: 'Hello! Bonjour!'},
+  us: {ko: '미국', en: 'United States', al: ['us', 'usa', 'america'], flag: '🇺🇸', hi: 'Hello!'},
+  fr: {ko: '프랑스', en: 'France', flag: '🇫🇷', hi: 'Bonjour!'},
+  gb: {ko: '영국', en: 'United Kingdom', al: ['uk', 'britain', 'england'], flag: '🇬🇧', hi: 'Hello!'},
+  de: {ko: '독일', en: 'Germany', flag: '🇩🇪', hi: 'Guten Tag!'},
+  ke: {ko: '케냐', en: 'Kenya', flag: '🇰🇪', hi: 'Karibu!'}
+};
 const FUJI = {x: 55500, z: 30500, r: 260};
 const wallZ = x => -11500 + 250 * Math.sin(x / 800) + 80 * Math.sin(x / 230); // the Great Wall, north of 베이징
 // their landmarks: a centre, the half-width (u) and half-depth (v) of the ground they stand on, and their columns
@@ -11462,17 +11566,17 @@ function buildForeign(cx, cz, inC, set, at, fillUnder) {
       const mx = fmod(x - (C || L).x, 48), mz = fmod(z - (C || L).z, 48), street = mx < 6 || mz < 6;
       if (L) { set(x, CITY_Y, z, B2.smooth_stone); L.col(x - L.x, z - L.z, (h, b) => { if (CITY_Y + h >= 1 && CITY_Y + h < H) set(x, CITY_Y + h, z, b); }); continue; }
       if (flmAt(x, z, 14)) { set(x, CITY_Y, z, (x + z) % 7 ? B2.smooth_stone : B2.quartz); continue; } // a plaza round it
-      if (street) { set(x, CITY_Y, z, (mx === 3 || mz === 3) && !(mx < 6 && mz < 6) ? (zone === 'jp' ? B2.road_white : B2.road_yellow) : B2.asphalt); continue; }
+      if (street) { set(x, CITY_Y, z, (mx === 3 || mz === 3) && !(mx < 6 && mz < 6) ? (zone === 'jp' || zone === 'gb' || zone === 'ke' ? B2.road_white : B2.road_yellow) : B2.asphalt); continue; }
       if (mx < 8 || mz < 8 || mx > 45 || mz > 45) { set(x, CITY_Y, z, B2.smooth_stone); continue; } // the pavement
       const lu = mx - 8, lv = mz - 8, li = lu < 18 ? 0 : lu >= 20 ? 1 : -1, lj = lv < 18 ? 0 : lv >= 20 ? 1 : -1;
       if (li < 0 || lj < 0) { set(x, CITY_Y, z, GRASS); continue; }
       set(x, CITY_Y, z, B2.smooth_stone);
       const bx = Math.floor((x - C.x) / 48) * 2 + li, bz = Math.floor((z - C.z) / 48) * 2 + lj, key = hash2(bx, bz, 900 + CITIES.indexOf(C)), key2 = hash2(bx, bz, 950);
-      const dist = Math.max(Math.abs(x - C.x), Math.abs(z - C.z)) / C.R, ht = 5 + Math.floor(key * (8 + 110 * (1 - dist) ** 2));
+      const dist = Math.max(Math.abs(x - C.x), Math.abs(z - C.z)) / C.R, ht = 5 + Math.floor(key * (8 + (C.skyline ?? 110) * (1 - dist) ** 2));
       const pu = lu - li * 20, pv = lv - lj * 20, e = pu === 1 || pu === 16 || pv === 1 || pv === 16;
       if (pu < 1 || pu > 16 || pv < 1 || pv > 16) continue;
       if (fhRect(x - pu + 1, z - pv + 1, x - pu + 16, z - pv + 16, 11)) continue; // the 신칸센 goes over here
-      const pal = zone === 'ca' ? [B2.lightblue_wool, B2.quartz, B2.lightblue_wool, B2.smooth_stone, B2.emerald_block] : zone === 'jp' ? [B2.quartz, WOOL, B2.smooth_stone, B2.andesite, B2.lightblue_wool] : [B2.quartz, B2.sandstone, B2.smooth_stone, B2.terracotta, B2.red_wool], wall = pal[Math.floor(key2 * pal.length)];
+      const pal = C.walls || (zone === 'ca' ? [B2.lightblue_wool, B2.quartz, B2.lightblue_wool, B2.smooth_stone, B2.emerald_block] : zone === 'jp' ? [B2.quartz, WOOL, B2.smooth_stone, B2.andesite, B2.lightblue_wool] : [B2.quartz, B2.sandstone, B2.smooth_stone, B2.terracotta, B2.red_wool]), wall = pal[Math.floor(key2 * pal.length)];
       for (let h = 1; h <= ht; h++) set(x, CITY_Y + h, z, e ? (h % 4 !== 0 && (pu + pv) % 3 !== 0 && h > 1 ? GLASS : wall) : h % 4 === 0 ? B2.smooth_stone : AIR);
       if (ht < 12) { for (let k = 0; k <= 3; k++) if (pu >= 1 + k && pu <= 16 - k) set(x, CITY_Y + ht + 1 + k, z, zone === 'cn' && key2 > .5 ? B2.yellow_wool : B2.slate); } // a tiled roof on the low ones
       else set(x, CITY_Y + ht + 1, z, B2.smooth_stone);
@@ -11495,16 +11599,13 @@ function buildForeign(cx, cz, inC, set, at, fillUnder) {
   }
 }
 // the airports over there, and what they fly
-AIRPORTS.push({key: 'nrt', ko: '나리타국제공항', en: 'Narita International Airport', short: ['나리타', 'narita', 'nrt', '도쿄', 'tokyo', '일본', 'japan'], x0: 59500, z0: 24000, intl: 'jp', liv: 'JL'},
-  {key: 'kix', ko: '간사이국제공항', en: 'Kansai International Airport', short: ['간사이', 'kansai', 'kix', '오사카', 'osaka'], x0: 52800, z0: 37000, intl: 'jp', liv: 'NH'},
-  {key: 'pek', ko: '베이징서우두국제공항', en: 'Beijing Capital International Airport', short: ['베이징', 'beijing', 'pek', '북경', '중국', 'china'], x0: -50700, z0: -8400, intl: 'cn', liv: 'CA'},
-  {key: 'pvg', ko: '상하이푸둥국제공항', en: 'Shanghai Pudong International Airport', short: ['푸둥', 'pudong', 'pvg', '상하이', 'shanghai', '상해'], x0: -44900, z0: 14800, intl: 'cn', liv: 'MU'});
+AIRPORTS.push({key: 'nrt', ko: '나리타국제공항', en: 'Narita International Airport', short: ['나리타', 'narita', 'nrt', '도쿄', 'tokyo', '일본', 'japan'], x0: 59500, z0: 24000, intl: 'jp'},
+  {key: 'kix', ko: '간사이국제공항', en: 'Kansai International Airport', short: ['간사이', 'kansai', 'kix', '오사카', 'osaka'], x0: 52800, z0: 37000, intl: 'jp'},
+  {key: 'pek', ko: '베이징서우두국제공항', en: 'Beijing Capital International Airport', short: ['베이징', 'beijing', 'pek', '북경', '중국', 'china'], x0: -50700, z0: -8400, intl: 'cn'},
+  {key: 'pvg', ko: '상하이푸둥국제공항', en: 'Shanghai Pudong International Airport', short: ['푸둥', 'pudong', 'pvg', '상하이', 'shanghai', '상해'], x0: -44900, z0: 14800, intl: 'cn'});
 for (const A of AIRPORTS.slice(-4)) apInit(A);
 LIVERIES.push({k: 'JL', name: 'JAPAN AIRLINES', body: 0xffffff, tail: 0xd7000f, text: '#d7000f'}, {k: 'NH', name: 'ANA', body: 0xffffff, tail: 0x13448f, text: '#13448f'},
   {k: 'CA', name: 'AIR CHINA', body: 0xffffff, tail: 0xc8102e, text: '#c8102e'}, {k: 'MU', name: 'CHINA EASTERN', body: 0xffffff, tail: 0x1d3f8f, text: '#c8102e'});
-Object.assign(FARES, {'icn-nrt': 320000, 'gmp-nrt': 290000, 'pus-nrt': 260000, 'icn-kix': 280000, 'gmp-kix': 270000, 'pus-kix': 230000, 'cju-kix': 250000,
-  'icn-pek': 330000, 'gmp-pek': 340000, 'icn-pvg': 300000, 'gmp-pvg': 310000, 'pus-pvg': 290000, 'cju-pvg': 260000, 'nrt-kix': 150000, 'pek-pvg': 210000, 'nrt-pek': 420000, 'nrt-pvg': 380000, 'kix-pvg': 330000, 'kix-pek': 400000});
-const livOf = A => (A.liv && LIVERIES.find(l => l.k === A.liv)) || LIVERIES[AIRPORTS.indexOf(A) % 5];
 
 /* ---------- 캐나다 (Canada): 밴쿠버 and YVR ---------- */
 // Across the 태평양 from Japan is Canada's west coast. 밴쿠버 (Vancouver) has its teal glass towers, Canada Place with
@@ -11544,10 +11645,153 @@ FLM.push(
     if (gu === 5 && gv === 5) for (let h = 1; h <= 10; h++) put(h, B2.spruce_log);
     else if (Math.abs(gu - 5) + Math.abs(gv - 5) <= 4) { const k = Math.abs(gu - 5) + Math.abs(gv - 5); for (let h = 4 + k; h <= 12 - k; h++) put(h, B2.spruce_leaves); } // a spruce: wide below, pointed on top
   }});
-AIRPORTS.push({key: 'yvr', ko: '밴쿠버국제공항', en: 'Vancouver International Airport', short: ['밴쿠버', 'vancouver', 'yvr', '캐나다', 'canada'], x0: 80900, z0: 14800, intl: 'ca', liv: 'AC'});
+AIRPORTS.push({key: 'yvr', ko: '밴쿠버국제공항', en: 'Vancouver International Airport', short: ['밴쿠버', 'vancouver', 'yvr', '캐나다', 'canada'], x0: 80900, z0: 14800, intl: 'ca'});
 apInit(AIRPORTS[AIRPORTS.length - 1]);
 LIVERIES.push({k: 'AC', name: 'AIR CANADA', body: 0xffffff, tail: 0x111111, text: '#d22630'});
-Object.assign(FARES, {'icn-yvr': 1450000, 'gmp-yvr': 1500000, 'pus-yvr': 1550000, 'cju-yvr': 1600000, 'nrt-yvr': 1100000, 'kix-yvr': 1200000, 'pek-yvr': 1500000, 'pvg-yvr': 1400000});
+
+/* ---------- new cities and landmarks ---------- */
+function theaterColumn(u, v, put, wall, trim, roof) {
+  const a = Math.abs(u);
+  put(0, v <= -10 && a < 18 ? PLANKS : a <= 2 || v >= 21 ? B2.smooth_stone : B2.red_wool);
+  if (a <= 18 && v >= -23 && v <= 19) {
+    const edge = a === 18 || v === -23 || v === 19;
+    for (let h = 1; h <= 12; h++) {
+      if (!edge || (v === 19 && a <= 2 && h <= 4)) continue; // entrance and open auditorium
+      put(h, h === 1 || h === 12 ? trim : v === 19 && a % 5 === 2 && h >= 5 && h <= 9 ? GLASS : wall);
+    }
+    put(13, roof);
+    if (a <= 10 && v >= -18 && v <= -5) put(14 + Math.floor((10 - a) / 3), roof);
+    if (v >= -20 && v <= -10 && a < 17) put(1, PLANKS); // raised stage
+    if (v === -19 && a < 17) for (let h = 2; h <= 9; h++) put(h, B2.red_wool); // backdrop
+    if (v === -9 && a >= 14 && a <= 17) for (let h = 2; h <= 10; h++) put(h, B2.red_wool); // curtains framing the stage
+    if (v >= -3 && v <= 13 && (v + 3) % 3 === 0 && a >= 4 && a <= 15 && a % 4 !== 3) put(1, B2.red_wool); // seats and aisles
+    if ((v === -15 || v === 0 || v === 12) && (a === 0 || a === 10)) { put(12, trim); put(11, GLOW); }
+  }
+  if (v >= 20 && v <= 23 && a <= 8) {
+    put(5, trim); // entrance marquee
+    if (v === 23 && a % 3 === 0) put(5, GLOW);
+    if (v === 22 && a === 8) for (let h = 1; h <= 4; h++) put(h, trim);
+  }
+}
+FLM.push(
+  {k: 'statueofliberty', al: ['liberty', '자유의여신상'], ko: '자유의 여신상', en: 'Statue of Liberty', x: 104420, z: 17510, hu: 20, hv: 18, col(u, v, put) {
+    const m = Math.max(Math.abs(u), Math.abs(v)), patina = B2.cyan_wool;
+    for (let h = 1; h <= 25; h++) {
+      const w = h <= 3 ? 18 : h <= 6 ? 15 : h <= 21 ? 10 : 12;
+      if (m <= w) put(h, h <= 6 || h > 21 ? B2.smooth_stone : B2.sandstone);
+    }
+    for (let h = 26; h <= 59; h++) {
+      const w = h < 48 ? Math.round(8 - (h - 26) / 9) : 5;
+      if (Math.abs(u) <= w && Math.abs(v) <= (h < 48 ? 4 : 3)) put(h, patina); // robe and shoulders
+    }
+    if (u >= 4 && u <= 10 && Math.abs(v - 3) <= 2) for (let h = 47; h <= 58; h++) put(h, patina); // tablet
+    if (Math.abs(u) <= 3 && Math.abs(v) <= 3) for (let h = 60; h <= 69; h++) put(h, patina);
+    const crown = Math.hypot(u, v);
+    if (crown <= 5) put(68, patina);
+    if (crown <= 8 && crown > 4 && (Math.abs(u) <= 1 || Math.abs(v) <= 1 || Math.abs(Math.abs(u) - Math.abs(v)) <= 1)) put(68 + Math.floor(crown / 2), patina);
+    for (let h = 54; h <= 77; h++) {
+      const arm = -5 - Math.round((h - 54) / 2.5);
+      if (Math.abs(u - arm) <= 1 && Math.abs(v) <= 1) put(h, patina);
+    }
+    if (Math.abs(u + 14) <= 1 && Math.abs(v) <= 1) for (let h = 77; h <= 82; h++) put(h, B2.copper_block);
+    if (Math.hypot(u + 14, v) <= 2) for (let h = 83; h <= 87; h++) put(h, GLOW);
+    if (u === -14 && v === 0) put(88, GLOW);
+  }},
+  {k: 'pointlomalighthouse', al: ['lighthouse', 'pointloma', '포인트로마등대'], ko: '올드 포인트 로마 등대', en: 'Old Point Loma Lighthouse', x: 99640, z: 27860, hu: 24, hv: 23, col(u, v, put) {
+    const au = Math.abs(u), av = Math.abs(v), r = Math.hypot(u, v);
+    put(0, au <= 2 || av <= 2 ? B2.smooth_stone : GRASS);
+    if (au <= 12 && av <= 8) {
+      const edge = au === 12 || av === 8;
+      for (let h = 1; h <= 8; h++) {
+        if (edge && !(av === 8 && au <= 1 && v > 0 && h <= 3)) put(h, h >= 4 && h <= 6 && (av === 8 ? au >= 5 && au <= 7 : av >= 3 && av <= 5) ? GLASS : B2.quartz);
+      }
+    }
+    if (au <= 13 && av <= 9) put(9 + Math.floor((9 - av) / 2), B2.red_sandstone);
+    if (r <= 3.5) for (let h = 13; h <= 25; h++) put(h, B2.quartz);
+    if (r <= 4.5) put(26, B2.slate);
+    if (r <= 3.5) for (let h = 27; h <= 31; h++) put(h, r > 2.4 ? GLASS : GLOW);
+    for (let h = 32; h <= 36; h++) if (r <= 4.5 - (h - 32)) put(h, B2.slate);
+  }},
+  {k: 'eiffeltower', al: ['eiffel', '에펠탑', 'tour eiffel'], ko: '에펠탑', en: 'Eiffel Tower', x: -79640, z: -4120, hu: 34, hv: 34, col(u, v, put) {
+    const a = Math.abs(u), b = Math.abs(v), m = Math.max(a, b), iron = B2.terracotta;
+    for (let h = 1; h <= 132; h++) {
+      const w = Math.round(2 + 27 * (1 - h / 132) ** 1.8);
+      const leg = Math.abs(a - w) <= 1 && Math.abs(b - w) <= 1;
+      const brace = m === w && h >= 25 && ((h + a + b) % 8 <= 1 || (h - a - b) % 8 === 0);
+      if (leg || brace) put(h, iron);
+    }
+    if (m <= 20) put(26, B2.smooth_stone);
+    if (m <= 12) put(51, B2.smooth_stone);
+    if (m <= 4) for (let h = 116; h <= 120; h++) if (m === 4 || h === 116 || h === 120) put(h, h === 116 || h === 120 ? iron : GLASS);
+    if (m <= 1) for (let h = 129; h <= 143; h++) put(h, h === 143 ? GLOW : B2.iron_block);
+  }},
+  {k: 'broadwaytheatre', al: ['broadway', 'broadway theater', '브로드웨이'], ko: '브로드웨이 극장', en: 'Broadway Theatre', x: 104230, z: 16860, hu: 22, hv: 25, col(u, v, put) {
+    theaterColumn(u, v, put, BRICK, B2.quartz, B2.slate);
+  }},
+  {k: 'balboatheatre', al: ['balboa', 'balboa theater', '발보아극장'], ko: '발보아 극장', en: 'Balboa Theatre', x: 100170, z: 27340, hu: 22, hv: 25, col(u, v, put) {
+    theaterColumn(u, v, put, B2.sandstone, B2.quartz, B2.red_sandstone);
+  }},
+  {k: 'palaisgarnier', al: ['opera garnier', '파리오페라', '오페라가르니에'], ko: '오페라 가르니에', en: 'Palais Garnier', x: -80155, z: -4630, hu: 22, hv: 25, col(u, v, put) {
+    theaterColumn(u, v, put, B2.quartz, B2.sandstone, B2.slate);
+    const r = Math.hypot(u, v + 5);
+    if (r <= 8) put(14 + Math.round(Math.sqrt(64 - r * r)), B2.cyan_wool);
+  }},
+  {k: 'globetheatre', al: ['globe', 'shakespeare', 'globe theater', '글로브극장'], ko: '글로브 극장', en: 'Globe Theatre', x: -108635, z: -10640, hu: 24, hv: 24, col(u, v, put) {
+    const r = Math.hypot(u, v), door = Math.abs(u) <= 2 && v >= 18;
+    if (r > 23) return;
+    const stage = Math.abs(u) <= 9 && v >= -18 && v <= -8;
+    put(0, stage || r >= 14 ? PLANKS : B2.smooth_stone);
+    if (stage) put(1, PLANKS);
+    if (stage && v === -18) for (let h = 2; h <= 8; h++) put(h, B2.red_wool);
+    if (r >= 21) for (let h = 1; h <= 10; h++) if (!door || h > 4) put(h, h % 4 === 0 || (u + v) % 6 === 0 ? B2.darkoak_log : B2.quartz);
+    if (r >= 15 && !door && v > -17 && Math.floor(r) % 2 === 1) put(1 + Math.floor((r - 15) / 2), PLANKS);
+    if (r >= 15) put(11 + Math.floor((23 - r) / 3), B2.sandstone);
+  }},
+  {k: 'alteoper', al: ['frankfurt opera', '알테오퍼'], ko: '알테 오퍼', en: 'Alte Oper', x: -91880, z: -1660, hu: 22, hv: 25, col(u, v, put) {
+    theaterColumn(u, v, put, B2.sandstone, B2.smooth_stone, B2.slate);
+  }},
+  {k: 'kenyanationaltheatre', al: ['kenya national theater', 'nairobi theatre', '케냐국립극장'], ko: '케냐 국립극장', en: 'Kenya National Theatre', x: -87800, z: 27760, hu: 22, hv: 25, col(u, v, put) {
+    theaterColumn(u, v, put, B2.terracotta, B2.quartz, B2.slate);
+  }},
+  {k: 'hawaiitheatre', al: ['hawaii theater', '하와이극장'], ko: '하와이 극장', en: 'Hawaii Theatre', x: 69660, z: 24160, hu: 22, hv: 25, col(u, v, put) {
+    theaterColumn(u, v, put, B2.quartz, B2.sandstone, B2.terracotta);
+  }},
+  {k: 'waikikibeach', al: ['waikiki', '와이키키'], ko: '와이키키 해변', en: 'Waikiki Beach', x: 69890, z: 25955, hu: 124, hv: 60, entry: [0, 51], yaw: Math.PI, col(u, v, put) {
+    put(0, v >= 26 && v <= 33 ? PLANKS : SAND);
+    if (v >= 34 && v <= 50) zooTree(u, v, put, 24 * Math.round(u / 24) + 8, 43, 'acacia');
+  }},
+  {k: 'diamondhead', al: ['leahi', '다이아몬드헤드'], ko: '다이아몬드 헤드', en: 'Diamond Head', x: 70850, z: 25160, hu: 105, hv: 98, col(u, v, put) {
+    const r = Math.hypot(u, v * 1.08);
+    if (r > 105) return;
+    const rim = 65 + 4 * Math.sin(Math.atan2(v, u) * 3);
+    const top = Math.round(Math.max(2, 52 - Math.abs(r - rim) * (r > rim ? 1.35 : 1.05)));
+    for (let h = 1; h < top; h++) put(h, B2.andesite);
+    put(top, r > rim - 10 && r < rim + 5 ? B2.terracotta : GRASS);
+  }});
+AIRPORTS.push(
+  {key: 'jfk', ko: '존 F. 케네디 국제공항', en: 'John F. Kennedy International Airport', short: ['뉴욕', 'newyork', 'jfk', 'kennedy', 'johnf.kennedy', '미국', 'usa', 'us', 'unitedstates', 'america'], cityEn: 'New York', x0: 105150, z0: 18000, intl: 'us'},
+  {key: 'san', ko: '샌디에이고 국제공항', en: 'San Diego International Airport', short: ['샌디에이고', 'sandiego', 'san', '샌디에고'], cityEn: 'San Diego', x0: 100900, z0: 28200, intl: 'us'},
+  {key: 'cdg', ko: '파리 샤를 드골 국제공항', en: 'Paris Charles de Gaulle Airport', short: ['파리', 'paris', 'cdg', 'charlesdegaulle', 'parischarlesdegaulle', '파리샤를드골', '샤를드골', '프랑스', 'france'], x0: -78800, z0: -5650, intl: 'fr'},
+  {key: 'lhr', ko: '런던 히스로 공항', en: 'London Heathrow Airport', short: ['런던', 'london', 'heathrow', 'londonheathrow', '히스로', 'lhr', '영국', 'uk'], x0: -110100, z0: -11800, intl: 'gb'},
+  {key: 'fra', ko: '프랑크푸르트 공항', en: 'Frankfurt Airport', short: ['프랑크푸르트', 'frankfurt', 'fra', '독일', 'germany'], x0: -93100, z0: -2600, intl: 'de'},
+  {key: 'nbo', ko: '조모 케냐타 국제공항', en: 'Jomo Kenyatta International Airport', short: ['나이로비', 'nairobi', 'jomokenyatta', 'nbo', '케냐', 'kenya', '아프리카', 'africa'], x0: -86800, z0: 28600, intl: 'ke'},
+  {key: 'hnl', ko: '호놀룰루 국제공항', en: 'Honolulu Daniel K. Inouye International Airport', short: ['호놀룰루', 'honolulu', 'hnl', 'hawaii', 'oahu', '하와이', '오아후'], x0: 67640, z0: 23600, intl: 'us'});
+for (const A of AIRPORTS.slice(-7)) apInit(A);
+LIVERIES.push({k: 'DL', name: 'DELTA', body: 0xffffff, tail: 0x172b55, text: '#b21e35'},
+  {k: 'AF', name: 'AIR FRANCE', body: 0xffffff, tail: 0x173c79, text: '#173c79'},
+  {k: 'AS', name: 'ALASKA AIRLINES', body: 0xffffff, tail: 0x163b52, text: '#163b52'},
+  {k: 'B6', name: 'JETBLUE', body: 0xffffff, tail: 0x2057a1, text: '#123d71'},
+  {k: 'MM', name: 'PEACH AVIATION', body: 0xf6e9f2, tail: 0x902278, text: '#902278'},
+  {k: 'BA', name: 'BRITISH AIRWAYS', body: 0xffffff, tail: 0x18376b, text: '#18376b'},
+  {k: 'VS', name: 'VIRGIN ATLANTIC', body: 0xf3f2f4, tail: 0xb9002b, text: '#9b0021'},
+  {k: 'LH', name: 'LUFTHANSA', body: 0xffffff, tail: 0x10264d, text: '#10264d'},
+  {k: 'KQ', name: 'KENYA AIRWAYS', body: 0xffffff, tail: 0xb91827, text: '#a61123'},
+  {k: 'YP', name: 'AIR PREMIA', body: 0xffffff, tail: 0x223b69, text: '#223b69'},
+  {k: 'ZG', name: 'ZIPAIR', body: 0xffffff, tail: 0x276245, text: '#245138'},
+  {k: 'WS', name: 'WESTJET', body: 0xffffff, tail: 0x077e87, text: '#15545b'},
+  {k: 'WN', name: 'SOUTHWEST', body: 0x3449ad, tail: 0xc92333, text: '#ffffff'});
+for (const A of AIRPORTS) A.carriers = airportAirlines(A);
+
 /* ---------- 크루즈선 (the cruise ship) to Canada Place ---------- */
 // A big white cruise ship, the BLOCKWOOD STAR, sails between 부산항 국제크루즈터미널 (on Korea's east coast) and
 // Canada Place in 밴쿠버, where it ties up in Burrard Inlet right beside the five white sails. Step on the yellow pad
@@ -12150,7 +12394,37 @@ CMDS.tp = arg => {
 // the pandas munching bamboo), red pandas up in the trees, penguins on the snow by their pool, tigers, a lion pride on
 // their big rock, and the savanna with elephants, giraffes and zebras. There's a lotus pond with a pavilion by the
 // gate. Free to walk in. /tp 베이징동물원, /tp 판다, /zoo.
-const ZOO = {x: -52580, z: -9480};
+const ZOOS = [
+  {city: 'Beijing', k: 'beijingzoo', ko: '베이징 동물원', en: 'Beijing Zoo', al: ['북경동물원', '北京动物园', '판다', '판다관', 'panda', 'pandas'], x: -52580, z: -9480, color: B2.red_wool},
+  {city: 'Seoul', k: 'seoulzoo', ko: '서울 동물원', en: 'Seoul Zoo', x: 1820, z: -2360, color: B2.blue_wool},
+  {city: 'Tokyo', k: 'uenozoo', ko: '우에노 동물원', en: 'Ueno Zoo', al: ['tokyo zoo'], x: 58420, z: 26340, color: B2.spruce_log},
+  {city: 'Osaka', k: 'tennojizoo', ko: '덴노지 동물원', en: 'Tennoji Zoo', al: ['osaka zoo'], x: 53800, z: 36260, color: B2.red_wool},
+  {city: 'Shanghai', k: 'shanghaizoo', ko: '상하이 동물원', en: 'Shanghai Zoo', x: -45400, z: 14300, color: B2.red_wool},
+  {city: 'Vancouver', k: 'vancouverzoo', ko: '밴쿠버 동물원', en: 'Vancouver Zoo', x: 82380, z: 13880, color: B2.spruce_log},
+  {city: 'New York', k: 'centralparkzoo', ko: '센트럴 파크 동물원', en: 'Central Park Zoo', al: ['new york zoo'], x: 103640, z: 17300, color: BRICK},
+  {city: 'San Diego', k: 'sandiegozoo', ko: '샌디에이고 동물원', en: 'San Diego Zoo', x: 100310, z: 27710, color: B2.terracotta},
+  {city: 'Paris', k: 'pariszoo', ko: '파리 동물원', en: 'Paris Zoo', al: ['paris zoological park'], x: -80410, z: -4160, color: B2.sandstone},
+  {city: 'London', k: 'londonzoo', ko: '런던 동물원', en: 'London Zoo', x: -109230, z: -10200, color: BRICK},
+  {city: 'Frankfurt', k: 'frankfurtzoo', ko: '프랑크푸르트 동물원', en: 'Frankfurt Zoo', x: -92360, z: -1200, color: B2.quartz},
+  {city: 'Nairobi', k: 'nairobizoo', ko: '나이로비 동물원', en: 'Nairobi Zoo', x: -88300, z: 28180, color: B2.terracotta},
+  {city: 'Honolulu', k: 'honoluluzoo', ko: '호놀룰루 동물원', en: 'Honolulu Zoo', x: 70080, z: 24680, color: B2.sandstone}
+].map(Z => ({...Z, hu: 90, hv: 73, col(u, v, put) { zooCol(u, v, put, Z.color); }}));
+const SEOUL_ZOO = ZOOS[1];
+const seoulZooNear = (x, z, pad) => Math.abs(x - SEOUL_ZOO.x) <= SEOUL_ZOO.hu + pad && Math.abs(z - SEOUL_ZOO.z) <= SEOUL_ZOO.hv + pad;
+function buildSeoulZoo(data, ox, oz) {
+  const Z = SEOUL_ZOO;
+  if (!seoulZooNear(ox + 8, oz + 8, 22)) return;
+  for (let x = ox; x < ox + CS; x++) {
+    for (let z = oz; z < oz + CS; z++) {
+      if (!seoulZooNear(x, z, 14)) continue;
+      const base = idxOf(x - ox, 0, z - oz);
+      data.fill(AIR, base + CITY_Y + 1, base + H);
+      data[base + CITY_Y - 1] = STONE;
+      data[base + CITY_Y] = B2.smooth_stone;
+      if (seoulZooNear(x, z, 0)) Z.col(x - Z.x, z - Z.z, (h, b) => { data[base + CITY_Y + h] = b; });
+    }
+  }
+}
 const ZOO_PENS = [
   {k: 'panda', ko: '🐼 판다관 熊猫馆', en: '🐼 Panda House', u0: -86, u1: -20, v0: -64, v1: -10, mobs: [['panda', 5]]},
   {k: 'tiger', ko: '🐯 호랑이 老虎', en: '🐯 Tigers', u0: -12, u1: 34, v0: -64, v1: -28, mobs: [['tiger', 2]]},
@@ -12176,18 +12450,18 @@ function zooTree(u, v, put, tu, tv, kind) {
   for (let h = 3; h <= 7; h++) if (d <= 2.7 - Math.abs(h - 5) * .7 && !(d < .5 && h <= 4)) put(h, LEAVES);
   return d <= 2.7;
 }
-function zooCol(u, v, put) {
+function zooCol(u, v, put, trim) {
   if (v >= 67 && v <= 73 && Math.abs(u) <= 13) { // the gate: red pillars and a yellow tiled roof with turned-up eaves
-    if ((Math.abs(u) === 10 || Math.abs(u) === 4) && (v === 68 || v === 72)) for (let h = 1; h <= 8; h++) put(h, B2.red_wool);
-    if (v === 70 && Math.abs(u) > 8) { for (let h = 1; h <= 3; h++) put(h, B2.red_wool); put(4, B2.yellow_wool); }
-    if (Math.abs(u) <= 11) put(9, B2.red_wool);
+    if ((Math.abs(u) === 10 || Math.abs(u) === 4) && (v === 68 || v === 72)) for (let h = 1; h <= 8; h++) put(h, trim);
+    if (v === 70 && Math.abs(u) > 8) { for (let h = 1; h <= 3; h++) put(h, trim); put(4, B2.yellow_wool); }
+    if (Math.abs(u) <= 11) put(9, trim);
     put(10, B2.yellow_wool); if (Math.abs(u) <= 11 && v >= 68 && v <= 72) put(11, B2.yellow_wool); if (Math.abs(u) <= 9 && v >= 69 && v <= 71) put(12, B2.yellow_wool);
     if (Math.abs(u) === 13 && (v === 67 || v === 73)) put(11, B2.yellow_wool);
     if (v >= 70) return;
   }
   if (v > 70) return; // outside, in front of the gate
   // the outer wall: red with a yellow top
-  if (Math.abs(u) === 90 || Math.abs(v) === 70) { for (let h = 1; h <= 3; h++) put(h, B2.red_wool); put(4, B2.yellow_wool); return; }
+  if (Math.abs(u) === 90 || Math.abs(v) === 70) { for (let h = 1; h <= 3; h++) put(h, trim); put(4, B2.yellow_wool); return; }
   const Q = zooPen(u, v);
   if (!Q) { // the paths, with trees, and a lotus pond and a pavilion by the gate
     put(0, Math.abs(u) <= 5 || Math.abs(v + 21) <= 3 || Math.abs(v + 5) <= 3 ? ((u + v) % 2 ? B2.smooth_stone : B2.quartz) : B2.smooth_stone);
@@ -12230,25 +12504,25 @@ function zooCol(u, v, put) {
   if (Q.k === 'lion') { const r = Math.hypot(u - 64, v + 48); if (r < 9) for (let h = 1; h <= 4 - Math.floor(r / 2.4); h++) put(h, h === 4 - Math.floor(r / 2.4) && r > 6 ? SAND : B2.granite); return; } // pride rock
   if (Q.k === 'savanna') { if (pool(70, 26, 8, 6)) return; for (const [tu, tv] of [[24, -4], [44, 30], [62, 0], [80, -6]]) if (zooTree(u, v, put, tu, tv, 'acacia')) return; return; }
 }
-FLM.push({k: 'beijingzoo', al: ['베이징동물원', '북경동물원', '동물원', 'beijingzoo', 'zoo', '판다', '판다관', 'panda', 'pandas', '北京动物园'], ko: '베이징 동물원', en: 'Beijing Zoo', x: ZOO.x, z: ZOO.z, hu: 90, hv: 73, col(u, v, put) { zooCol(u, v, put); }});
+FLM.push(...ZOOS);
 // the animals: kept in their pens while you're near (the pandas hold bamboo and mostly sit munching it)
 let zooT = 0, zooSigns = null;
 function updateZoo(dt) {
-  const near = dim === 'o' && Math.abs(P.x - ZOO.x) < 160 && Math.abs(P.z - ZOO.z) < 150;
-  if (!near) { if (zooSigns) { scene.remove(zooSigns); zooSigns = null; } return; }
-  if (!zooSigns || zooSigns.lang !== lang) {
+  const ZOO = dim === 'o' && ZOOS.find(Z => Math.abs(P.x - Z.x) < 160 && Math.abs(P.z - Z.z) < 150);
+  if (!ZOO) { if (zooSigns) { scene.remove(zooSigns); zooSigns = null; } return; }
+  if (!zooSigns || zooSigns.lang !== lang || zooSigns.zoo !== ZOO) {
     if (zooSigns) scene.remove(zooSigns);
     const g = new THREE.Group(), en = lang === 'en';
     const sign = (text, bg, w, h, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: hangulTex(text, bg, 1024, 160), side: THREE.DoubleSide})); m.position.set(x, y, z); g.add(m); };
-    sign(en ? '🐼 Beijing Zoo 北京动物园' : '🐼 베이징 동물원 北京动物园', '#b71c1c', 14, 2.2, ZOO.x + .5, CITY_Y + 7.4, ZOO.z + 73.6);
+    sign(`🐼 ${en ? ZOO.en : ZOO.ko}`, '#1b5e20', 14, 2.2, ZOO.x + .5, CITY_Y + 7.4, ZOO.z + 73.6);
     for (const Q of ZOO_PENS) sign(en ? Q.en : Q.ko, '#1b5e20', 7, 1.1, ZOO.x + (Q.u0 + Q.u1) / 2 + .5, CITY_Y + 4.6, ZOO.z + Q.v1 + 1.2);
-    g.lang = lang; scene.add(g); zooSigns = g;
+    g.lang = lang; g.zoo = ZOO; scene.add(g); zooSigns = g;
   }
   if ((zooT -= dt) > 0) return;
   zooT = 1;
   for (const Q of ZOO_PENS) for (const [kind, n] of Q.mobs) {
     if (noMore.has(kind)) continue;
-    const mine = mobs.filter(m => m.zoo === Q.k && m.kind === kind);
+    const mine = mobs.filter(m => m.zoo === ZOO.k && m.kind === kind && !m.pet && !m.ridden);
     for (const m of mine) { // keep them in (and the pandas busy with their bamboo)
       const u = m.x - ZOO.x, v = m.z - ZOO.z;
       if (u < Q.u0 + 1 || u > Q.u1 || v < Q.v0 + 1 || v > Q.v1) { m.x = ZOO.x + (Q.u0 + Q.u1) / 2 + .5; m.z = ZOO.z + (Q.v0 + Q.v1) / 2 + .5; m.y = CITY_Y + 4; m.vx = m.vz = 0; }
@@ -12258,8 +12532,7 @@ function updateZoo(dt) {
     const u = Q.u0 + 2 + Math.floor(Math.random() * (Q.u1 - Q.u0 - 3)), v = Q.v0 + 2 + Math.floor(Math.random() * (Q.v1 - Q.v0 - 3)), x = ZOO.x + u, z = ZOO.z + v;
     if (!chunks.has(ck(Math.floor(x / CS), Math.floor(z / CS))) || Math.hypot(x - P.x, z - P.z) > 85) continue;
     if (getBlock(x, CITY_Y + 1, z) !== AIR || getBlock(x, CITY_Y + 2, z) !== AIR || IS_WATER[getBlock(x, CITY_Y, z)]) continue;
-    addMob(kind, x + .5, CITY_Y + 1, z + .5);
-    const m = mobs[mobs.length - 1]; m.zoo = Q.k;
+    const m = addMob(kind, x + .5, CITY_Y + 1, z + .5); m.zoo = ZOO.k;
     if (kind === 'panda') { // a stick of bamboo in its paws
       const bam = cMat('zooBam', () => new THREE.MeshLambertMaterial({color: 0x7cc242})), leaf = cMat('zooLeaf', () => new THREE.MeshLambertMaterial({color: 0x3f9a2a}));
       const s = new THREE.Mesh(boxG, bam); s.scale.set(.07, 1.1, .07); s.position.set(.18, 1, -.86); s.rotation.z = -.5; m.g.add(s);
@@ -12267,7 +12540,11 @@ function updateZoo(dt) {
     }
   }
 }
-CMDS.zoo = CMDS['동물원'] = CMDS.panda = CMDS['판다'] = () => CMDS.tp('베이징동물원');
+CMDS.zoo = CMDS['동물원'] = () => {
+  const C = cityAt(P.x, P.z);
+  return CMDS.tp((dim === 'o' && (ZOOS.find(Z => Z.city === C?.en) || (zoneAt(P.x, P.z) === 'kr' && SEOUL_ZOO)) || ZOOS[0]).k);
+};
+CMDS.panda = CMDS['판다'] = () => CMDS.tp('베이징동물원');
 function foreignAddr(z0) {
   { const fm = fmAddr() || fhAddr(); if (fm) return fm; }
   if (z0 === 'sea') return `  · 🌊 ${seaName(P.x)}`;
@@ -12290,9 +12567,9 @@ function updateZone() {
 // left, in China on the right. They keep their distance from the car in front and stop for you.
 const fTraffic = [], F_TRAFFIC_MAX = 16;
 let fTrafficT = 0;
-const F_TAXI = {jp: [4, 0], cn: [16, 11], ca: [16, 4]}; // the paint the taxis wear: black or white in Japan, yellow or green in China
+const F_TAXI = {jp: [4, 0], cn: [16, 11], ca: [16, 4], us: [16, 16], fr: [4, 0], gb: [4, 4], de: [16, 0], ke: [4, 16]};
 // a street's middle (they run every 48 blocks from the city's centre and are 6 wide) and a car's lane on it
-const fLane = (C, axis, dir) => { const left = C.c === 'jp', side = (axis === 'x' ? 1 : -1) * dir * (left ? -1 : 1); return 2.5 + side * 1.3; };
+const fLane = (C, axis, dir) => { const left = ['jp', 'gb', 'ke'].includes(C.c), side = (axis === 'x' ? 1 : -1) * dir * (left ? -1 : 1); return 2.5 + side * 1.3; };
 function spawnFTraffic(C) {
   const axis = Math.random() < .5 ? 'x' : 'z', across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z, c0 = axis === 'x' ? C.z : C.x, a0 = axis === 'x' ? C.x : C.z;
   const line = c0 + 48 * Math.round((across + (Math.random() - .5) * 200 - c0) / 48);
@@ -12618,9 +12895,15 @@ function boardTex(A) {
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 360;
   const x = cv.getContext('2d'), F = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
   x.fillStyle = '#0e1a33'; x.fillRect(0, 0, 1024, 360); x.fillStyle = '#ffd34d'; x.font = `800 48px ${F}`; x.fillText(lang === 'en' ? 'DEPARTURES' : '출발 DEPARTURES', 40, 64);
-  x.font = `600 ${AIRPORTS.length > 5 ? 26 : 38}px ${F}`;
-  AIRPORTS.filter(B => B !== A).forEach((B, i) => { x.fillStyle = '#ffffff'; x.fillText(`${flightNo(A, B)}   ${lang === 'en' ? B.short[1][0].toUpperCase() + B.short[1].slice(1) : B.short[0]}   ${fmtWon(fareOf(A, B))}   ${lang === 'en' ? 'Boarding' : '탑승중'}`, 40, 120 + i * Math.min(70, 180 / (AIRPORTS.length - 2))); });
-  x.fillStyle = '#9fd0ff'; x.font = `600 30px ${F}`; x.fillText(lang === 'en' ? 'Buy a ticket: type /flight jeju' : '항공권 구매: /flight 제주', 40, 330);
+  const destinations = flightDestinations(A), rows = Math.ceil(destinations.length / 2);
+  x.font = `600 24px ${F}`;
+  x.fillStyle = '#ffffff';
+  destinations.forEach((B, i) => {
+    const name = lang === 'en' ? B.cityEn || B.short[1][0].toUpperCase() + B.short[1].slice(1) : B.short[0];
+    const [fare, ...airlines] = routeOf(A, B);
+    x.fillText(`${name} (${B.key.toUpperCase()})   ${airlines.join(' / ')}   ${fmtWon(fare)}`, 40 + 492 * Math.floor(i / rows), 112 + 30 * (i % rows), 452);
+  });
+  x.fillStyle = '#9fd0ff'; x.font = `600 30px ${F}`; x.fillText(lang === 'en' ? 'Type /flight to see nonstop flights' : '직항편 보기: /flight', 40, 330);
   const t = new THREE.CanvasTexture(cv); t.anisotropy = 4;
   return signTex[key] = t;
 }
@@ -12637,7 +12920,10 @@ function updateApSigns(dt) {
     plane(hangulTex(`✈ ${A.ko}  ${A.en.toUpperCase()}`, '#163a6b', 1024, 96), 48, 4.5, xm, y + 10.5, A.tL + 1.03, 0);  // over the doors, facing the road
     plane(hangulTex(`✈ ${apName(A)}`, '#163a6b', 1024, 128), 30, 3.8, xm, y + 10.5, A.tA - .03, Math.PI);             // over the apron
     plane(boardTex(A), 14, 4.9, xm, y + 7, A.z0 + 190, 0);                                                              // the departures board
-    for (let cx = A.x0 + 70, i = 0; cx + 23 <= A.tx1 - 10; cx += 40, i++) plane(hangulTex(`${String.fromCharCode(65 + i)}  ${LIVERIES[i % LIVERIES.length].name}`, '#' + LIVERIES[i % LIVERIES.length].tail.toString(16).padStart(6, '0'), 512, 96), 10, 1.8, cx + 12, y + 4.6, A.z0 + 176.03, 0);
+    for (let cx = A.x0 + 70, i = 0; cx + 23 <= A.tx1 - 10; cx += 40, i++) {
+      const liv = A.carriers[i % A.carriers.length];
+      plane(hangulTex(`${String.fromCharCode(65 + i)}  ${liv.name}`, '#' + liv.tail.toString(16).padStart(6, '0'), 512, 96), 10, 1.8, cx + 12, y + 4.6, A.z0 + 176.03, 0);
+    }
     A.gates.forEach((g, i) => plane(hangulTex(`Gate ${i + 1}`, '#163a6b', 256, 96), 3, 1.1, g + 1.5, y + 9.5, A.tA + 1.05, 0));
     scene.add(grp); apSigns.set(k, grp);
   }
@@ -12646,30 +12932,61 @@ function updateApSigns(dt) {
 // a flight: buy a ticket at an airport (/flight 제주) and ride along: takeoff, climb into the clouds, then the descent to
 // the other airport, touchdown and roll-out. Getting off puts you in the arrivals hall.
 const airportByName = q => { const k = (q || '').trim().toLowerCase().replace(/\s+/g, '').replace(/(international)?airport$|국제공항$|공항$/, ''); return k ? AIRPORTS.find(A => A.short.includes(k) || A.ko.replace(/국제공항$/, '') === k) : null; };
+function chooseFlight(from, request, defaultTo) {
+  const [raw, carrier] = (request || '').trim().split(/\s+on\s+/i, 2), to = raw ? airportByName(raw) : defaultTo;
+  if (!to) return {error: `Unknown airport "${raw}". Type /flight to see where you can go`};
+  if (from === to) return {error: `You're already at ${apName(to)}`};
+  const route = routeOf(from, to);
+  if (!route) {
+    const legs = connectingFlights(from, to);
+    const directions = legs.map(A => `/flight ${A.key}`).join(' → ');
+    return {error: `No nonstop flight to ${apName(to)}.${legs.length ? ` Try ${directions}` : ' Type /flight to see your options'}`};
+  }
+  const [fare, ...codes] = route, carriers = codes.map(airlineByCode);
+  const wanted = carrier?.toLowerCase().trim();
+  const liv = wanted ? carriers.find(L => L.k.toLowerCase() === wanted || L.name.toLowerCase() === wanted) : carriers[0];
+  if (!liv) return {error: `Airlines to ${apName(to)}: ${carriers.map(L => `${L.name} (${L.k})`).join(', ')}`};
+  const distance = flightDistance(from, to);
+  return {to, fare, liv, distance, longHaul: distance >= 3900};
+}
 CMDS.flight = CMDS.ticket = CMDS['비행기'] = CMDS['항공권'] = a => {
   if (flight) return "You're already on a flight";
   const here = dim === 'o' ? airportAt(P.x, P.z, 10) : null;
   if (!here) return 'Go to an airport first: /tp incheon airport';
-  if (!(a || '').trim()) return '✈ ' + AIRPORTS.filter(B => B !== here).map(B => `${flightNo(here, B)} ${apName(B)} ${fmtWon(fareOf(here, B))}`).join(' · ') + ' — type /flight jeju';
-  const to = airportByName(a);
-  if (!to) return `There are no flights to "${a}". Type /flight to see where you can go`;
-  if (to === here) return `You're already at ${apName(here)}`;
+  if (!(a || '').trim()) return '✈ ' + flightDestinations(here).map(B => {
+    const [fare, ...codes] = routeOf(here, B);
+    return `${B.key.toUpperCase()} ${apName(B)} (${codes.join('/')}) ${fmtWon(fare)}`;
+  }).join(' · ') + ' — /flight DESTINATION on AIRLINE';
+  const {to, fare, liv, distance, longHaul, error} = chooseFlight(here, a);
+  if (error) return error;
   if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
-  if (!payFare(fareOf(here, to), `✈ ${flightNo(here, to)} → ${apName(to)}`)) return null;
-  const liv = livOf(to.liv ? to : here), g = makeAirliner(liv); scene.add(g);
-  flight = {from: here, to, t: 0, g, said: {}}; P.fly = false; held = null; $('#bExit').hidden = true; P.yaw = -Math.PI / 2 + .5; P.pitch = -.1; // facing forward, out of the left windows
+  if (!payFare(fare, `✈ ${flightNo(here, to, liv)} → ${apName(to)}`)) return null;
+  const g = makeAirliner(liv, true), size = longHaul ? 1.28 : 1;
+  g.scale.setScalar(size); scene.add(g);
+  // Scale the cruise by real airport distance; takeoff and landing keep the same pace on every route.
+  const approach = 28.5 + distance / 125;
+  flight = {from: here, to, liv, size, cruiseSpeed: longHaul ? 65 : 40, t: 0, g, said: {}, approach, forwardView: false};
+  P.fly = false; held = null; $('#bExit').hidden = true; $('#bAirView').hidden = false;
+  P.yaw = -Math.PI / 2 + .5; P.pitch = -.1; // cabin view faces forward, out of the left windows
   return null;
 };
 function flightPos(f) {
-  const t = f.t, gy = ROAD_Y + 1 + PLANE_H;
+  const t = f.t, gy = ROAD_Y + 1 + PLANE_H * f.size;
   if (t < 28.5) { const A = f.from;
     if (t < 3) return {A, x: A.rwX0 + 10, y: gy, pitch: 0};
     if (t < 15) { const s = t - 3; return {A, x: A.rwX0 + 10 + 1.5 * s * s, y: gy, pitch: 0}; }
     const s = t - 15; return {A, x: A.rwX0 + 226 + 40 * s, y: gy + s * s, pitch: .2};
   }
+  if (t < f.approach) return {A: f.from, x: f.from.rwX0 + 766 + f.cruiseSpeed * (t - 28.5), y: gy + 13.5 ** 2, pitch: 0};
   const B = f.to;
-  if (t < 46) { const s = t - 28.5; return {A: B, x: B.rwX0 - 700 + 40 * s, y: gy + 140 * (1 - s / 17.5), pitch: -.06}; }
-  const s = Math.min(8, t - 46); return {A: B, x: B.rwX0 + 40 * s - 2.5 * s * s, y: gy, pitch: 0};
+  const arrival = t - f.approach;
+  if (arrival < 17.5) return {A: B, x: B.rwX0 - 700 + 40 * arrival, y: gy + 140 * (1 - arrival / 17.5), pitch: -.06};
+  const s = Math.min(8, arrival - 17.5); return {A: B, x: B.rwX0 + 40 * s - 2.5 * s * s, y: gy, pitch: 0};
+}
+function airlinerCam(f) {
+  const p = f.g.position;
+  cam.position.set(p.x - 37 * f.size, p.y + 16 * f.size, p.z + 20 * f.size);
+  cam.lookAt(p.x + 3, p.y, p.z);
 }
 function rideFlight(dt) {
   const f = flight;
@@ -12679,21 +12996,22 @@ function rideFlight(dt) {
   P.x = p.x + 6; P.z = p.A.rwZ + .8; P.y = p.y + .4 - EYE; P.vx = P.vy = P.vz = 0; st.fallY = null;
   const say = (k, at, msg) => { if (f.t >= at && !f.said[k]) { f.said[k] = 1; toast(msg, 3000); } };
   const en = lang === 'en';
-  say('a', .3, en ? `✈ ${flightNo(f.from, f.to)} to ${apName(f.to)}. Please fasten your seatbelt` : `✈ ${flightNo(f.from, f.to)} ${apName(f.to)}행입니다. 안전벨트를 매주세요`);
+  const number = flightNo(f.from, f.to, f.liv), seconds = Math.ceil(f.approach + 27.5);
+  say('a', .3, en ? `✈ ${f.liv.name} ${number} to ${apName(f.to)} · about ${seconds} sec · ${TOUCH ? 'View' : 'C'} changes the view` : `✈ ${f.liv.name} ${number} ${apName(f.to)}행 · 약 ${seconds}초 · ${TOUCH ? 'View' : 'C'} 시점 변경`);
   say('b', 4, en ? 'Cleared for takeoff!' : '이륙합니다!');
   say('c', 18, en ? 'Climbing into the clouds…' : '구름 위로 올라가요…');
-  say('d', 31, en ? `Descending to ${apName(f.to)}` : `${apName(f.to)}에 곧 도착합니다`);
-  say('e', 46.2, en ? 'Touchdown!' : '착륙!');
+  say('d', f.approach + 2.5, en ? `Descending to ${apName(f.to)}` : `${apName(f.to)}에 곧 도착합니다`);
+  say('e', f.approach + 17.7, en ? 'Touchdown!' : '착륙!');
   if (f.t > 4 && f.t < 15 && (f.rum = (f.rum || 0) - dt) <= 0) { f.rum = .4; noise(.5, 'lowpass', 160 + f.t * 20, 1, .5); }
   // the white-out in the clouds while we go the long way round
   if (!fadeEl) { fadeEl = document.createElement('div'); fadeEl.style.cssText = 'position:fixed;inset:0;background:#fff;pointer-events:none;opacity:0;z-index:5'; document.body.append(fadeEl); }
-  fadeEl.style.opacity = f.t > 26.5 && f.t < 30.5 ? String(Math.max(0, 1 - Math.abs(f.t - 28.5) / 2)) : '0';
-  if (f.t > 56) endFlight(false);
+  fadeEl.style.opacity = String(Math.max(0, 1 - Math.abs(f.t - f.approach) / 2));
+  if (f.t > f.approach + 27.5) endFlight(false);
 }
 function endFlight(force) {
   const f = flight;
   if (!f) return;
-  flight = null; scene.remove(f.g); if (fadeEl) fadeEl.style.opacity = '0';
+  flight = null; scene.remove(f.g); $('#bAirView').hidden = true; if (fadeEl) fadeEl.style.opacity = '0';
   if (force) return;
   const [hx, hz] = f.to.hall;
   P.x = hx + .5; P.z = hz + .5; P.y = ROAD_Y + 1; P.vx = P.vy = P.vz = 0; st.fallY = null;
@@ -12723,7 +13041,7 @@ CMDS.tp = arg => {
 };
 CMDS.tpSt = CMDS.tp;
 CMDS.tp = arg => {
-  const a = (arg || '').trim(), A = /airport|공항|^icn$|^gmp$|^cju$/i.test(a) ? airportByName(a) || (/^(airport|공항)$/i.test(a) ? AIRPORTS[0] : null) : null;
+  const a = (arg || '').trim(), A = AIRPORTS.find(A => A.key === a.toLowerCase()) || (/airport|공항/i.test(a) ? airportByName(a) || (/^(airport|공항)$/i.test(a) ? AIRPORTS[0] : null) : null);
   if (A) { if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; } goTo(A.hall[0], ROAD_Y + 1, A.hall[1]); P.fly = false; return lang === 'en' ? `Whoosh! ${apName(A)}` : `${apName(A)}에 왔어요!`; }
   return CMDS.tpSt(arg);
 };
@@ -12746,9 +13064,14 @@ CMDS.tp = arg => {
   const q = (arg || '').trim().toLowerCase().replace(/\s+/g, ''), is = (...n) => n.some(a => a.toLowerCase().replace(/\s+/g, '') === q);
   const go = (x, y, z, ko, en, yaw = 0, fly = false) => { if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; } if (parkRide) parkRide = null; goTo(x + .5, y, z + .5); P.fly = fly; P.yaw = yaw; return lang === 'en' ? `Whoosh! ${en}` : `${ko}에 왔어요!`; };
   if (!q) return CMDS.tpAbroad(arg);
+  if (is('zoo', '동물원')) return CMDS.zoo();
+  if (is('safari', 'africa', '아프리카', '사파리', 'nairobi national park')) return go(-88000, NaN, 28800, '🦒 나이로비 국립공원', 'Nairobi National Park');
   const L = FLM.find(L => is(L.ko, L.en, L.k, ...(L.al || [])));
-  if (L) return go(L.x, CITY_Y + 1, L.z + L.hv + 12, L.ko, L.en);
-  const C = CITIES.find(C => is(C.ko, C.en)) || (is('일본', 'japan') && CITIES[0]) || (is('중국', 'china') && CITIES[2]) || (is('캐나다', 'canada') && CITIES[4]);
+  if (L) { const [u, v] = L.entry || [0, L.hv + 12]; return go(L.x + u, CITY_Y + 1, L.z + v, L.ko, L.en, L.yaw); }
+  const country = Object.keys(COUNTRY).find(k => {
+    const K = COUNTRY[k]; return is(K.ko, K.en, ...(K.al || []));
+  });
+  const C = CITIES.find(C => is(C.ko, C.en, ...(C.al || []))) || CITIES.find(C => C.c === country);
   if (C) return go(C.x + 3, CITY_Y + 1, C.z + (C.en === 'Beijing' ? 125 : 3), (COUNTRY[C.c].flag + ' ' + C.ko), C.en);
   { const hs = fhFind(arg); if (hs && (!findStation(q) || /(역|station|駅|站)$/i.test((arg || '').trim()))) { if (flight) endFlight(true); if (ktxRide) leaveKTX(true); return tpFH(hs); } } // a 신칸센 station
   { const fs = fmFind(arg); if (fs && (!findStation(q) || /(역|station|駅|站)$/i.test((arg || '').trim()))) { if (flight) endFlight(true); if (ktxRide) leaveKTX(true); return tpFStation(fs); } } // a station abroad
@@ -13359,15 +13682,17 @@ const PILOT_PAY = {gmp: 150000, cju: 600000, icn: 150000, pus: 450000};
 function startPilot(q) {
   const A = dim === 'o' ? airportAt(P.x, P.z, 10) : null;
   if (!A) return 'Pilots start at an airport: /tp incheon airport';
-  const B = (q && airportByName(q)) || AIRPORTS.find(b => b !== A && (A.key !== 'icn' || b.key === 'gmp')) || AIRPORTS.find(b => b !== A);
-  if (B === A) return `You're already at ${apName(A)}`;
+  const {to: B, liv, longHaul, error} = chooseFlight(A, q, flightDestinations(A)[0]);
+  if (error) return error;
   if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat();
   const pl = addPlane(A.rwX0 + 16, ROAD_Y + 1, A.rwZ, -Math.PI / 2); pl.job = true;
   for (const ch of pl.g.children) if (ch !== pl.prop) ch.visible = false; // dressed as a little airliner
   pl.prop.visible = false;
-  const jet = makeAirliner(livOf(B.liv ? B : A)); jet.scale.setScalar(.22); jet.rotation.y = Math.PI / 2; jet.position.y = .8; pl.g.add(jet);
+  const size = longHaul ? .34 : .22, jet = makeAirliner(liv);
+  jet.scale.setScalar(size); jet.rotation.y = Math.PI / 2; jet.position.y = size * PLANE_H; pl.g.add(jet);
+  if (longHaul) pl.maxSpeed = 190;
   board(pl);
-  const pay = (A.key === 'yvr' || B.key === 'yvr') ? 3000000 : (A.intl || B.intl) ? 1500000 : (A.key === 'cju' || B.key === 'cju') ? 600000 : (A.key === 'pus' || B.key === 'pus') ? 450000 : PILOT_PAY[B.key];
+  const pay = longHaul ? 3000000 : (A.intl || B.intl) ? 1500000 : (A.key === 'cju' || B.key === 'cju') ? 600000 : (A.key === 'pus' || B.key === 'pus') ? 450000 : PILOT_PAY[B.key];
   job = {kind: 'pilot', to: B, plane: pl, pay, x: (B.rwX0 + B.rwX1) / 2, z: B.rwZ, y: ROAD_Y + 1, label: lang === 'en' ? `✈ Fly to ${apName(B)} and land on its runway` : `✈ ${apName(B)}까지 비행해서 활주로에 착륙하세요`};
   toast(lang === 'en' ? `✈ Captain! Take off and fly to ${apName(B)} (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m). W speeds up, arrows steer` : `✈ 기장님! ${apName(B)}까지 비행하세요 (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m). W 가속, 방향키 조종`, 4500);
   return null;
@@ -13959,7 +14284,8 @@ function loop(now) {
     cam.position.x += (Math.random() - .5) * shake * .6; cam.position.y += (Math.random() - .5) * shake * .6;
   }
   cam.rotation.set(P.pitch, P.yaw, 0);
-  if (riding) chaseCam();
+  if (riding) planeCam();
+  else if (flight && !flight.forwardView) airlinerCam(flight);
   else if (driving) carCam();
   else if (passenger) seatCam();
   else if (dead && playing && !ghost) deadCam(dt);
