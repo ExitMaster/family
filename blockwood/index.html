@@ -324,6 +324,8 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Money</dt><dd><code>/money</code> shows your ₩. <code>/job</code> gives you a delivery, <code>/job taxi</code>, <code>/job bus</code>, <code>/job pilot</code> (at an airport), <code>/job police</code>, <code>/job fire</code>, <code>/job ktx</code> (or srt, itx, arex, subway: drive the train), <code>/buy</code> and <code>/sell</code> at a store, <code>/buy car tesla model y l</code>, <code>/pay NAME 5000</code></dd>
       <dt>KTX · SRT · ITX</dt><dd><code>/tp ktx 서울</code>, <code>/tp 수서</code> (SRT), <code>/tp 강릉</code>, <code>/tp itx 춘천</code>, <code>/tp 인천공항1터미널</code> (공항철도). 환승 gates on the platforms take you to the other lines at real transfer stations, wait on the platform and right-click the train. Each stretch is paid as it leaves; <kbd>Shift</kbd> gets off at a station</dd>
       <dt>Express bus</dt><dd>At the 고속버스터미널 (<code>/tp 고속터미널</code>), <code>/고속버스 부산</code> buys a ticket down 경부고속도로</dd>
+      <dt>Hi-Pass</dt><dd>City toll plazas charge ₩1,000. Drive through the blue lane to pay automatically, or slow to a crawl in a regular lane. <code>/tp hipass daejeon</code> takes you to Daejeon. <code>/hipass cities</code> lists the plazas.</dd>
+      <dt>Island ferries</dt><dd>Go to Mukho Port (<code>/tp mukho port</code>) and type <code>/ferry ulleungdo</code> or <code>/ferry dokdo</code>.</dd>
       <dt>Airport</dt><dd><code>/tp incheon airport</code>, then <code>/flight jeju</code> (or 김포) buys a ticket and flies you there</dd>
       <dt>Subway</dt><dd>Take the stairs down from the street (or type <code>/subway</code>), wait on the platform and right-click the train to get on. <kbd>W</kbd>/<kbd>S</kbd> walk inside, <kbd>Shift</kbd> gets off at a station</dd>
       <dt>Airplane</dt><dd>Place it, right click to get in. <kbd>W</kbd>/<kbd>S</kbd> speed up and slow down, arrow keys steer (<kbd>↑</kbd> climb, <kbd>↓</kbd> dive, <kbd>←</kbd><kbd>→</kbd> turn), <kbd>C</kbd> changes the view, <kbd>V</kbd> autopilots to the nearest villager's house, <kbd>Shift</kbd> to get out</dd>
@@ -1072,8 +1074,11 @@ function genData(cx, cz) {
   buildRoads(cx, cz, d);
   const dokdo = dokdoNear(ox + CS / 2, oz + CS / 2, CS / 2);
   if (dokdo) buildDokdo(ox, oz, put);
+  const ulleungdo = ulleungdoNear(ox + CS / 2, oz + CS / 2, CS / 2);
+  if (ulleungdo) buildUlleungdo(ox, oz, put);
+  buildMainlandFerryPier(ox, oz, put);
   if (zoneAt(ox + 8, oz + 8) === 'kr') buildSeoulZoo(d, ox, oz);
-  if (!dokdo && !seoulZooNear(ox + 8, oz + 8, 48) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
+  if (!dokdo && !ulleungdo && !seoulZooNear(ox + 8, oz + 8, 48) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
   const e = edits.get(ck(cx, cz));
   if (e) for (const [i, b] of e) d[i] = IS_LAVA[b] ? AIR : b;
   return d;
@@ -7384,6 +7389,7 @@ function driveCar(dt) {
     if (Math.abs(c.speed) > 4) { noise(.3, 'lowpass', 350, 1, .9); shake = Math.min(1, Math.abs(c.speed) / 25); }
     c.speed *= -.3;
   }
+  checkHighwayToll(c, x0, z0);
   carFall(c, dt);
   // bump into mobs: they get knocked aside (and hurt if you're going fast)
   if (Math.abs(c.speed) > 3) for (const m of mobs.slice()) {
@@ -7656,12 +7662,63 @@ function roadH(axis, line, a) { return axis === 'z' && a >= 1196 && a <= 1316 &&
 const HW_G = 512, HW_O = 104, HW_Y = ROAD_Y + 8, HW_W = 9;
 const nearHwy = v => HW_G * Math.floor((v - HW_O + HW_G / 2) / HW_G) + HW_O;
 const HWY_NAME = {x: ['올림픽대로', '잠실 →', '← 김포'], z: ['경부고속도로', '부산 ↓', '↑ 서울']};
+const HIGHWAY_TOLLS = [
+  {axis: 'z', x: HW_O, z: HW_O + 128, name: '서울', en: 'Seoul'},
+  {axis: 'z', x: HW_O + 64 * HW_G, z: HW_O + 60 * HW_G + 128, name: '부산', en: 'Busan'}
+];
+const HIGHWAY_TOLL_FARE = 1000;
+const hiPassStripe = w => w === -2 || w === 2;
+const tollLine = T => T.axis === 'x' ? T.z : T.x;
+const tollGate = T => T.axis === 'x' ? T.x : T.z;
+const HI_PASS_KEY = 'blockwood.hipass.enabled';
+let hiPassEnabled = true;
+try { hiPassEnabled = localStorage.getItem(HI_PASS_KEY) !== 'off'; } catch (e) {}
+CMDS.hipass = CMDS['hi-pass'] = CMDS['하이패스'] = arg => {
+  const q = (arg || '').trim().toLowerCase(), en = lang === 'en';
+  if (q === 'cities' || q === '도시') return `🚙 ${HIGHWAY_TOLLS.map(T => en ? T.en : T.name).join(' · ')} — /tp hipass ${en ? 'CITY' : '도시명'}`;
+  if (q && q !== 'on' && q !== 'off') return '/hipass on · /hipass off · /hipass cities';
+  if (q) {
+    hiPassEnabled = q === 'on';
+    try { localStorage.setItem(HI_PASS_KEY, q); } catch (e) {}
+  }
+  const status = hiPassEnabled ? (en ? 'on' : '켜짐') : (en ? 'off' : '꺼짐');
+  return `${en ? 'Hi-Pass' : '하이패스'} ${status} · ${fmtWon(HIGHWAY_TOLL_FARE)} · /tp hipass`;
+};
+function checkHighwayToll(c, x0, z0) {
+  if (dim !== 'o' || Math.abs(c.y - (HW_Y + 1)) > .65) return;
+  if (c.paidToll && Math.max(Math.abs(c.z - c.paidToll.z), Math.abs(c.x - c.paidToll.x)) > 18) c.paidToll = null;
+  for (const T of HIGHWAY_TOLLS) {
+    if (c.paidToll === T) continue;
+    const along0 = T.axis === 'x' ? x0 : z0, along = T.axis === 'x' ? c.x : c.z, gate = tollGate(T) + .5;
+    if ((along0 < gate) === (along < gate)) continue;
+    const across0 = T.axis === 'x' ? z0 : x0, across = T.axis === 'x' ? c.z : c.x;
+    const w = Math.floor(across0 + (across - across0) * (gate - along0) / (along - along0)) - tollLine(T);
+    if (w === 0 || Math.abs(w) >= HW_W) continue;
+    collectHighwayToll(c, T, w, x0, z0);
+    return;
+  }
+}
+function collectHighwayToll(c, T, w, x0, z0) {
+  const blue = hiPassStripe(w) || w === -1 || w === 1, en = lang === 'en';
+  const what = `${en ? T.en : T.name} ${blue ? (en ? 'Hi-Pass' : '하이패스') : (en ? 'toll' : '통행료')}`;
+  const blocked = blue && !hiPassEnabled ? (en ? 'Turn on Hi-Pass with /hipass on, or use a regular lane' : '/hipass on으로 하이패스를 켜거나 일반차로를 이용하세요') :
+    !blue && Math.abs(c.speed) > 2.5 ? (en ? 'Slow to a crawl to pay in this lane' : '일반차로에서는 서행하세요') : null;
+  if (!blocked && won >= HIGHWAY_TOLL_FARE) {
+    payFare(HIGHWAY_TOLL_FARE, what); c.paidToll = T; return;
+  }
+  c.x = x0; c.z = z0; c.speed = 0;
+  const now = performance.now();
+  if ((c.tollNotice || 0) > now) return;
+  c.tollNotice = now + 2500;
+  if (blocked) toast(blocked, 2500); else payFare(HIGHWAY_TOLL_FARE, what);
+}
 function buildHighways(cx, cz, inC, set, at, fillUnder) {
   const ox = cx * CS, oz = cz * CS;
   for (const axis of ['x', 'z']) {
     const lo = axis === 'x' ? oz : ox, alo = axis === 'x' ? ox : oz;
     const L = nearHwy(lo + CS / 2);
     if (Math.abs(L - (lo + CS / 2)) > CS / 2 + 14) continue;
+    const toll = HIGHWAY_TOLLS.find(T => T.axis === axis && tollLine(T) === L && Math.abs(tollGate(T) - (alo + CS / 2)) <= 18 + CS / 2);
     for (let a = alo; a < alo + CS; a++) for (let w = -13; w <= 13; w++) {
       const x = axis === 'x' ? a : L + w, z = axis === 'x' ? L + w : a;
       if (!inC(x, z)) continue;
@@ -7675,7 +7732,8 @@ function buildHighways(cx, cz, inC, set, at, fillUnder) {
         }
         const merge = Math.abs(w) === HW_W && ((dE >= 16 && dE <= 26) || (dW >= 16 && dW <= 26)); // gaps for the ramps
         const lane = (Math.abs(w) === 3 || Math.abs(w) === 6) && ((a % 8) + 8) % 8 < 4;
-        set(x, HW_Y, z, Math.abs(w) === HW_W && !merge ? B2.smooth_stone : Math.abs(w) === 8 ? B2.road_white : Math.abs(w) === 1 ? B2.road_yellow : w === 0 ? B2.smooth_stone : lane ? B2.road_white : B2.asphalt);
+        const blue = toll && Math.abs(a - tollGate(toll)) <= 18 && hiPassStripe(w);
+        set(x, HW_Y, z, blue ? B2.blue_wool : Math.abs(w) === HW_W && !merge ? B2.smooth_stone : Math.abs(w) === 8 ? B2.road_white : Math.abs(w) === 1 ? B2.road_yellow : w === 0 ? B2.smooth_stone : lane ? B2.road_white : B2.asphalt);
         set(x, HW_Y - 1, z, B2.smooth_stone);
         for (let y = HW_Y + 1; y <= HW_Y + 6; y++) set(x, y, z, AIR);
         if ((w === 0 || Math.abs(w) === HW_W) && !merge) set(x, HW_Y + 1, z, B2.smooth_stone); // median and side barriers
@@ -7706,15 +7764,15 @@ const onHighway = (x, z, pad) => Math.abs(z - nearHwy(z)) <= HW_W + 4 + pad || M
 // the green overhead signs (a mesh with Hangul on each gantry near you)
 const hwySigns = new Map();
 let hwyT = 0;
-function hwyTex(name, dir) {
+function hwyTex(name, dir, bg = '#0b7a3e') {
   name = tr(name); dir = tr(dir);
-  const key = 'hw' + name + dir;
+  const key = 'hw' + bg + name + dir;
   if (signTex[key]) return signTex[key];
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 180;
   const x = cv.getContext('2d'), F = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic","Nanum Gothic",sans-serif';
-  x.fillStyle = '#0b7a3e'; x.fillRect(0, 0, 512, 180); x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 168);
+  x.fillStyle = bg; x.fillRect(0, 0, 512, 180); x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 168);
   x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = `700 64px ${F}`; x.fillText(name, 256, 62); x.font = `700 52px ${F}`; x.fillText(dir, 256, 132);
+  x.font = `700 64px ${F}`; x.fillText(name, 256, 62, 458); x.font = `700 52px ${F}`; x.fillText(dir, 256, 132, 458);
   const t = new THREE.CanvasTexture(cv); t.anisotropy = 4;
   return signTex[key] = t;
 }
@@ -7729,8 +7787,16 @@ function updateHwySigns(dt) {
       const k = axis + L + '_' + a; want.add(k);
       if (hwySigns.has(k)) continue;
       const grp = new THREE.Group(), [nm, d1, d2] = HWY_NAME[axis];
-      for (const [w, dirTxt, rot] of [[4.5, d1, axis === 'x' ? -Math.PI / 2 : Math.PI], [-4.5, d2, axis === 'x' ? Math.PI / 2 : 0]]) {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(7.5, 2.6), new THREE.MeshBasicMaterial({map: hwyTex(nm, dirTxt)}));
+      const toll = HIGHWAY_TOLLS.find(T => T.axis === axis && tollLine(T) === L && tollGate(T) === a);
+      const plusRot = axis === 'x' ? -Math.PI / 2 : Math.PI, minusRot = axis === 'x' ? Math.PI / 2 : 0;
+      const side = axis === 'x' ? 1 : -1, label = toll && (lang === 'en' ? toll.en : toll.name);
+      const regular = lang === 'en' ? 'REGULAR · SLOW ↓' : '일반차로 · 서행 ↓';
+      const signs = toll ? [
+        [2 * side, '하이패스 HI-PASS', '₩1,000 ↓', plusRot, '#144db3', 3.5], [-2 * side, '하이패스 HI-PASS', '₩1,000 ↓', minusRot, '#144db3', 3.5],
+        [6 * side, label, regular, plusRot, '#34383e', 4.2], [-6 * side, label, regular, minusRot, '#34383e', 4.2]
+      ] : [[4.5, nm, d1, plusRot, undefined, 7.5], [-4.5, nm, d2, minusRot, undefined, 7.5]];
+      for (const [w, name, dirTxt, rot, bg, width] of signs) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(width, 2.6), new THREE.MeshBasicMaterial({map: hwyTex(name, dirTxt, bg)}));
         const x = axis === 'x' ? a + .5 + (rot < 0 ? -.6 : .6) : L + w + .5, z = axis === 'x' ? L + w + .5 : a + .5 + (rot === Math.PI ? -.6 : .6);
         m.position.set(x, HW_Y + 5.6, z); m.rotation.y = rot; grp.add(m);
       }
@@ -11691,6 +11757,154 @@ function buildDokdo(ox, oz, put) {
   }
 }
 
+/* ---------- Ulleungdo ---------- */
+const ULLEUNGDO = {x: 45880, z: -14800, harborY: WATER + 3, peakY: WATER + 101};
+const ulleungdoNear = (x, z, pad = 0) => Math.abs(x - ULLEUNGDO.x) <= 200 + pad && Math.abs(z - ULLEUNGDO.z) <= 178 + pad;
+function buildUlleungdo(ox, oz, put) {
+  const {x, z, harborY, peakY} = ULLEUNGDO;
+  for (let dx = 0; dx < CS; dx++) for (let dz = 0; dz < CS; dz++) {
+    const u = ox + dx - x, v = oz + dz - z, au = Math.abs(u);
+    const angle = Math.atan2(v, u), r = Math.hypot(u / 176, v / 147) + .06 * Math.sin(angle * 5) + .035 * Math.cos(angle * 9);
+    const quay = au <= 30 && v >= 111 && v <= 139;
+    const pier = au <= 6 && v > 139 && v <= 169;
+    const trail = au <= 3 && v >= 0 && v < 111;
+    const summit = au <= 8 && Math.abs(v) <= 8;
+    if (r >= 1 && !quay && !pier) continue;
+    const slope = WATER + 1 + Math.floor(100 * Math.max(0, 1 - r) ** .58);
+    const top = quay || pier ? harborY : summit ? peakY : trail ? harborY + Math.floor((111 - v) * (peakY - harborY) / 103) : slope;
+    const surface = quay || pier || summit ? B2.smooth_stone : trail ? SBRICK : top > WATER + 8 ? GRASS : B2.andesite;
+    for (let y = WATER - 14; y < top; y++) put(dx, y, dz, y === top - 1 && surface === GRASS ? DIRT : y % 6 < 2 ? B2.andesite : STONE);
+    put(dx, top, dz, surface);
+    if (pier && au === 6 && (v === 150 || v === 164)) put(dx, top + 1, dz, B2.iron_block);
+    if (summit && (au === 8 || Math.abs(v) === 8) && au > 3) put(dx, top + 1, dz, B2.smooth_stone);
+    if (!quay) continue;
+    const doorX = au - 18, row = v < 125 ? 118 : 132, wallZ = Math.abs(v - row);
+    if (Math.abs(doorX) > 5 || wallZ > 4) continue;
+    const wall = Math.abs(doorX) === 5 || wallZ === 4;
+    for (let h = 1; h <= 4; h++) {
+      if (wall && !(Math.abs(doorX) <= 1 && v === row + 4 && h <= 2)) put(dx, top + h, dz, h === 2 && wallZ === 4 && Math.abs(doorX) === 3 ? GLASS : B2.quartz);
+    }
+    put(dx, top + 5, dz, row === 118 ? B2.blue_wool : B2.red_wool);
+    if (Math.abs(doorX) <= 3 && wallZ <= 3) put(dx, top + 6, dz, row === 118 ? B2.blue_wool : B2.red_wool);
+  }
+}
+
+/* ---------- island ferries ---------- */
+const MUKHO_Z = -15320, MUKHO_SHORE = Math.round(coastE(MUKHO_Z));
+const FERRY_CHANNEL = -14240, FERRY_WAIT = 3;
+const FERRY_PORTS = [
+  {key: 'mukho', city: '묵호', cityEn: 'Mukho', ko: '묵호항', en: 'Mukho Port', aliases: ['동해', 'Donghae'],
+    x: MUKHO_SHORE + 45, z: MUKHO_Z, y: WATER + 3, yaw: -Math.PI / 2, berth: [MUKHO_SHORE + 69, MUKHO_Z], out: [MUKHO_SHORE + 560, MUKHO_Z]},
+  {key: 'ulleungdo', city: '울릉도', cityEn: 'Ulleungdo', ko: '도동항', en: 'Dodong Harbor', aliases: ['도동', 'Dodong', 'Ulleung'],
+    x: ULLEUNGDO.x, z: ULLEUNGDO.z + 163, y: ULLEUNGDO.harborY, yaw: Math.PI,
+    berth: [ULLEUNGDO.x, ULLEUNGDO.z + 188], out: [ULLEUNGDO.x, ULLEUNGDO.z + 265]},
+  {key: 'dokdo', city: '독도', cityEn: 'Dokdo', ko: '독도 동도 선착장', en: 'Dokdo Dongdo Pier', aliases: ['동도', 'Dongdo'],
+    x: DOKDO.x + DOKDO_ISLETS[0].x, z: DOKDO.z + 35, y: DOKDO.pierY, yaw: Math.PI,
+    berth: [DOKDO.x + DOKDO_ISLETS[0].x, DOKDO.z + 59], out: [DOKDO.x + DOKDO_ISLETS[0].x, DOKDO.z + 100]}
+];
+function buildMainlandFerryPier(ox, oz, put) {
+  const A = FERRY_PORTS[0];
+  if (Math.abs(oz + CS / 2 - A.z) > 13 || ox + CS <= MUKHO_SHORE - 28 || ox > A.x + 6) return;
+  for (let x = Math.max(ox, MUKHO_SHORE - 28); x < Math.min(ox + CS, A.x + 7); x++) {
+    for (let z = Math.max(oz, A.z - 5); z < Math.min(oz + CS, A.z + 6); z++) {
+      for (let y = WATER - 14; y < A.y; y++) put(x - ox, y, z - oz, STONE);
+      put(x - ox, A.y, z - oz, B2.smooth_stone);
+      for (let h = 1; h <= 9; h++) put(x - ox, A.y + h, z - oz, AIR);
+      if (Math.abs(z - A.z) === 5 && (x - MUKHO_SHORE) % 12 === 0) put(x - ox, A.y + 1, z - oz, B2.iron_block);
+    }
+  }
+}
+function islandFerryPort() {
+  return dim === 'o' ? FERRY_PORTS.find(A => Math.hypot(P.x - A.x, P.z - A.z) <= 22 && Math.abs(P.y - A.y - 1) < 3) : null;
+}
+const ferryFare = (A, B) => A.key === 'mukho' || B.key === 'mukho' ? 12000 : 7000;
+function ferryLegs(A, B) {
+  const points = [A.berth, A.out, [A.out[0], FERRY_CHANNEL], [B.out[0], FERRY_CHANNEL], B.out, B.berth];
+  return points.slice(0, -1).map(([x, z], i) => {
+    const dx = points[i + 1][0] - x, dz = points[i + 1][1] - z;
+    return {x, z, dx, dz, length: Math.hypot(dx, dz), yaw: vAng([dx, dz])};
+  });
+}
+function makeIslandFerry() {
+  const g = new THREE.Group();
+  const white = cMat('ferryWhite', () => new THREE.MeshLambertMaterial({color: 0xf7f5ee}));
+  const blue = cMat('ferryBlue', () => new THREE.MeshLambertMaterial({color: 0x176c9e}));
+  const glass = cMat('ferryGlass', () => new THREE.MeshLambertMaterial({color: 0x214563}));
+  const orange = cMat('ferryOrange', () => new THREE.MeshLambertMaterial({color: 0xeb6e22}));
+  const box = (mat, sx, sy, sz, x, y, z, yaw = 0) => {
+    const m = new THREE.Mesh(boxG, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.y = yaw; g.add(m);
+  };
+  for (const side of [-2.5, 2.5]) { box(blue, 18, 2.5, 2.8, -1, .3, side); box(blue, 2.7, 2.5, 2.7, 8, .3, side, Math.PI / 4); }
+  box(white, 18.5, 1.8, 8.2, -1, 2.4, 0);
+  box(blue, 19.5, .25, 8.25, -1, 3.15, 0);
+  box(white, 11, 2.4, 6.5, -2, 4.4, 0);
+  box(glass, 11.05, .8, 6.55, -2, 4.65, 0);
+  box(white, 11.5, .25, 6.8, -2, 5.65, 0);
+  box(orange, 2.6, .6, 1, -6, 5.95, 2.25);
+  box(orange, 2.6, .6, 1, -6, 5.95, -2.25);
+  box(white, .2, 2.4, .2, 1.5, 6.6, 0);
+  return g;
+}
+const ferryDocks = new Map();
+function updateFerryDocks() {
+  for (const A of FERRY_PORTS) {
+    const near = dim === 'o' && Math.hypot(P.x - A.x, P.z - A.z) < 150, old = ferryDocks.get(A);
+    if (old && (!near || old.lang !== lang)) { scene.remove(old.group); ferryDocks.delete(A); }
+    if (!near) continue;
+    if (!ferryDocks.has(A)) {
+      const group = new THREE.Group(), boat = makeIslandFerry();
+      boat.position.set(A.berth[0], WATER + 1, A.berth[1]);
+      boat.rotation.y = A.key === 'mukho' ? 0 : -Math.PI / 2;
+      const mainland = A.key === 'mukho', signX = A.x + (mainland ? -9 : 3.25), signZ = A.z + (mainland ? 3.5 : -7);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.3), new THREE.MeshBasicMaterial({map: hangulTex(`${lang === 'en' ? A.en : A.ko} · /ferry`, '#153d67'), side: THREE.DoubleSide}));
+      m.position.set(signX, A.y + 3.5, signZ);
+      if (mainland) m.rotation.y = Math.PI / 2;
+      const pole = new THREE.Mesh(boxG, cMat('fmPole', () => new THREE.MeshLambertMaterial({color: 0x555a60})));
+      pole.scale.set(.2, 2.7, .2); pole.position.set(signX, A.y + 2.1, signZ);
+      group.add(m, pole, boat); scene.add(group); ferryDocks.set(A, {group, boat, lang});
+    }
+    ferryDocks.get(A).boat.visible = !(voyage?.ferry && (voyage.A === A || voyage.B === A));
+  }
+}
+CMDS.ferry = CMDS['여객선'] = arg => {
+  const en = lang === 'en';
+  if (voyage || flight || coach || driving || riding || passenger || subRide || fRide || fhRide || ktxRide || ski || mount || dead || (job && job.kind === 'train')) return en ? 'Get off your current ride before boarding' : '타고 있는 탈것에서 먼저 내려요';
+  const A = islandFerryPort();
+  if (!A) return en ? 'Board at a ferry pier: /tp mukho port, /tp dodong, or /tp dokdo' : '선착장에서 타세요: /tp 묵호항, /tp 도동항, /tp 독도';
+  const q = (arg || '').trim().toLowerCase().replace(/\s+/g, ''), choices = FERRY_PORTS.filter(B => B !== A);
+  if (!q) return `⛴️ ${choices.map(B => `${en ? B.cityEn : B.city} ${fmtWon(ferryFare(A, B))}`).join(' · ')} — /ferry ${choices[0].city}`;
+  const B = choices.find(B => [B.key, B.city, B.cityEn, B.ko, B.en, ...B.aliases].some(n => n.toLowerCase().replace(/\s+/g, '') === q));
+  if (!B) return en ? 'Type /ferry for departures from this pier' : '출항편을 보려면 /ferry를 입력하세요';
+  if (!payFare(ferryFare(A, B), en ? `Ferry to ${B.cityEn}` : `${B.city}행 여객선`)) return null;
+  const legs = ferryLegs(A, B), distance = legs.reduce((sum, leg) => sum + leg.length, 0), g = makeIslandFerry(); scene.add(g);
+  voyage = {ferry: true, A, B, t: 0, g, legs, duration: FERRY_WAIT + distance / 65, ry: legs[0].yaw};
+  P.fly = false; P.yaw = legs[0].yaw - Math.PI / 2; P.pitch = -.05; held = null;
+  $('#bExit').hidden = false;
+  rideIslandFerry(voyage, 0);
+  return null;
+};
+function rideIslandFerry(V, dt) {
+  V.t += dt;
+  if (V.t >= V.duration) { endVoyage(false); return; }
+  let at = Math.max(0, V.t - FERRY_WAIT) * 65, leg = V.legs[0];
+  for (const next of V.legs) {
+    leg = next;
+    if (at <= leg.length) break;
+    at -= leg.length;
+  }
+  const u = at / leg.length, x = leg.x + leg.dx * u, z = leg.z + leg.dz * u, y = WATER + 1 + Math.sin(V.t * 1.8) * .12;
+  V.g.position.set(x, y, z); V.g.rotation.y = leg.yaw;
+  P.yaw += wrapA(leg.yaw - V.ry); V.ry = leg.yaw;
+  const seat = linerAt({x, z, ry: leg.yaw}, 7, 0);
+  P.x = seat.x; P.y = y + 3.3; P.z = seat.z; P.vx = P.vy = P.vz = 0; st.fallY = null;
+}
+function arriveIslandFerry(V) {
+  const arrived = V.t >= V.duration, A = arrived ? V.B : V.A;
+  P.x = A.x + .5; P.y = A.y + 1; P.z = A.z + .5; P.yaw = A.yaw + Math.PI; P.pitch = 0;
+  P.vx = P.vy = P.vz = 0; st.fallY = null;
+  toast(arrived ? (lang === 'en' ? `⛴️ Arrived at ${A.en}` : `⛴️ ${A.ko}에 도착했어요`) : (lang === 'en' ? 'You got off before the ferry left' : '출항 전에 내렸어요'), 2500);
+}
+
 /* ---------- new cities and landmarks ---------- */
 function theaterColumn(u, v, put, wall, trim, roof) {
   const a = Math.abs(u);
@@ -11932,6 +12146,7 @@ const linerAt = (ps, lx, lz) => ({x: ps.x + lx * Math.cos(ps.ry) + lz * Math.sin
 let voyage = null, voyCool = null;
 const portShips = new Map(), portSigns = new Map();
 function updatePorts(dt) {
+  updateFerryDocks();
   for (const Pt of VPORTS) {
     const near = dim === 'o' && Math.hypot(P.x - Pt.x, P.z - Pt.z) < 700;
     let g = portShips.get(Pt.k);
@@ -11970,6 +12185,7 @@ function endVoyage(force) {
   const V = voyage;
   if (!V) return;
   voyage = null; scene.remove(V.g); if (fadeEl) fadeEl.style.opacity = '0';
+  if (V.ferry) { $('#bExit').hidden = true; if (!force) arriveIslandFerry(V); return; }
   if (force) return;
   const Pt = V.t > VOY_DW + VOY_GO ? V.B : V.A;
   voyCool = Pt;
@@ -11979,12 +12195,13 @@ function endVoyage(force) {
 }
 function leaveVoyage() {
   if (!voyage) return;
-  if (voyage.t < VOY_DW - 1) { endVoyage(false); return; }
+  if (voyage.t < (voyage.ferry ? FERRY_WAIT : VOY_DW - 1)) { endVoyage(false); return; }
   toast(lang === 'en' ? "We're at sea! You can get off when we reach the port" : '배가 바다 위에 있어요. 항구에 도착하면 내려요', 2000);
 }
 function rideVoyage(dt) {
   const V = voyage, en = lang === 'en';
   if (dim !== 'o') { endVoyage(true); return; }
+  if (V.ferry) { rideIslandFerry(V, dt); return; }
   V.t += dt;
   if (V.t > VOY_T) { endVoyage(false); return; }
   const ps = linerPose(V.A, V.B, V.t), bob = Math.sin(V.t * .8) * .12;
@@ -12030,7 +12247,10 @@ function rideVoyage(dt) {
   if (!(ts > 0 && ts < VOY_SEA)) fadeEl.style.background = '#fff';
 }
 function voyAddr() {
+  if (voyage?.ferry) return `  · ⛴️ ${lang === 'en' ? `Ferry to ${voyage.B.cityEn}` : `${voyage.B.city}행 여객선`}`;
   if (voyage) return `  · 🚢 ${lang === 'en' ? `BLOCKWOOD STAR to ${voyage.B.cityEn}` : `블록우드 스타 ${voyage.B.city}행`}`;
+  const ferryPort = islandFerryPort();
+  if (ferryPort) return `  · ⛴️ ${lang === 'en' ? ferryPort.en : ferryPort.ko}`;
   const Pt = VPORTS.find(Pt => P.x >= Pt.pier[0] - 4 && P.x <= Pt.pier[1] + 4 && P.z >= Pt.pier[2] - 4 && P.z <= Pt.pier[3] + 4);
   return Pt ? `  · 🚢 ${lang === 'en' ? Pt.en : Pt.ko}` : null;
 }
@@ -12588,6 +12808,10 @@ CMDS.zoo = CMDS['동물원'] = () => {
 };
 CMDS.panda = CMDS['판다'] = () => CMDS.tp('베이징동물원');
 function foreignAddr(z0) {
+  if (ulleungdoNear(P.x, P.z)) {
+    const U = ULLEUNGDO, summit = Math.hypot(P.x - U.x, P.z - U.z) < 25, harbor = P.z > U.z + 110;
+    return `  · 🏝 ${lang === 'en' ? 'Ulleungdo' : '울릉도'}${summit ? (lang === 'en' ? ' · Seonginbong' : ' · 성인봉') : harbor ? (lang === 'en' ? ' · Dodong Harbor' : ' · 도동항') : ''}`;
+  }
   if (dokdoNear(P.x, P.z, 10)) {
     const east = P.x >= DOKDO.x;
     return `  · 🏝 ${lang === 'en' ? (east ? 'Dokdo · Dongdo' : 'Dokdo · Seodo') : (east ? '독도 · 동도' : '독도 · 서도')}`;
@@ -13110,6 +13334,27 @@ CMDS.tp = arg => {
   const q = (arg || '').trim().toLowerCase().replace(/\s+/g, ''), is = (...n) => n.some(a => a.toLowerCase().replace(/\s+/g, '') === q);
   const go = (x, y, z, ko, en, yaw = 0, fly = false) => { if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; } if (parkRide) parkRide = null; goTo(x + .5, y, z + .5); P.fly = fly; P.yaw = yaw; return lang === 'en' ? `Whoosh! ${en}` : `${ko}에 왔어요!`; };
   if (!q) return CMDS.tpAbroad(arg);
+  if (is('mukho', 'mukho port', 'mukho harbor', '묵호', '묵호항')) {
+    if (dim !== 'o') switchDim('o');
+    const A = FERRY_PORTS[0]; P.pitch = 0;
+    return go(A.x, A.y + 1, A.z, A.ko, A.en, A.yaw);
+  }
+  if (is('ulleungdo', 'ulleung', '울릉도', 'dodong', 'dodong harbor', '도동항', 'seonginbong', '성인봉')) {
+    if (dim !== 'o') switchDim('o');
+    const U = ULLEUNGDO;
+    P.pitch = .16;
+    if (is('seonginbong', '성인봉')) return go(U.x, U.peakY + 1, U.z, '울릉도 성인봉', 'Ulleungdo · Seonginbong', Math.PI);
+    return go(U.x, U.harborY + 1, U.z + 163, '울릉도 도동항', 'Ulleungdo · Dodong Harbor');
+  }
+  if (/^(?:hi-?pass|하이패스)|(?:toll(?:plaza)?|요금소)$/.test(q)) {
+    const city = q.replace(/^(?:hi-?pass|하이패스)/, '').replace(/(?:toll(?:plaza)?|요금소)$/, '');
+    const T = city ? HIGHWAY_TOLLS.find(T => [T.name, T.en, ...(T.aliases || [])].some(n => n.toLowerCase().replace(/\s+/g, '') === city)) : HIGHWAY_TOLLS[0];
+    if (!T) return lang === 'en' ? 'No toll plaza by that name. Type /hipass cities' : '그 이름의 요금소가 없어요. /hipass cities로 찾아보세요';
+    if (dim !== 'o') switchDim('o');
+    P.pitch = 0;
+    return T.axis === 'x' ? go(T.x - 22, HW_Y + 1, T.z + 2, `${T.name} 요금소`, `${T.en} Toll Plaza`, -Math.PI / 2) :
+      go(T.x - 2, HW_Y + 1, T.z - 22, `${T.name} 요금소`, `${T.en} Toll Plaza`, Math.PI);
+  }
   if (is('dokdo', '독도', 'dongdo', '동도', 'dokdo lighthouse', '독도등대', 'seodo', '서도')) {
     if (dim !== 'o') switchDim('o');
     const D = DOKDO, east = DOKDO_ISLETS[0], west = DOKDO_ISLETS[1];
@@ -14188,6 +14433,31 @@ function gotTaxiEnd(v) {
 // express coach down 경부고속도로 with the traffic, then arrive in that city by its KTX station.
 const COACH_DEST = [['천안', 'Cheonan', 2, 9800], ['대전', 'Daejeon', 4, 15600], ['대구', 'Daegu', 6, 27300], ['경주', 'Gyeongju', 7, 30900], ['울산', 'Ulsan', 8, 32500], ['부산', 'Busan', 9, 34200],
   ['광주', 'Gwangju', 7, 25100, 2], ['목포', 'Mokpo', 9, 30800, 2]]; // name, English, station, fare, line (KTX 경부선, or 2 for the 호남선)
+// Put each city plaza on the parallel highway beside its station. Cities shared by multiple lines get one plaza.
+function addCityToll(name, en, x, z, aliases = []) {
+  const offset = HW_O + 128;
+  HIGHWAY_TOLLS.push({axis: 'x', x: offset + HW_G * Math.round((x - offset) / HW_G), z: nearHwy(z), name, en, aliases});
+}
+for (const [name, en, stop, , line] of COACH_DEST) {
+  if (name === '부산') continue; // use the plaza in Busan proper
+  const L = HSR[line || 0];
+  const aliases = L.st[stop].slice(0, 2).filter(n => n !== name && n !== en);
+  if (name === '천안') aliases.push('Asan', '아산');
+  addCityToll(name, en, hsrPos(L, stop), L.z, aliases);
+}
+for (const [line, stops] of [
+  [0, [1, 3, 5]], [1, [1, 2]], [2, [4, 5, 6, 8]], [4, [3, 4, 5, 6, 7, 8, 9]], [5, [4, 5, 6, 7, 9]]
+]) {
+  const L = HSR[line];
+  for (const stop of stops) {
+    const [name, en] = L.st[stop];
+    addCityToll(name, en, hsrPos(L, stop), L.z);
+  }
+}
+for (const [key, name, en] of [['icn', '인천', 'Incheon'], ['gmp', '김포', 'Gimpo'], ['cju', '제주', 'Jeju']]) {
+  const A = AIRPORTS.find(A => A.key === key);
+  addCityToll(name, en, A.x0 + AP_W / 2, A.z1 + HW_G / 2);
+}
 function makeCoach() { // a long white express coach with a red stripe
   const g = new THREE.Group(), M = (k, c) => cMat('coach' + k, () => new THREE.MeshLambertMaterial({color: c}));
   const b = (m, sx, sy, sz, x, y, z) => { const o = new THREE.Mesh(boxG, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); g.add(o); };

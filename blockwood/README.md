@@ -432,6 +432,11 @@ build on it, fly over it. The world saves in the browser.
 - **독도 (Dokdo)**: two rocky islets offshore. Use `/tp dokdo` or `/tp 독도` to start on Dongdo's pier, then
   jump up the stone steps to the lighthouse. `/tp dokdo lighthouse` takes you straight there, and `/tp seodo`
   takes you to the lookout on the taller west islet.
+- **울릉도 (Ulleungdo)**: a mountainous island west of Dokdo. `/tp 울릉도` takes you to the harbor village at
+  Dodong. Follow the stone steps from the village to the Seonginbong lookout or use `/tp 성인봉`.
+- **Island ferries**: use `/tp mukho port` on the mainland, then `/ferry ulleungdo` or `/ferry dokdo` to buy a
+  ₩12,000 ticket. Ferries run both ways, and a ride between the islands costs ₩7,000. Type `/ferry` at a pier to
+  see its routes. Press Shift or tap Exit before departure to step back onto the pier.
 - **🇨🇦 캐나다 (Canada)**: past Japan's east coast is the **태평양** (Pacific Ocean), 19 km across to Canada's west
   coast and **밴쿠버 (Vancouver)**: teal glass towers, **Canada Place** with its five white sails, **Harbour Centre**
   with the round lookout on top, the **Science World** dome and **Stanley Park** (big spruce trees, the seawall path and
@@ -541,6 +546,10 @@ build on it, fly over it. The world saves in the browser.
   highway gantry has one: drive past more than 10 km/h too fast and there's a flash and a fine (₩40,000 / ₩70,000 /
   ₩100,000). Driving into a crossing on red is a ₩60,000 신호위반 fine. Autopilot now keeps to the limit (W can still
   push it faster, at your own risk). Police cars and fire engines on a job are let off, like real emergency vehicles.
+- **Hi-Pass (하이패스)**: city toll plazas cover the express-bus destinations and other cities by the Korean rail
+  corridors and airports. Drive through a blue lane to pay ₩1,000 at each plaza, or slow to a crawl in a regular lane.
+  `/hipass cities` lists the plazas. Try `/tp hipass daejeon`, `/tp 광주요금소`, or `/tp busan toll`. `/hipass on`
+  and `/hipass off` change your saved card setting.
 - **Curved blocks**: four rounded shapes in six materials (stone, quartz, wood, brick, sandstone, slate): a
   **curved slope** that rounds up towards the wall it's placed against (on its own it's a little dome), a **round
   pillar** that stacks into a smooth column, a **ball**, and an **arch** that curves over the gap between two blocks
