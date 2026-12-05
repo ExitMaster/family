@@ -293,7 +293,11 @@ build on it, fly over it. The world saves in the browser.
   live **view from above** the car; when you go slowly or reverse it grows into the **parking view**, with green,
   yellow and red lines and centimetres for anything close (walls or other cars) and a beep that speeds up.
   **U** turns on **Autopilot** on a road: it keeps to its lane at the set speed (W/S change it), slows for cars
-  ahead and stops at red lights; steering takes over. It works up on the highways too (올림픽대로 and 경부고속도로):
+  ahead and stops at red lights; steering takes over. With Autopilot on, the center tablet and corner display show
+  a live **Reality View** of the road ahead. Press **C** (touch: **View**) to cycle through chase, driver's seat,
+  hood-free front camera, and side camera. The corner display keeps showing Reality View in all four. Type `/fsd`
+  to toggle Autopilot.
+  It works up on the highways too (올림픽대로 and 경부고속도로):
   it keeps to the lane you're in, goes faster (from 100 km/h) and has no traffic lights to stop for. Tap A or D to
   change lanes (holding it takes over), and it passes slower cars by itself and then moves back out of the fast lane.
   **Highway traffic** drives in all three lanes each way and overtakes slow trucks. Every town road has an on-ramp up

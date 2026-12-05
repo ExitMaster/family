@@ -79,6 +79,8 @@ body{
 #teslaHud.big{width:min(300px,62vw)}
 #teslaHud[hidden]{display:none}
 #teslaHud .view{position:relative;aspect-ratio:1/1}
+#teslaHud.reality{top:calc(64px + env(safe-area-inset-top,0px));bottom:auto}
+#teslaHud.reality .view{aspect-ratio:8/5}
 #parkCv{position:absolute;inset:0;width:100%;height:100%}
 #teslaHud .bar{display:flex;gap:8px;align-items:center;justify-content:space-between;background:rgba(18,20,24,.85);padding:5px 8px}
 #hudGear{color:#888;letter-spacing:2px}#hudGear b{color:#fff}
@@ -271,6 +273,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
   <div id="joy" aria-label="Move stick"><div id="knob"></div></div>
   <div id="tbtns">
     <button class="tb" id="bExit" type="button" hidden>Exit</button>
+    <button class="tb" id="bCarView" type="button" hidden>View</button>
     <button class="tb" id="bLand" type="button" hidden>Land</button>
     <button class="tb" id="bAirView" type="button" hidden>View</button>
     <button class="tb" id="bBag" type="button">Bag</button>
@@ -1077,8 +1080,11 @@ function genData(cx, cz) {
   const ulleungdo = ulleungdoNear(ox + CS / 2, oz + CS / 2, CS / 2);
   if (ulleungdo) buildUlleungdo(ox, oz, put);
   buildMainlandFerryPier(ox, oz, put);
-  if (zoneAt(ox + 8, oz + 8) === 'kr') buildSeoulZoo(d, ox, oz);
+  const korea = zoneAt(ox + CS / 2, oz + CS / 2) === 'kr';
+  if (korea) buildSeoulZoo(d, ox, oz);
   if (!dokdo && !ulleungdo && !seoulZooNear(ox + 8, oz + 8, 48) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
+  // Riverbanks, plazas and villages can clear blocks above street level. Lay the elevated deck after them.
+  if (korea) buildHighways(cx, cz, d, put);
   const e = edits.get(ck(cx, cz));
   if (e) for (const [i, b] of e) d[i] = IS_LAVA[b] ? AIR : b;
   return d;
@@ -1834,7 +1840,7 @@ addEventListener('keydown', e => {
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { exitCar(); return; }
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if (e.code === 'KeyM' && !e.repeat) toggleSound();
-    if (e.code === 'KeyC' && !e.repeat) { carView = 1 - carView; toast(carView ? "Driver's seat" : 'Chase camera', 1200); }
+    if (e.code === 'KeyC' && !e.repeat) toggleCarView();
     if (e.code === 'KeyH') honk();
     if (!e.repeat && PAINT_KEYS[e.code] !== undefined) paintCar(driving, PAINT_KEYS[e.code]);
     if (e.code === 'KeyG' && !e.repeat) startAutoPark();
@@ -1887,7 +1893,7 @@ addEventListener('keydown', e => {
   }
   if (passenger) {
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { leaveSeat(); return; }
-    if (e.code === 'KeyC' && !e.repeat) { carView = 1 - carView; toast(carView ? 'Your seat' : 'Chase camera', 1200); }
+    if (e.code === 'KeyC' && !e.repeat) { seatView = 1 - seatView; toast(seatView ? 'Your seat' : 'Chase camera', 1200); }
     if (e.code === 'KeyM' && !e.repeat) toggleSound();
     if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); return; }
     return;
@@ -7031,7 +7037,8 @@ function modelIcon(m) {
   };
 }
 for (const m of MODELS) { item(m.item, m.name, modelIcon(m), {max: 1}); PALETTE.push(m.item); } // no recipes: in Survival you buy cars (/buy car)
-let carHum = null, carView = 0, hornT = 0;
+let carHum = null, carView = 0, seatView = 0, hornT = 0;
+const CAR_VIEWS = [['Chase camera', '추적 시점'], ['Driver’s seat', '운전석 시점'], ['Front camera', '앞 범퍼 시점'], ['Side camera', '옆 시점']];
 const carGeos = {};
 // an outline: rounded through the points, except the sharp ones
 function outlinePath(sh, pts, first = true) {
@@ -7169,9 +7176,12 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
     doors.push({pivot, panel, side: s, kind, z0, z1, t: 0, want: 0, pulse: 0});
   }
   // inside: dashboard, centre screen, steering wheel (not in a Cybercab) and the seats
+  let tablet = null;
   if (m.cabin || m.key === 'semi') {
     const dz = (m.cabin ? m.cabin[0] : -2.9) + .14, d0 = m.seats[0];
-    box(black, m.W - .35, .16, .38, 0, m.floor + .24, dz); box(screenM, .42, .25, .02, 0, m.floor + .43, dz + .15).rotation.x = -.25;
+    box(black, m.W - .35, .16, .38, 0, m.floor + .24, dz);
+    tablet = box(screenM, .42, .25, .02, 0, m.floor + .43, dz + .15);
+    tablet.rotation.x = -.25;
     if (!m.noWheel) { const w = mesh(G.wheelRing, black, d0[0], m.floor + .27, d0[1] - .4); w.rotation.x = -.35; }
     for (const [sx, sz] of m.seats) { box(seatM, .5, .12, .5, sx, m.floor + .1, sz); box(seatM, .5, .5, .1, sx, m.floor + .38, sz + .26); box(seatM, .26, .14, .08, sx, m.floor + .7, sz + .27); }
   }
@@ -7197,7 +7207,7 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
   const pool = new THREE.Mesh(HL.poolGeo, HL.pool); pool.rotation.x = -Math.PI / 2; pool.position.set(0, .04, fz - 5.2); pool.scale.set(1.1, 2, 1); beams.add(pool);
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(m.W + .2, m.L + .3), shadowM); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02; g.add(shadow);
   g.add(body); g.rotation.order = 'YXZ'; scene.add(g);
-  const car = {g, body, wheels, doors, tailM, beams, m, mi: m.i, x, y, z, yaw, color, id: id || 1 + Math.floor(Math.random() * 1e9), speed: 0, steer: 0, vy: 0, vis: y, tilt: 0, brake: false,
+  const car = {g, body, tablet, wheels, doors, tailM, beams, m, mi: m.i, x, y, z, yaw, color, id: id || 1 + Math.floor(Math.random() * 1e9), speed: 0, steer: 0, vy: 0, vis: y, tilt: 0, brake: false,
     painted: [...body.children.filter(o => o.material === paint), ...doors.map(d => d.panel)]};
   if (!remote) cars.push(car);
   syncCar(car, 0);
@@ -7296,13 +7306,15 @@ function enterCar(c) {
   c.lightsOn = true;
   openDoor(c, 0);
   $('#bExit').hidden = false;
-  toast(TOUCH ? 'Push the stick up to drive, left and right to steer' : 'W drive · S brake/reverse · A/D steer · U autopilot · G autopark · O doors · L lights · N light show · C view · H horn · 1–9/P paint · Shift out', 6500);
+  $('#bCarView').hidden = false;
+  toast(TOUCH ? 'Push the stick up to drive, left and right to steer · tap View to change cameras' : 'W drive · S brake/reverse · A/D steer · U autopilot · G autopark · O doors · L lights · N light show · C view · H horn · 1–9/P paint · Shift out', 6500);
   tone(660, 660, .08, .08, 'sine'); tone(990, 990, .1, .08, 'sine', null, .1); // the welcome chime
 }
 function exitCar() {
   const c = driving;
   if (!c) return;
   driving = null; autoPark = null; autopilot = null; c.brake = false; c.lightsOn = false; c.show = 0; c.lightsOff = false; c.allOpen = false; $('#teslaHud').hidden = true; $('#bExit').hidden = true; humOff();
+  $('#bCarView').hidden = true;
   openDoor(c, 0);
   const sw = c.m.W / 2 + .75, sl = c.m.L / 2 + .8, side = [[-sw, c.m.seats[0][1]], [sw, c.m.seats[0][1]], [0, -sl], [0, sl]], co = Math.cos(c.yaw), si = Math.sin(c.yaw);
   for (const [lx, lz] of side) {
@@ -7459,8 +7471,31 @@ function carCam() {
     cam.position.set(c.x + lx * co + (lz + .1) * si, c.vis + (c.m.eye || c.m.floor + .61), c.z - lx * si + (lz + .1) * co);
     return;
   }
+  if (carView === 2) { // ahead of the bumper, looking straight down the road
+    const front = c.m.L / 2 + Math.min(.25, parkNear[0] - .45);
+    cam.position.set(c.x - si * front, c.vis + Math.max(.65, c.m.fy), c.z - co * front);
+    cam.rotation.set(0, c.yaw, 0);
+    return;
+  }
+  if (carView === 3) {
+    const span = c.m.W / 2 + 5.5, y = c.vis + Math.max(2, c.m.Ht + .5);
+    let side = span;
+    for (let d = .5; d <= span; d += .5) {
+      if (!SOLID[getBlock(Math.floor(c.x + co * d), Math.floor(y), Math.floor(c.z - si * d))]) continue;
+      side = Math.max(.3, d - .6); break;
+    }
+    cam.position.set(c.x + co * side, y, c.z - si * side);
+    cam.lookAt(c.x - si * 1.5, c.vis + c.m.Ht / 2, c.z - co * 1.5);
+    return;
+  }
   chaseBehind(c);
 }
+function toggleCarView() {
+  if (!driving) return;
+  carView = (carView + 1) % CAR_VIEWS.length;
+  toast(CAR_VIEWS[carView][lang === 'en' ? 0 : 1], 1200);
+}
+$('#bCarView').addEventListener('click', toggleCarView);
 $('#bExit').addEventListener('click', () => { if (driving) exitCar(); else if (passenger) leaveSeat(); });
 
 
@@ -7581,7 +7616,7 @@ function rideSeat(dt) {
 function seatCam() {
   const c = seatCar(passenger);
   if (!c) return;
-  if (carView === 1) { const [x, z] = seatPos(c, passenger.seat); cam.position.set(x, c.vis + (c.m.eye || c.m.floor + .58), z); return; }
+  if (seatView === 1) { const [x, z] = seatPos(c, passenger.seat); cam.position.set(x, c.vis + (c.m.eye || c.m.floor + .58), z); return; }
   chaseBehind(c);
 }
 // a friend riding in a car you can see: sit them in their seat
@@ -7712,8 +7747,17 @@ function collectHighwayToll(c, T, w, x0, z0) {
   c.tollNotice = now + 2500;
   if (blocked) toast(blocked, 2500); else payFare(HIGHWAY_TOLL_FARE, what);
 }
-function buildHighways(cx, cz, inC, set, at, fillUnder) {
+function buildHighways(cx, cz, data, put) {
   const ox = cx * CS, oz = cz * CS;
+  const set = (x, y, z, b) => put(x - ox, y, z - oz, b);
+  const fillUnder = (x, y, z) => {
+    const base = idxOf(x - ox, 0, z - oz);
+    for (let i = y - 1; i >= 1; i--) {
+      const b = data[base + i];
+      if (b !== AIR && !IS_WATER[b] && !LEAFY[b]) break;
+      data[base + i] = STONE;
+    }
+  };
   for (const axis of ['x', 'z']) {
     const lo = axis === 'x' ? oz : ox, alo = axis === 'x' ? ox : oz;
     const L = nearHwy(lo + CS / 2);
@@ -7721,7 +7765,7 @@ function buildHighways(cx, cz, inC, set, at, fillUnder) {
     const toll = HIGHWAY_TOLLS.find(T => T.axis === axis && tollLine(T) === L && Math.abs(tollGate(T) - (alo + CS / 2)) <= 18 + CS / 2);
     for (let a = alo; a < alo + CS; a++) for (let w = -13; w <= 13; w++) {
       const x = axis === 'x' ? a : L + w, z = axis === 'x' ? L + w : a;
-      if (!inC(x, z)) continue;
+      if (x < ox || x >= ox + CS || z < oz || z >= oz + CS) continue;
       // beside each town road: an on-ramp climbing away from it and an off-ramp coming down to it, on both sides
       const X = nearLine(a), dE = a - (X + 4), dW = (X - 4) - a;
       if (Math.abs(w) <= HW_W) { // the deck
@@ -7737,22 +7781,23 @@ function buildHighways(cx, cz, inC, set, at, fillUnder) {
         set(x, HW_Y - 1, z, B2.smooth_stone);
         for (let y = HW_Y + 1; y <= HW_Y + 6; y++) set(x, y, z, AIR);
         if ((w === 0 || Math.abs(w) === HW_W) && !merge) set(x, HW_Y + 1, z, B2.smooth_stone); // median and side barriers
-        if (((a % 16) + 16) % 16 === 0 && Math.abs(w) === 5 && Math.abs(a - X) > 5) fillUnder(x, HW_Y - 1, z, H); // pillars, not on the roads below
+        if (a % 16 === 0 && Math.abs(w) === 5 && Math.abs(a - X) > 5) fillUnder(x, HW_Y - 1, z); // pillars, not on the roads below
         // a green sign gantry every 128 blocks, half way between crossings
         if (((a - HW_O) % 128 + 128) % 128 === 0) { if (Math.abs(w) === HW_W) for (let y = HW_Y + 1; y <= HW_Y + 6; y++) set(x, y, z, B2.iron_block); set(x, HW_Y + 7, z, B2.iron_block); }
         continue;
       }
+      if (Math.abs(a - nearHwy(a)) <= HW_W) continue; // a ramp cannot cut into the crossing highway's deck
       // the ramps: three lanes wide, one block up or down every two, between the town road and the deck. Going +
       // (on the + side) you come down the off-ramp before a town road and go up the on-ramp after it; going -, the same
       // the other way round
       const ramp = Math.abs(w) >= 10 && Math.abs(w) <= 12 ? (dE >= 0 && dE <= 26 ? dE : dW >= 0 && dW <= 26 ? dW : -1) : -1;
       if (ramp >= 0) {
         const lv = ROAD_Y + Math.min(8, Math.floor(ramp / 2));
-        set(x, lv, z, B2.asphalt); fillUnder(x, lv, z, H);
+        set(x, lv, z, B2.asphalt); fillUnder(x, lv, z);
         for (let y = lv + 1; y <= lv + 5; y++) set(x, y, z, AIR);
       } else if (Math.abs(w) === 13 && ((dE >= 2 && dE <= 26) || (dW >= 2 && dW <= 26))) {
         const r = dE >= 2 && dE <= 26 ? dE : dW, lv = ROAD_Y + Math.min(8, Math.floor(r / 2));
-        set(x, lv + 1, z, B2.smooth_stone); fillUnder(x, lv + 1, z, H); // the ramp's outer wall
+        set(x, lv + 1, z, B2.smooth_stone); fillUnder(x, lv + 1, z); // the ramp's outer wall
       }
     }
   }
@@ -8796,7 +8841,6 @@ function buildRoads(cx, cz, d) {
       }
     }
   }
-  buildHighways(cx, cz, inC, set, at, fillUnder);
   buildSubway(cx, cz, inC, set); buildBusStops(cx, cz, inC, set);
   // streetlights: a pole on the roadside with a lamp hanging over the edge of the road, every 16 blocks, sides taking
   // turns; not at crossings (the traffic lights are there) or in front of buildings
@@ -10018,6 +10062,44 @@ $('#elevClose').addEventListener('click', closeElevPick);
 // grows when you go slowly or reverse (the parking view), with coloured lines and beeps for anything close.
 const topCam = new THREE.OrthographicCamera(-6, 6, 6, -6, 1, 80), hudEl = $('#teslaHud'), parkCv = $('#parkCv'), parkG = parkCv.getContext('2d');
 let autopilot = null, parkT = 0, parkNear = [9, 9, 9, 9], beepT = 0, hudBig = false;
+const realityCam = new THREE.PerspectiveCamera(56, 8 / 5, .15, 90);
+const realityTarget = new THREE.WebGLRenderTarget(320, 200, {minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter});
+const realityMaterial = new THREE.MeshBasicMaterial({map: realityTarget.texture, fog: false, toneMapped: false});
+const realityHudScene = new THREE.Scene(), realityHudCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2);
+realityHudCam.position.z = 1;
+realityHudScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), realityMaterial));
+let realityCar = null, realityIdleMaterial = null, realityRefresh = 0;
+const realityActive = () => Boolean(playing && driving && autopilot && !autoPark && !dead);
+function renderRealityView(now) {
+  const car = realityActive() ? driving : null;
+  if (realityCar !== car) {
+    if (realityCar?.tablet) realityCar.tablet.material = realityIdleMaterial;
+    realityCar = car;
+    realityIdleMaterial = car?.tablet?.material || null;
+    if (car?.tablet) car.tablet.material = realityMaterial;
+    realityRefresh = 0;
+  }
+  if (!car || now < realityRefresh) return;
+  realityRefresh = now + 75;
+  const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw);
+  const x = car.x - fx * 9, z = car.z - fz * 9;
+  let lift = 8;
+  for (let y = 3; y <= 8; y++) {
+    if (!SOLID[getBlock(Math.floor(x), Math.floor(car.vis + y), Math.floor(z))]) continue;
+    lift = y - 1; break; // keep the camera under low ceilings
+  }
+  realityCam.position.set(x, car.vis + lift, z);
+  realityCam.lookAt(car.x + fx * 9, car.vis + .4, car.z + fz * 9);
+  const previousTarget = renderer.getRenderTarget();
+  if (car.tablet) car.tablet.visible = false; // avoid filming the screen that displays this feed
+  try {
+    renderer.setRenderTarget(realityTarget);
+    renderer.render(scene, realityCam);
+  } finally {
+    renderer.setRenderTarget(previousTarget);
+    if (car.tablet) car.tablet.visible = true;
+  }
+}
 // how close things are on each side of a car: front, right, back, left (metres)
 function carGaps(c) {
   const m = c.m, co = Math.cos(c.yaw), si = Math.sin(c.yaw), out = [9, 9, 9, 9], fl = Math.floor;
@@ -10040,13 +10122,16 @@ function carGaps(c) {
   return out;
 }
 function drawHud(c) {
-  const slow = Math.abs(c.speed) < 2.8 || c.speed < -.2 || autoPark;
+  const reality = realityActive(), slow = !reality && (Math.abs(c.speed) < 2.8 || c.speed < -.2 || autoPark);
   if (slow !== hudBig) { hudBig = slow; hudEl.classList.toggle('big', slow); }
+  hudEl.classList.toggle('reality', reality);
+  parkCv.hidden = reality;
   const gear = c.speed < -.3 ? 'R' : Math.abs(c.speed) < .3 && !keys.KeyW ? 'P' : 'D';
   $('#hudGear').innerHTML = ['P', 'R', 'N', 'D'].map(g => g === gear ? `<b>${g}</b>` : g).join(' ');
   $('#hudSpeed').textContent = Math.round(Math.abs(c.speed) * 3.6);
   $('#hudBat').textContent = `${Math.ceil(c.bat ?? 100)}%`; $('#hudBatBar').style.width = `${Math.ceil(c.bat ?? 100)}%`;
   $('#hudAp').textContent = autopilot ? (autopilot.dest ? `NAV ${Math.round(Math.abs(autopilot.dest.x - c.x) + Math.abs(autopilot.dest.z - c.z))} m · ${autopilot.dest.name}` : `AUTOPILOT ${Math.round(autopilot.set * 3.6)}`) : autoPark ? 'AUTOPARK' : c.show > 0 ? 'LIGHT SHOW' : '';
+  if (reality) return;
   // park assist lines
   const w = parkCv.width = parkCv.clientWidth, h = parkCv.height = parkCv.clientHeight, s = w / 12, cx = w / 2, cy = h / 2;
   parkG.clearRect(0, 0, w, h);
@@ -10077,11 +10162,16 @@ function renderTopView() {
   if (!c || hudEl.hidden) return;
   const r = hudEl.querySelector('.view').getBoundingClientRect(), H0 = innerHeight;
   if (r.width < 10) return;
+  renderer.setScissorTest(true); renderer.setScissor(r.left, H0 - r.bottom, r.width, r.height); renderer.setViewport(r.left, H0 - r.bottom, r.width, r.height);
+  if (realityActive()) {
+    renderer.render(realityHudScene, realityHudCam);
+    renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
+    return;
+  }
   const span = hudBig ? 12 : 22;
   topCam.left = -span / 2; topCam.right = span / 2; topCam.top = span / 2 * r.height / r.width; topCam.bottom = -topCam.top; topCam.updateProjectionMatrix();
   topCam.position.set(c.x, c.vis + 40, c.z); topCam.up.set(-Math.sin(c.yaw), 0, -Math.cos(c.yaw)); topCam.lookAt(c.x, c.vis, c.z);
   const fog = scene.fog; scene.fog = null;
-  renderer.setScissorTest(true); renderer.setScissor(r.left, H0 - r.bottom, r.width, r.height); renderer.setViewport(r.left, H0 - r.bottom, r.width, r.height);
   renderer.render(scene, topCam);
   renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
   scene.fog = fog;
@@ -10102,6 +10192,11 @@ function toggleAutopilot(c) {
   autopilot = {axis, dir, line, set: 50 / 3.6};
   toast('Autopilot on: W/S change the speed, steer to take over', 2500); tone(500, 800, .15, .06, 'sine'); tone(800, 1100, .15, .06, 'sine', null, .15);
 }
+CMDS.fsd = () => {
+  if (!driving || taxiRide) return lang === 'en' ? 'Get in the driver’s seat first' : '먼저 운전석에 앉으세요';
+  toggleAutopilot(driving);
+  return null;
+};
 // move one lane left (-1, towards the median) or right (+1) on the highway, if that lane is there and free
 function hwyApLane(c, side, asked) {
   const ap = autopilot, lanes = HW_LANES[ap.axis][ap.dir > 0 ? 0 : 1], n = lanes.indexOf(ap.off) + side, along = ap.axis === 'x' ? c.x : c.z;
@@ -14636,7 +14731,10 @@ function loop(now) {
   if (frame % 6 === 0) updateInfo();
   drawStats();
   if (saveDirty && now - lastSave > 4000) persist();
-  renderer.render(scene, cam);
+  renderRealityView(now);
+  const frontBody = playing && carView === 2 ? driving?.g : null, visible = frontBody?.visible;
+  if (frontBody) frontBody.visible = false;
+  try { renderer.render(scene, cam); } finally { if (frontBody) frontBody.visible = visible; }
   if (playing && driving) renderTopView();
 }
 
