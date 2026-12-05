@@ -429,6 +429,9 @@ build on it, fly over it. The world saves in the browser.
   China's **징후 고속철도 (Beijing–Shanghai high-speed railway)** runs the same way from **베이징남** through
   **톈진남**, **지난서** and **난징남** to **상하이훙차오**, with white red-striped **Fuxing (푸싱호)** trains that keep right
   and go even faster, about 340 km/h (베이징남 → 상하이훙차오 ₩106,000). `/tp 베이징남`, `/tp 난징남`, or `/고속철`.
+- **독도 (Dokdo)**: two rocky islets offshore. Use `/tp dokdo` or `/tp 독도` to start on Dongdo's pier, then
+  jump up the stone steps to the lighthouse. `/tp dokdo lighthouse` takes you straight there, and `/tp seodo`
+  takes you to the lookout on the taller west islet.
 - **🇨🇦 캐나다 (Canada)**: past Japan's east coast is the **태평양** (Pacific Ocean), 19 km across to Canada's west
   coast and **밴쿠버 (Vancouver)**: teal glass towers, **Canada Place** with its five white sails, **Harbour Centre**
   with the round lookout on top, the **Science World** dome and **Stanley Park** (big spruce trees, the seawall path and

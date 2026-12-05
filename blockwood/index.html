@@ -1070,8 +1070,10 @@ function genData(cx, cz) {
     for (let dy = 1; dy <= th; dy++) put(tx, h + dy, tz, tLog, false);
   }
   buildRoads(cx, cz, d);
+  const dokdo = dokdoNear(ox + CS / 2, oz + CS / 2, CS / 2);
+  if (dokdo) buildDokdo(ox, oz, put);
   if (zoneAt(ox + 8, oz + 8) === 'kr') buildSeoulZoo(d, ox, oz);
-  if (!seoulZooNear(ox + 8, oz + 8, 48) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
+  if (!dokdo && !seoulZooNear(ox + 8, oz + 8, 48) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
   const e = edits.get(ck(cx, cz));
   if (e) for (const [i, b] of e) d[i] = IS_LAVA[b] ? AIR : b;
   return d;
@@ -11649,6 +11651,46 @@ AIRPORTS.push({key: 'yvr', ko: '밴쿠버국제공항', en: 'Vancouver Internati
 apInit(AIRPORTS[AIRPORTS.length - 1]);
 LIVERIES.push({k: 'AC', name: 'AIR CANADA', body: 0xffffff, tail: 0x111111, text: '#d22630'});
 
+/* ---------- Dokdo ---------- */
+const DOKDO = {x: 47020, z: -14620, pierY: WATER + 3, lightY: WATER + 19};
+const DOKDO_ISLETS = [
+  {x: 30, z: 0, rx: 22, rz: 25, rise: 24}, // Dongdo (East Islet)
+  {x: -35, z: -9, rx: 29, rz: 30, rise: 38} // Seodo (West Islet)
+];
+const dokdoNear = (x, z, pad = 0) => x >= DOKDO.x - 67 - pad && x <= DOKDO.x + 55 + pad && Math.abs(z - DOKDO.z) <= 42 + pad;
+function buildDokdo(ox, oz, put) {
+  const {x, z, pierY, lightY} = DOKDO;
+  for (let dx = 0; dx < CS; dx++) for (let dz = 0; dz < CS; dz++) {
+    const u = ox + dx - x, v = oz + dz - z;
+    const east = DOKDO_ISLETS[0], west = DOKDO_ISLETS[1], I = u >= 0 ? east : west;
+    const ix = u - I.x, iz = v - I.z, side = Math.abs(ix);
+    const r = Math.hypot(ix / I.rx, iz / I.rz), coast = r + .07 * Math.sin(ix * .38 + iz * .17) + .035 * Math.cos(iz * .72);
+    const pier = I === east && v >= 23 && v <= 38 && side <= (v >= 33 ? 8 : 4);
+    const path = I === east && v >= 0 && v < 23 && side <= 3;
+    const terrace = I === east && v >= -13 && v < 0 && side <= 8;
+    const lookout = I === west && Math.max(side, Math.abs(iz)) <= 3;
+    if (coast >= 1 && !pier && !path && !terrace) continue;
+    const top = pier ? pierY : path ? Math.min(lightY, pierY + Math.floor((23 - v) * .75)) : terrace ? lightY : lookout ? WATER + I.rise : WATER + 1 + Math.floor(I.rise * Math.max(0, 1 - coast) ** .54);
+    for (let y = WATER - 14; y < top; y++) put(dx, y, dz, (y + Math.floor(ix / 4) + Math.floor(iz / 5)) % 7 < 2 ? B2.andesite : STONE);
+    const turf = top > WATER + 7 && hash2(Math.floor(u / 3), Math.floor(v / 3), 817) < .3;
+    put(dx, top, dz, pier || terrace || lookout ? B2.smooth_stone : path ? SBRICK : turf ? GRASS : B2.andesite);
+    if (pier && side === (v >= 33 ? 8 : 4) && (v === 34 || v === 37)) put(dx, top + 1, dz, B2.iron_block);
+    if (!terrace) continue;
+    const tower = Math.hypot(ix, v + 7);
+    if (tower <= 4) {
+      for (let h = 1; h <= 10; h++) {
+        const door = side <= 1 && v > -7 && h <= 3;
+        if (tower >= 3 && !door) put(dx, top + h, dz, B2.quartz);
+      }
+      if (side === 2 && v === -7) put(dx, top + 1, dz, GLOW);
+      put(dx, top + 11, dz, B2.smooth_stone);
+      for (let h = 12; h <= 15; h++) if (tower >= 2.8) put(dx, top + h, dz, GLASS); else if (tower < 1) put(dx, top + h, dz, GLOW);
+      put(dx, top + 16, dz, B2.red_wool);
+      if (tower <= 2) put(dx, top + 17, dz, B2.red_wool);
+    }
+  }
+}
+
 /* ---------- new cities and landmarks ---------- */
 function theaterColumn(u, v, put, wall, trim, roof) {
   const a = Math.abs(u);
@@ -12546,6 +12588,10 @@ CMDS.zoo = CMDS['동물원'] = () => {
 };
 CMDS.panda = CMDS['판다'] = () => CMDS.tp('베이징동물원');
 function foreignAddr(z0) {
+  if (dokdoNear(P.x, P.z, 10)) {
+    const east = P.x >= DOKDO.x;
+    return `  · 🏝 ${lang === 'en' ? (east ? 'Dokdo · Dongdo' : 'Dokdo · Seodo') : (east ? '독도 · 동도' : '독도 · 서도')}`;
+  }
   { const fm = fmAddr() || fhAddr(); if (fm) return fm; }
   if (z0 === 'sea') return `  · 🌊 ${seaName(P.x)}`;
   const K = COUNTRY[z0], C = CITIES.find(C => C.c === z0 && Math.hypot(P.x - C.x, P.z - C.z) < C.R * 1.6), L = FLM.find(L => Math.hypot(P.x - L.x, P.z - L.z) < Math.max(L.hu, L.hv) + 40);
@@ -13064,6 +13110,18 @@ CMDS.tp = arg => {
   const q = (arg || '').trim().toLowerCase().replace(/\s+/g, ''), is = (...n) => n.some(a => a.toLowerCase().replace(/\s+/g, '') === q);
   const go = (x, y, z, ko, en, yaw = 0, fly = false) => { if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; } if (parkRide) parkRide = null; goTo(x + .5, y, z + .5); P.fly = fly; P.yaw = yaw; return lang === 'en' ? `Whoosh! ${en}` : `${ko}에 왔어요!`; };
   if (!q) return CMDS.tpAbroad(arg);
+  if (is('dokdo', '독도', 'dongdo', '동도', 'dokdo lighthouse', '독도등대', 'seodo', '서도')) {
+    if (dim !== 'o') switchDim('o');
+    const D = DOKDO, east = DOKDO_ISLETS[0], west = DOKDO_ISLETS[1];
+    P.pitch = 0;
+    if (is('seodo', '서도')) return go(D.x + west.x, WATER + west.rise + 1, D.z + west.z, '독도 서도', 'Dokdo · Seodo', -Math.PI / 2);
+    if (is('dokdo lighthouse', '독도등대')) {
+      P.pitch = .55;
+      return go(D.x + east.x + 7, D.lightY + 1, D.z - 1, '독도 등대', 'Dokdo Lighthouse', Math.PI / 4);
+    }
+    P.pitch = .24;
+    return go(D.x + east.x, D.pierY + 1, D.z + 35, '독도 동도', 'Dokdo · Dongdo');
+  }
   if (is('zoo', '동물원')) return CMDS.zoo();
   if (is('safari', 'africa', '아프리카', '사파리', 'nairobi national park')) return go(-88000, NaN, 28800, '🦒 나이로비 국립공원', 'Nairobi National Park');
   const L = FLM.find(L => is(L.ko, L.en, L.k, ...(L.al || [])));
