@@ -7,7 +7,8 @@ build on it, fly over it. The world saves in the browser.
 > <https://unimai.net/blockwood/>
 
 The title screen and `/version` show the running release. Update the title-screen version with each release.
-Version **15.5** introduces helicopters and the name **unimai block**.
+Version **15.6** adds Tower Bridge, the Arc de Triomphe, and the Balboa Park Botanical Building.
+Version **15.5** introduced helicopters and the name **unimai block**.
 
 ## Controls
 
@@ -461,14 +462,17 @@ Version **15.5** introduces helicopters and the name **unimai block**.
   (₩1,700,000). For San Diego, change planes in Tokyo Narita with Japan Airlines or in Vancouver with Air Canada.
   You can fly between New York and San Diego on Delta, Alaska Airlines or JetBlue. Use `/tp new york`, `/tp san diego`, `/tp statue of liberty`,
   or `/tp point loma` to visit directly. Walk into the **Broadway Theatre** (`/tp broadway`) or the **Balboa Theatre**
-  (`/tp balboa`) through the entrance under the lights. Both have seats and a stage.
+  (`/tp balboa`) through the entrance under the lights. Both have seats and a stage. Use `/tp balboa park` to
+  explore the wooden **Botanical Building** and its lily pond in San Diego.
 - **🌴 하와이 (Hawaii)**: fly to **Honolulu** from Incheon, Narita, Vancouver or San Diego. Explore the island with
   `/tp hawaii`, or visit **Waikiki Beach** (`/tp waikiki`), **Diamond Head** (`/tp diamond head`), the **Hawaii Theatre**
   (`/tp hawaii theatre`) and the **Honolulu Zoo** (`/tp honolulu zoo`).
 - **🇫🇷 프랑스 (France)**: beyond western China, **Paris** has low stone buildings and the **Eiffel Tower**.
   From Incheon, `/flight paris` lands at Paris Charles de Gaulle Airport (₩1,450,000). Use `/tp paris` or
   `/tp eiffel tower` to visit directly. The **Palais Garnier** (`/tp palais garnier`) has an auditorium under its dome.
+  Use `/tp arc de triomphe` to walk under the stone arch and see the eternal flame.
 - **🇬🇧 영국 (United Kingdom)**: visit **London** and the open-air **Globe Theatre** with `/tp london` and `/tp globe`.
+  Use `/tp tower bridge` to cross the Thames on the bridge with two stone towers and blue walkways.
   Cars keep left. Fly to Heathrow with `/flight london` from Incheon, Paris, Frankfurt, San Diego or New York.
 - **🇩🇪 독일 (Germany)**: **Frankfurt** has tall glass towers and the **Alte Oper** theater. Use `/tp frankfurt`,
   `/tp alte oper`, or `/flight frankfurt` from Incheon, Heathrow, Paris or Nairobi.
