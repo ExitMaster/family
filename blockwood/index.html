@@ -315,7 +315,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <div id="overlay">
   <div class="card" id="card">
     <h1>unimai block</h1>
-    <p class="lede" id="gameVersion">v15.6</p>
+    <p class="lede" id="gameVersion">v16.0</p>
     <p class="lede">An endless voxel world of hills, lakes and oak forests. Dig it up, build on it, fly over it. Your world saves in this browser.</p>
     <p id="timeUp" class="lede" hidden style="color:var(--gold);font-weight:600"></p>
     <button id="play" class="btn primary" type="button">Play</button>
@@ -1090,8 +1090,8 @@ function genData(cx, cz) {
   if (ulleungdo) buildUlleungdo(ox, oz, put);
   buildMainlandFerryPier(ox, oz, put);
   const korea = zoneAt(ox + CS / 2, oz + CS / 2) === 'kr';
-  if (korea) buildSeoulZoo(d, ox, oz);
-  if (!dokdo && !ulleungdo && !seoulZooNear(ox + 8, oz + 8, 48) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
+  if (korea) { buildSeoulAttraction(d, ox, oz, SEOUL_ZOO); buildSeoulAttraction(d, ox, oz, SEOUL_HOTEL); }
+  if (!dokdo && !ulleungdo && !seoulAttractionNear(SEOUL_ZOO, ox + 8, oz + 8, 48) && !seoulAttractionNear(SEOUL_HOTEL, ox + 8, oz + 8, 48) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
   // Riverbanks, plazas and villages can clear blocks above street level. Lay the elevated deck after them.
   if (korea) buildHighways(cx, cz, d, put);
   const e = edits.get(ck(cx, cz));
@@ -2906,11 +2906,16 @@ function swim(m, K, dt) {
 const sleepEl = $('#sleep');
 let sleeping = false;
 function useBed(x, y, z) {
+  const hotel = hotelBedAt(x, y, z);
+  if (hotel) { useHotelBed(hotel, x, y, z); return; }
   const keepSpawn = spawnPt;
   if (dim === 'n' || dim === 'e') { setBlock(x, y, z, AIR); igniteTNT(x, y, z, .05); toast(`Beds explode in the ${dim === 'n' ? 'Nether' : 'End'}!`, 2600); return; }
   spawnPt = [x + .5, y + BEDH, z + .5]; saveDirty = true;
   if (dim === 'b') spawnPt = keepSpawn; // OneBlock always sends you back to the block
   if (dayAmt > .35) { toast('Spawn point set. You can only sleep at night.', 2600); return; }
+  sleepInBed(x, y, z);
+}
+function sleepInBed(x, y, z, onWake) {
   if (mobs.some(m => KINDS[m.kind].hostile && Math.hypot(m.x - x, m.y - y, m.z - z) < 10)) { toast("You can't sleep now, monsters are nearby", 2600); return; }
   sleeping = true; mine.on = false; held = null;
   for (const k in keys) keys[k] = false;
@@ -2921,6 +2926,7 @@ function useBed(x, y, z) {
     setTod(.02); sleeping = false; saveDirty = true;
     if (weather === 'storm') setWeather('clear');
     sleepEl.classList.remove('on');
+    onWake?.();
     toast('Good morning!', 2000);
   }, 2400);
 }
@@ -4462,7 +4468,7 @@ function closeChat() { chatIn.hidden = true; chatLog.classList.remove('open'); c
 const myName = () => mp.on ? mp.name : (mpName.value.trim() || 'You').slice(0, 12);
 const CMDS = {
   version: () => `unimai block ${$('#gameVersion').textContent}`,
-  help: () => 'Admin commands: type /admin. Hold the knife and right-click a block to cut it open. Commands: /find  /tp NAME  /tp X Y Z  /tp CAR MODEL  /nav PLACE or X Z  /smart summon  /summon garage  /spawn  /set room spawn point  /trade NAME  /pvp on|off  /kick NAME  /kill  /life NAME  /clone  /unclone  /summon 10 NAME  /unsummon  /no more NAME  /mobs  /day  /night  /weather rain|storm|clear  /seed  /fly  /version  /clear',
+  help: () => 'Admin commands: type /admin. Hold the knife and right-click a block to cut it open. Commands: /find  /tp NAME  /tp X Y Z  /tp CAR MODEL  /nav PLACE or X Z  /smart summon  /summon garage  /spawn  /set room spawn point  /trade NAME  /pvp on|off  /kick NAME  /kill  /life NAME  /clone  /unclone  /summon 10 NAME  /unsummon  /no more NAME  /mobs  /day  /night  /weather rain|storm|clear  /seed  /fly  /hotel  /set home  /version  /clear',
   day: () => { setTod(.1); return 'The sun comes up'; },
   night: () => { setTod(.6); return 'Night falls… watch out for monsters'; },
   seed: () => 'World seed: ' + SEED,
@@ -9613,7 +9619,8 @@ function mpRoomSpawn(v) {
   else if (!was || was.x !== v.x || was.z !== v.z) showChat(null, `${String(v.by || 'The host').slice(0, 12)} set the room's spawn point to ${Math.floor(v.x)} ${Math.floor(v.y)} ${Math.floor(v.z)}`);
 }
 CMDS.set = a => {
-  if (!/room\s*spawn/i.test(a || '')) return 'Did you mean /set room spawn point?';
+  if (/^home$/i.test((a || '').trim())) return setHomeCountry();
+  if (!/room\s*spawn/i.test(a || '')) return 'Use /set home for your country or /set room spawn point for multiplayer.';
   if (!mp.on) return 'Join a multiplayer room first, then /set room spawn point sets where friends start';
   if (dim === 'w') return "The room's spawn point can't be in a dream world";
   const sp = {x: +P.x.toFixed(2), y: +(P.y + .05).toFixed(2), z: +P.z.toFixed(2), d: here(), by: mp.name};
@@ -12340,6 +12347,53 @@ FLM.push(
     if (m <= 4) for (let h = 116; h <= 120; h++) if (m === 4 || h === 116 || h === 120) put(h, h === 116 || h === 120 ? iron : GLASS);
     if (m <= 1) for (let h = 129; h <= 143; h++) put(h, h === 143 ? GLOW : B2.iron_block);
   }},
+  {k: 'bigben', al: ['elizabeth tower', 'palace of westminster', 'westminster palace', '엘리자베스타워', '웨스트민스터궁전'],
+    ko: '빅벤', en: 'Big Ben', x: -108980, z: -10480, hu: 65, hv: 44, entry: [-9, 36], yaw: -.23, pitch: .65, col(u, v, put) {
+      const a = Math.abs(u), b = Math.abs(v), stone = B2.sandstone, trim = B2.smooth_stone;
+      const roof = B2.slate, gold = B2.gold_block;
+      put(0, b <= 39 || a <= 15 ? trim : GRASS);
+      // A section of the palace extends west from Elizabeth Tower.
+      if (u >= -53 && u < -8 && v >= -13 && v <= 5) {
+        const edge = u === -53 || v === -13 || v === 5;
+        const door = v === 5 && Math.abs(u + 28) <= 2;
+        for (let h = 1; h <= 16; h++) {
+          if (h === 1 || h === 9) { if (h > 1 || !door) put(h, trim); continue; }
+          if (edge && (!door || h > 5)) {
+            const window = v !== 5 || !door;
+            put(h, window && (h >= 4 && h <= 7 || h >= 11 && h <= 14) && (u % 4 === 0 || u === -53 && v % 4 === 0) ? GLASS : stone);
+          }
+        }
+        put(17 + Math.floor((9 - Math.abs(v + 4)) / 2), roof);
+        if (v === 5 && u % 6 === 0 || u === -53 && v % 6 === 0) put(18, stone);
+      }
+      if (a > 9 || b > 9) return;
+      const m = Math.max(a, b);
+      if (m <= 8) {
+        for (let h = 1; h <= 27; h++) {
+          if (m < 7 && h > 4 && h !== 15 && h !== 27) continue;
+          const course = h === 5 || h === 16 || h === 25 || h === 26 || h === 27;
+          const lancet = m === 8 && Math.min(a, b) === 3 && h % 12 >= 7 && h % 12 <= 10;
+          put(h, lancet && !course ? GLASS : course ? trim : stone);
+        }
+      }
+      // Four white dials set into gilded square frames.
+      if (m <= 9) for (let h = 28; h <= 41; h++) {
+        const across = a === 9 ? v : u;
+        const up = h - 34, r = Math.hypot(across, up);
+        const hands = up >= 0 && (across === up && up <= 4 || across === -2 * up && up <= 2);
+        const tick = (across === 0 || up === 0) && r >= 4.5;
+        const dial = m === 9 && r <= 6;
+        put(h, dial ? (r > 5.6 ? gold : hands || tick ? roof : B2.quartz) : h === 28 || h === 41 ? trim : stone);
+      }
+      if (m <= 8) for (let h = 42; h <= 46; h++) {
+        if (m === 8 || h === 46) put(h, h === 46 ? trim : (Math.min(a, b) % 2 === 1 ? roof : stone));
+      }
+      for (let h = 47; h <= 60; h++) {
+        const w = Math.max(1, 8 - Math.floor((h - 47) * .57));
+        if (m === w || h === 47 && m <= w) put(h, (a === w && b === w) || h % 4 === 1 ? gold : roof);
+      }
+      if (m === 0) for (let h = 59; h <= 63; h++) put(h, gold);
+    }},
   {k: 'towerbridge', al: ['tower bridge london', '타워브리지'], ko: '타워 브리지', en: 'Tower Bridge',
     x: -108365, z: -10430, hu: 160, hv: 47, entry: [48, 35], yaw: .94, pitch: .26, col(u, v, put) {
       const a = Math.abs(u), b = Math.abs(v), pier = Math.abs(b - 24);
@@ -13114,6 +13168,144 @@ CMDS.tp = arg => {
   if (/^(원더랜드|블록우드원더랜드|wonderland|blockwoodwonderland|테마파크|themepark|원더캐슬|wondercastle)$/.test(q)) return CMDS.wonderland();
   return CMDS.tpWonder(arg);
 };
+/* ---------- hotels and home country ---------- */
+const HOTEL_FEE = 60000, HOTEL_KEY = 'blockwood.hotel.v1';
+const HOTEL_LOBBY_Z = 8, HOTEL_ROOM_Y = 9, HOTEL_ROOM_X = -7, HOTEL_ROOM_Z = 3, HOTEL_BED_Z = 0;
+const HOTELS = [
+  ['kr', 'Seoul', '서울', 2300, -2190],
+  ['jp', 'Tokyo', '도쿄', 57950, 25650],
+  ['jp', 'Osaka', '오사카', 53300, 36150],
+  ['cn', 'Beijing', '베이징', -52210, -8800],
+  ['cn', 'Shanghai', '상하이', -45950, 14200],
+  ['ca', 'Vancouver', '밴쿠버', 81800, 14100],
+  ['us', 'New York', '뉴욕', 104500, 16720],
+  ['us', 'San Diego', '샌디에이고', 100300, 27400],
+  ['us', 'Honolulu', '호놀룰루', 69520, 24450],
+  ['fr', 'Paris', '파리', -79850, -4600],
+  ['gb', 'London', '런던', -108680, -10310],
+  ['de', 'Frankfurt', '프랑크푸르트', -91980, -1250],
+  ['ke', 'Nairobi', '나이로비', -88240, 27710],
+].map(([country, city, ko, x, z], i) => ({
+  country, k: city.toLowerCase().replace(/\s/g, '') + 'hotel', ko: ko + ' 호텔', en: city + ' Hotel',
+  x, z, hu: 18, hv: 16, entry: [0, 14], pitch: .12, col(u, v, put) { hotelColumn(u, v, put, i); }
+}));
+const SEOUL_HOTEL = HOTELS[0];
+const HOTEL_SIGN = [
+  '#.# .#. ### ### #..',
+  '#.# #.# .#. #.. #..',
+  '### #.# .#. ##. #..',
+  '#.# #.# .#. #.. #..',
+  '#.# .#. .#. ### ###',
+];
+FLM.push(...HOTELS);
+let homeCountry = 'kr', bookedHotel = null;
+try {
+  const saved = JSON.parse(localStorage.getItem(HOTEL_KEY) || 'null');
+  if (saved?.home === 'kr' || Object.hasOwn(COUNTRY, saved?.home)) homeCountry = saved.home;
+  bookedHotel = HOTELS.find(H => H.k === saved?.booking) || null;
+} catch (e) {}
+function saveHotel() {
+  try { localStorage.setItem(HOTEL_KEY, JSON.stringify({home: homeCountry, booking: bookedHotel?.k || null})); } catch (e) {}
+}
+function hotelColumn(u, v, put, i) {
+  const a = Math.abs(u), b = Math.abs(v), wall = [B2.sandstone, BRICK, B2.andesite][i % 3];
+  const trim = B2.quartz, accent = [B2.cyan_wool, B2.red_wool, B2.blue_wool][i % 3];
+  put(0, a <= 13 || v >= 8 ? B2.smooth_stone : GRASS);
+  if (v >= 9 && v <= 12 && a <= 5) {
+    put(5, accent);
+    if (a === 5) for (let h = 1; h < 5; h++) put(h, trim);
+    if (v === 12 && a % 4 === 0) put(5, B2.lamp);
+  }
+  if (v === 10 && a <= 9) for (let i = 0; i < HOTEL_SIGN.length; i++) {
+    if (HOTEL_SIGN[i][u + 9] === '#') put(11 - i, B2.quartz);
+  }
+  if (a > 13 || b > 9) return;
+  const end = a === 13 || b === 9;
+  for (let h = 1; h <= 25; h++) {
+    if (v === 9 && a <= 3 && h <= 4) continue; // lobby entrance
+    if (h % 8 === 0 || h === 25) { put(h, h === 25 ? accent : trim); continue; }
+    if (end) {
+      const pane = h % 8 >= 3 && h % 8 <= 6 && (a === 13 ? b : a) % 5 <= 2;
+      put(h, pane && !(a === 13 && b === 9) ? GLASS : wall);
+    }
+    if (h > 8 && (v === 5 && a > 3 || a === 4 && v <= 5)) {
+      if (!(v === 5 && a >= 6 && a <= 8 && h % 8 <= 3)) put(h, wall);
+    }
+  }
+  if (v === 9 && a <= 10) for (let h = 6; h <= 11; h++) put(h, accent);
+  if ((a === 7 || a === 0) && b === 4) put(7, GLOW);
+  if (u === -9 && v === 0) put(15, GLOW);
+  if (v === -5 && u >= 4 && u <= 10) put(1, PLANKS); // check-in counter
+  if (u === -7 && v === 0) put(HOTEL_ROOM_Y, BED);
+  if (u === -9 && v === 0) put(HOTEL_ROOM_Y, B2.lamp);
+  if (u === -10 && v === -7) put(HOTEL_ROOM_Y, PLANKS);
+  if (u === -8 && v === -7) put(HOTEL_ROOM_Y, B2.bookshelf);
+}
+const currentCountry = () => dim === 'o' ? zoneAt(P.x, P.z) : null;
+const hotelName = H => lang === 'en' ? H.en : H.ko;
+const homeName = () => homeCountry === 'kr' ? (lang === 'en' ? 'South Korea' : '대한민국') : COUNTRY[homeCountry][lang];
+function setHomeCountry() {
+  const country = currentCountry();
+  if (!country || country === 'sea' || sleeping) return 'Stand in a country before using /set home.';
+  homeCountry = country;
+  saveHotel();
+  return lang === 'en' ? `Home country set to ${homeName()}.` : `고향 나라를 ${homeName()}(으)로 정했어요.`;
+}
+function hotelNear(H) {
+  return dim === 'o' && Math.abs(P.x - H.x) < H.hu + 1 && Math.abs(P.z - H.z) < H.hv + 1 &&
+    P.y >= CITY_Y && P.y <= CITY_Y + 26;
+}
+function hotelLobby(H) {
+  goTo(H.x, CITY_Y + 1, H.z + HOTEL_LOBBY_Z); P.fly = false; P.yaw = P.pitch = 0; saveDirty = true;
+}
+CMDS.hotel = CMDS['호텔'] = arg => {
+  if (sleeping || dead) return 'Use /hotel when you are up.';
+  const action = (arg || '').trim().toLowerCase();
+  if (action === 'checkout') {
+    if (!bookedHotel || !hotelNear(bookedHotel)) return 'Check out from the hotel you booked.';
+    hotelLobby(bookedHotel); bookedHotel = null; saveHotel();
+    return lang === 'en' ? 'Checked out.' : '체크아웃했어요.';
+  }
+  const country = currentCountry();
+  if (!country || country === 'sea' || country === homeCountry) {
+    return lang === 'en' ? `Hotels are for trips abroad. Your home country is ${homeName()}.` : `해외에서만 호텔에 묵을 수 있어요. 고향 나라는 ${homeName()}이에요.`;
+  }
+  const nearby = HOTELS.filter(H => H.country === country);
+  if (!nearby.length) return 'There are no hotels in this country yet.';
+  if (!action) {
+    const H = nearby.reduce((a, b) => Math.hypot(a.x - P.x, a.z - P.z) <= Math.hypot(b.x - P.x, b.z - P.z) ? a : b);
+    hotelLobby(H);
+    return `${hotelName(H)} · /hotel book · ${fmtWon(HOTEL_FEE)}`;
+  }
+  if (action !== 'book') return '/hotel · /hotel book · /hotel checkout';
+  const H = nearby.find(H => Math.abs(P.x - H.x) < 13 && Math.abs(P.z - H.z) < 9 && Math.abs(P.y - CITY_Y - 1) < 2);
+  if (!H) return 'Go to the lobby first with /hotel.';
+  const x = H.x + HOTEL_ROOM_X, y = CITY_Y + HOTEL_ROOM_Y, z = H.z + HOTEL_ROOM_Z;
+  if (!SOLID[getBlock(x, y - 1, z)] || SOLID[getBlock(x, y, z)] || SOLID[getBlock(x, y + 1, z)] ||
+    getBlock(x, y, H.z + HOTEL_BED_Z) !== BED) return 'This room is closed.';
+  if (bookedHotel !== H) {
+    if (!payFare(HOTEL_FEE, hotelName(H))) return 'Not enough money for the room.';
+    bookedHotel = H; saveHotel();
+  }
+  goTo(x, y, z); P.fly = false; P.yaw = P.pitch = 0; saveDirty = true;
+  return lang === 'en' ? 'Checked in. Use the bed at night or type /hotel checkout.' : '체크인했어요. 밤에는 침대를 사용하고 나가려면 /hotel checkout을 입력하세요.';
+};
+function hotelBedAt(x, y, z) {
+  if (dim !== 'o' || y !== CITY_Y + HOTEL_ROOM_Y) return null;
+  return HOTELS.find(H => H.x + HOTEL_ROOM_X === x && H.z + HOTEL_BED_Z === z) || null;
+}
+function useHotelBed(H, x, y, z) {
+  if (H.country === homeCountry || bookedHotel !== H) {
+    toast(lang === 'en' ? 'Book a room abroad with /hotel book first.' : '해외 호텔에서 먼저 /hotel book을 입력해 예약하세요.');
+    return;
+  }
+  if (dayAmt > .35) { toast(lang === 'en' ? 'You can sleep at night.' : '밤에 잘 수 있어요.'); return; }
+  sleepInBed(x, y, z, () => {
+    bookedHotel = null; saveHotel();
+    if (hotelNear(H)) hotelLobby(H);
+  });
+}
+
 /* ---------- 베이징 동물원 (Beijing Zoo) with its 판다관 (Panda House) ---------- */
 // In the west of 베이징 is the real Beijing Zoo. Through the red gate with its yellow tiled roof are the pens, each
 // behind glass so you can watch: the big 판다관 with bamboo groves, a climbing frame, a pond and the pandas' house (and
@@ -13136,18 +13328,17 @@ const ZOOS = [
   {city: 'Honolulu', k: 'honoluluzoo', ko: '호놀룰루 동물원', en: 'Honolulu Zoo', x: 70080, z: 24680, color: B2.sandstone}
 ].map(Z => ({...Z, hu: 90, hv: 73, col(u, v, put) { zooCol(u, v, put, Z.color); }}));
 const SEOUL_ZOO = ZOOS[1];
-const seoulZooNear = (x, z, pad) => Math.abs(x - SEOUL_ZOO.x) <= SEOUL_ZOO.hu + pad && Math.abs(z - SEOUL_ZOO.z) <= SEOUL_ZOO.hv + pad;
-function buildSeoulZoo(data, ox, oz) {
-  const Z = SEOUL_ZOO;
-  if (!seoulZooNear(ox + 8, oz + 8, 22)) return;
+const seoulAttractionNear = (L, x, z, pad) => Math.abs(x - L.x) <= L.hu + pad && Math.abs(z - L.z) <= L.hv + pad;
+function buildSeoulAttraction(data, ox, oz, Z) {
+  if (!seoulAttractionNear(Z, ox + 8, oz + 8, 22)) return;
   for (let x = ox; x < ox + CS; x++) {
     for (let z = oz; z < oz + CS; z++) {
-      if (!seoulZooNear(x, z, 14)) continue;
+      if (!seoulAttractionNear(Z, x, z, 14)) continue;
       const base = idxOf(x - ox, 0, z - oz);
       data.fill(AIR, base + CITY_Y + 1, base + H);
       data[base + CITY_Y - 1] = STONE;
       data[base + CITY_Y] = B2.smooth_stone;
-      if (seoulZooNear(x, z, 0)) Z.col(x - Z.x, z - Z.z, (h, b) => { data[base + CITY_Y + h] = b; });
+      if (seoulAttractionNear(Z, x, z, 0)) Z.col(x - Z.x, z - Z.z, (h, b) => { data[base + CITY_Y + h] = b; });
     }
   }
 }

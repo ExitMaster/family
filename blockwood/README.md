@@ -6,8 +6,8 @@ build on it, fly over it. The world saves in the browser.
 
 > <https://unimai.net/blockwood/>
 
-The title screen and `/version` show the running release. Update the title-screen version with each release.
-Version **15.6** adds Tower Bridge, the Arc de Triomphe, and the Balboa Park Botanical Building.
+The title screen and `/version` show the running release. Increase the title-screen version by 0.5 with each release (for example, 15.5, 16.0, 16.5).
+Version **16.0** adds Big Ben, Tower Bridge, the Arc de Triomphe, the Balboa Park Botanical Building, and hotels for trips abroad.
 Version **15.5** introduced helicopters and the name **unimai block**.
 
 ## Controls
@@ -472,7 +472,8 @@ Version **15.5** introduced helicopters and the name **unimai block**.
   `/tp eiffel tower` to visit directly. The **Palais Garnier** (`/tp palais garnier`) has an auditorium under its dome.
   Use `/tp arc de triomphe` to walk under the stone arch and see the eternal flame.
 - **🇬🇧 영국 (United Kingdom)**: visit **London** and the open-air **Globe Theatre** with `/tp london` and `/tp globe`.
-  Use `/tp tower bridge` to cross the Thames on the bridge with two stone towers and blue walkways.
+  Use `/tp big ben` to see the four clock faces of **Elizabeth Tower** at the Palace of Westminster,
+  and `/tp tower bridge` to cross the Thames between two stone towers and blue walkways.
   Cars keep left. Fly to Heathrow with `/flight london` from Incheon, Paris, Frankfurt, San Diego or New York.
 - **🇩🇪 독일 (Germany)**: **Frankfurt** has tall glass towers and the **Alte Oper** theater. Use `/tp frankfurt`,
   `/tp alte oper`, or `/flight frankfurt` from Incheon, Heathrow, Paris or Nairobi.
@@ -480,6 +481,10 @@ Version **15.5** introduced helicopters and the name **unimai block**.
   `/tp kenya national theatre` for a show hall, or `/tp safari` to visit the savanna. Kenya is the only region where
   wild land animals spawn out in the open. Look for herds of zebras, giraffes and elephants, and watch for lions.
   Fish, pets and zoo animals are still in the game.
+- **Hotels abroad**: `/set home` makes your current country your home country. You start with South Korea as
+  home. In another country, use `/hotel` to go to a lobby and `/hotel book` to rent a room for ₩60,000.
+  Use the bed at night to sleep and check out in the morning, or type `/hotel checkout` to leave early.
+  Hotel beds keep your regular respawn point.
 - **City zoos**: `/zoo` takes you to the zoo for the city you're in. You can also use `/tp seoul zoo`, `/tp ueno zoo`,
   `/tp tennoji zoo`, `/tp shanghai zoo`, `/tp vancouver zoo`, `/tp central park zoo`, `/tp san diego zoo`,
   `/tp paris zoo`, `/tp london zoo`, `/tp frankfurt zoo`, `/tp nairobi zoo`, or `/tp beijing zoo`.
