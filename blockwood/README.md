@@ -7,6 +7,7 @@ build on it, fly over it. The world saves in the browser.
 > <https://unimai.net/blockwood/>
 
 The title screen and `/version` show the running release. Increase the title-screen version by 0.5 with each release (for example, 15.5, 16.0, 16.5).
+Version **17.0** adds driving time trials, all 17 Tōkaidō Shinkansen stations, Hikari service, and a taxi to Odawara Castle.
 Version **16.5** adds Singapore, Australia, the Tesla Motorhome, traffic physics, car portals, and higher job pay.
 Version **16.0** adds Big Ben, Tower Bridge, the Arc de Triomphe, the Balboa Park Botanical Building, and hotels for trips abroad.
 Version **15.5** introduced helicopters and the name **unimai block**.
@@ -439,7 +440,12 @@ Version **15.5** introduced helicopters and the name **unimai block**.
   (₩2,000 in Japan, ₩1,000 in China); you hear the stops and the 환승 lines, and Shift gets off. `/tp 긴자역`,
   `/tp 우에노`, `/tp 인민광장`, or `/subway` for the nearest station.
   The **도카이도 신칸센 (Tokaido Shinkansen)** runs on a high viaduct from **도쿄** through **시나가와** and
-  **신요코하마**, round wide curves past **후지산**, to **나고야**, **교토** and **신오사카**, the real Nozomi stops.
+  **신요코하마**, past **후지산**, to **신오사카**. **Kodama** stops at all 17 stations in order.
+  Tokyo, Shinagawa, Shin-Yokohama, Odawara, Atami, Mishima, Shin-Fuji, Shizuoka, Kakegawa, Hamamatsu,
+  Toyohashi, Mikawa-Anjo, Nagoya, Gifu-Hashima, Maibara, Kyoto, and Shin-Osaka are all visitable.
+  `/hikari` takes you to a station served by Hikari. The line also runs the faster Nozomi service.
+  From `/tp odawara station`, take `/taxi odawara castle` to the castle gate for ₩4,800.
+  Use `/taxi odawara station` at the castle to go back.
   The white-and-blue trains (six long cars with a duck-bill nose at each end, bending round the curves car by car) keep
   left, speed up to about 300 km/h between stations and wait 15 seconds at each with their doors open. Right-click (or
   tap) one to get on; each stretch costs the real fare difference (도쿄 → 신오사카 ₩135,000 in all), paid as the train
@@ -493,6 +499,9 @@ Version **15.5** introduced helicopters and the name **unimai block**.
 - **🇦🇺 호주 (Australia)**: use `/tp sydney`, `/tp sydney opera house`, or `/tp taronga zoo`. Take
   `/flight sydney` from Incheon on Korean Air or from Singapore on Singapore Airlines or Qantas. Traffic keeps
   left in both new countries, and both cities have hotels for visitors.
+- **Driving time trials**: type `/race singapore` for the Singapore Circuit or `/race sydney` for the Sydney Rally.
+  A loaner car lines up for the countdown. Drive through the glowing gates in order and beat the medal times.
+  Your browser saves your best times. Use `/race best` to see them or `/race quit` to leave a race.
 - **Hotels abroad**: `/set home` makes your current country your home country. You start with South Korea as
   home. In another country, use `/hotel` to go to a lobby and `/hotel book` to rent a room for ₩60,000.
   Use the bed at night to sleep and check out in the morning, or type `/hotel checkout` to leave early.

@@ -71,6 +71,11 @@ body{
   transition:opacity .4s;opacity:0;white-space:nowrap;
 }
 #toast.on{opacity:1;transition:none}
+#raceHud{position:fixed;z-index:3;left:50%;transform:translateX(-50%);top:48px;padding:6px 14px;border:1px solid #4cfde0;border-radius:7px;background:#071c24ec;color:#d9fff7;text-align:center;pointer-events:none;font:600 13px var(--display);white-space:nowrap}
+#raceHud[hidden]{display:none}
+body.racing #teslaHud .view,body.racing #touch :is(#bBag,#bMode,#bFly,#bDown,#bJump){display:none}
+#raceClock{display:block;color:#69ffe2;font:700 21px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+@media(max-width:620px){#raceHud{top:70px}}
 #signEd{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;display:flex;flex-direction:column;gap:10px;align-items:center;
   background:rgba(20,16,10,.86);color:#fff;padding:16px;border-radius:12px;max-width:calc(100vw - 32px)}
 #signEd[hidden]{display:none}
@@ -263,6 +268,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <div id="friendMarks" aria-hidden="true"></div>
 <input id="chatIn" type="text" maxlength="80" autocomplete="off" placeholder="Say something, or /help · Enter sends · Esc cancels" hidden>
 <div id="toast" role="status"></div>
+<div id="raceHud" hidden><span id="raceHead"></span><b id="raceClock"></b></div>
 <div id="teslaHud" hidden><div class="view"><canvas id="parkCv"></canvas></div><div class="bar"><span id="hudGear"></span><span class="sp"><b id="hudSpeed">0</b> km/h</span><span class="bat"><i id="hudBatBar"></i></span><span id="hudBat"></span></div><div id="hudAp"></div></div>
 <div id="elevPick" hidden><b>Which floor?</b><span id="elevNow"></span><div id="elevBtns"></div><div class="row2"><input id="elevIn" type="text" maxlength="3" autocomplete="off" placeholder="Floor"><button id="elevClose" class="btn small" type="button">Close</button></div><small>Type a floor and press Enter (B1 is the car park), or click one</small></div>
 <div id="signEd" hidden><b>Write on your sign</b><textarea id="signTxt" rows="4" maxlength="67" spellcheck="false" placeholder="Up to 4 lines"></textarea><small>Enter = done · Shift+Enter = new line</small><button id="signDone" class="btn primary small" type="button">Done</button></div>
@@ -315,7 +321,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <div id="overlay">
   <div class="card" id="card">
     <h1>unimai block</h1>
-    <p class="lede" id="gameVersion">v16.5</p>
+    <p class="lede" id="gameVersion">v17.0</p>
     <p class="lede">An endless voxel world of hills, lakes and oak forests. Dig it up, build on it, fly over it. Your world saves in this browser.</p>
     <p id="timeUp" class="lede" hidden style="color:var(--gold);font-weight:600"></p>
     <button id="play" class="btn primary" type="button">Play</button>
@@ -332,6 +338,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Eat</dt><dd>Right click while holding food (Survival)</dd>
       <dt>Villagers</dt><dd>Right click a villager to trade for emeralds (Survival)</dd>
       <dt>Taxi</dt><dd><code>/taxi 강남역</code> (or school, mart, maple xi, X Z): a 택시 drives you there and you pay the meter</dd>
+      <dt>Time trials</dt><dd><code>/race singapore</code> or <code>/race sydney</code>. Drive through the glowing gates and try for gold.</dd>
       <dt>Money</dt><dd><code>/money</code> shows your ₩. <code>/job</code> gives you a delivery, <code>/job taxi</code>, <code>/job bus</code>, <code>/job pilot</code> (at an airport), <code>/job police</code>, <code>/job fire</code>, <code>/job ktx</code> (or srt, itx, arex, subway: drive the train), <code>/buy</code> and <code>/sell</code> at a store, <code>/buy car tesla model y l</code>, <code>/pay NAME 5000</code></dd>
       <dt>KTX · SRT · ITX</dt><dd><code>/tp ktx 서울</code>, <code>/tp 수서</code> (SRT), <code>/tp 강릉</code>, <code>/tp itx 춘천</code>, <code>/tp 인천공항1터미널</code> (공항철도). 환승 gates on the platforms take you to the other lines at real transfer stations, wait on the platform and right-click the train. Each stretch is paid as it leaves; <kbd>Shift</kbd> gets off at a station</dd>
       <dt>Express bus</dt><dd>At the 고속버스터미널 (<code>/tp 고속터미널</code>), <code>/고속버스 부산</code> buys a ticket down 경부고속도로</dd>
@@ -4485,7 +4492,7 @@ function closeChat() { chatIn.hidden = true; chatLog.classList.remove('open'); c
 const myName = () => mp.on ? mp.name : (mpName.value.trim() || 'You').slice(0, 12);
 const CMDS = {
   version: () => `unimai block ${$('#gameVersion').textContent}`,
-  help: () => 'Admin commands: type /admin. Hold the knife and right-click a block to cut it open. Commands: /find  /tp NAME  /tp X Y Z  /tp CAR MODEL  /nav PLACE or X Z  /smart summon  /summon garage  /spawn  /set room spawn point  /trade NAME  /pvp on|off  /kick NAME  /kill  /life NAME  /clone  /unclone  /summon 10 NAME  /unsummon  /no more NAME  /mobs  /day  /night  /weather rain|storm|clear  /seed  /fly  /hotel  /set home  /version  /clear',
+  help: () => 'Admin commands: type /admin. Hold the knife and right-click a block to cut it open. Commands: /find  /tp NAME  /tp X Y Z  /tp CAR MODEL  /nav PLACE or X Z  /smart summon  /summon garage  /spawn  /set room spawn point  /trade NAME  /pvp on|off  /kick NAME  /kill  /life NAME  /clone  /unclone  /summon 10 NAME  /unsummon  /no more NAME  /mobs  /day  /night  /weather rain|storm|clear  /seed  /fly  /race  /hotel  /set home  /version  /clear',
   day: () => { setTod(.1); return 'The sun comes up'; },
   night: () => { setTod(.6); return 'Night falls… watch out for monsters'; },
   seed: () => 'World seed: ' + SEED,
@@ -7736,6 +7743,7 @@ function honk() {
 }
 function driveCar(dt) {
   const c = driving, fl = Math.floor, x0 = c.x, z0 = c.z;
+  if (race?.car === c && race.countdown > 0) return;
   hornT -= dt;
   if (S.on && !carHum) humOn();
   const thr = taxiRide && taxiRide.car === c ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y; // in a taxi, the driver drives
@@ -9775,6 +9783,7 @@ function parkSpots(c) {
   return out.sort((a, b) => a.d - b.d);
 }
 function startAutoPark() {
+  if (race && race.car === driving) { toast('Finish the time trial first.'); return; }
   const c = driving;
   if (!c) return;
   if (autoPark) { autoPark = null; toast('Autopark off'); return; }
@@ -10679,6 +10688,7 @@ function renderTopView() {
 // Autopilot (U): keeps to your lane on the road or highway at the set speed, slows for cars ahead and stops at red lights.
 // W/S change the set speed; steering (A/D) or getting out turns it off.
 function toggleAutopilot(c) {
+  if (race?.car === c) { toast('You steer during a time trial.'); return; }
   if (autopilot) { autopilot = null; toast('Autopilot off', 1200); tone(700, 500, .15, .06, 'sine'); return; }
   const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), axis = Math.abs(fx) > Math.abs(fz) ? 'x' : 'z', dir = Math.sign(axis === 'x' ? fx : fz) || 1;
   const across = axis === 'x' ? c.z : c.x, line = nearLine(across), hl = nearHwy(across);
@@ -10714,6 +10724,15 @@ function steerCarToward(c, ax, az, dt) {
 }
 function autopilotStep(c, dt) {
   const ap = autopilot;
+  if (ap.odawara !== undefined) {
+    const left = (ap.odawara - c.x) * ap.dir;
+    steerCarToward(c, c.x + ap.dir * 8, ap.line, dt);
+    const want = Math.min(ap.set, Math.max(0, left) * 1.55);
+    c.speed += Math.max(-14 * dt, Math.min(5 * dt, want - c.speed));
+    c.brake = want < c.speed;
+    if (left < .35 && c.speed < .5) { c.speed = 0; autopilot = null; }
+    return;
+  }
   if (ap.hwy) { // like Navigate on Autopilot: pass slower cars, then move back out of the fast lane
     const along = ap.axis === 'x' ? c.x : c.z, lanes = HW_LANES[ap.axis][ap.dir > 0 ? 0 : 1], k = lanes.indexOf(ap.off);
     if ((ap.lcT = (ap.lcT || 0) - dt) <= 0 && Math.abs((ap.axis === 'x' ? c.z : c.x) - (ap.line + ap.off)) < .5) {
@@ -10829,6 +10848,7 @@ function planRoute(c, dst) {
   return [{axis: A, line: L, dir: sg(X - a0), turnAt: X + laneOff(P2, dP)}, {axis: P2, line: X, dir: dP, turnAt: dst.line + laneOff(A, d3)}, {axis: A, line: dst.line, dir: d3, end: dst.b}];
 }
 function setNav(q) {
+  if (race) return 'You steer during a time trial.';
   if (!driving) return 'Get in a car first, then type /nav and where to go';
   if (/^\s*(stop|off|cancel)\s*$/i.test(q || '')) { if (autopilot) autopilot = null; return 'Navigation stopped'; }
   if (!(q || '').trim()) return 'Type /nav and a place: gas station, school, mart, park, apartment, mansion, garage, home, or X Z';
@@ -11904,10 +11924,16 @@ const FH_Y = ROAD_Y + 18, FH_R = 160, FH_DW = 15, FH_ST = 30, FH_A = 4, FH_CAR =
 const FH_HALF = (FH_NC * FH_CAR + (FH_NC - 1) * FH_GAP) / 2; // half a train, without its noses
 // stations are [korean, local, english, [x, z] on the route, fare from the first station (won)]
 const FHSR = [
-  {c: 'jp', key: 'tokaido', ko: '도카이도 신칸센', en: 'Tokaido Shinkansen', local: '東海道新幹線', tko: '노조미', ten: 'Nozomi', color: '#0a4ea2', stripe: 0x0a4ea2, nose: 0xf4f6f8, seat: 0x3d6db5, vmax: 85, n: 4, min: 10000,
+  {c: 'jp', key: 'tokaido', ko: '도카이도 신칸센', en: 'Tokaido Shinkansen', local: '東海道新幹線', tko: '고다마', ten: 'Kodama', color: '#0a4ea2', stripe: 0x0a4ea2, nose: 0xf4f6f8, seat: 0x3d6db5, vmax: 85, n: 4, min: 10000,
     pts: [[58100, 25950], [56200, 25950], [56200, 33400], [53570, 33400], [53570, 35610]],
     st: [['도쿄', '東京', 'Tokyo', [58060, 25950], 0], ['시나가와', '品川', 'Shinagawa', [57480, 25950], 3000], ['신요코하마', '新横浜', 'Shin-Yokohama', [56760, 25950], 30000],
-      ['나고야', '名古屋', 'Nagoya', [55150, 33400], 103000], ['교토', '京都', 'Kyoto', [53570, 34420], 128000], ['신오사카', '新大阪', 'Shin-Osaka', [53570, 35570], 135000]]},
+      ['오다와라', '小田原', 'Odawara', [56200, 26630], 35000], ['아타미', '熱海', 'Atami', [56200, 27200], 39000],
+      ['미시마', '三島', 'Mishima', [56200, 27900], 43000], ['신후지', '新富士', 'Shin-Fuji', [56200, 28900], 51000],
+      ['시즈오카', '静岡', 'Shizuoka', [56200, 30050], 61000], ['가케가와', '掛川', 'Kakegawa', [56200, 31040], 72000],
+      ['하마마쓰', '浜松', 'Hamamatsu', [56200, 32060], 81000], ['도요하시', '豊橋', 'Toyohashi', [56200, 32940], 90000],
+      ['미카와안조', '三河安城', 'Mikawa-Anjo', [55710, 33400], 97000], ['나고야', '名古屋', 'Nagoya', [55150, 33400], 103000],
+      ['기후하시마', '岐阜羽島', 'Gifu-Hashima', [54570, 33400], 107000], ['마이바라', '米原', 'Maibara', [53960, 33400], 116000],
+      ['교토', '京都', 'Kyoto', [53570, 34420], 128000], ['신오사카', '新大阪', 'Shin-Osaka', [53570, 35570], 135000]]},
   {c: 'cn', key: 'jinghu', ko: '징후 고속철도', en: 'Beijing–Shanghai High-Speed Railway', local: '京沪高速铁路', tko: '푸싱호', ten: 'Fuxing', color: '#c8102e', stripe: 0xc8102e, nose: 0xe9ecef, seat: 0x4a6fa5, vmax: 95, n: 4, min: 5000,
     pts: [[-51700, -8490], [-51700, 6000], [-48000, 6000], [-48000, 13800], [-46310, 13800]],
     st: [['베이징남', '北京南', 'Beijing South', [-51700, -8450], 0], ['톈진남', '天津南', 'Tianjin South', [-51700, -5900], 10000], ['지난서', '济南西', 'Jinan West', [-51700, 0], 35000],
@@ -11964,6 +11990,26 @@ for (const L of FHSR) {
   L.plaza = L.st.map(s => !cityAt(s[3][0], s[3][1])); // out in the country: a square at street level
   L.seg = L.S.slice(1).map((S, i) => fhSegT(L, S - L.S[i]));
   L.T = L.seg.reduce((a, b) => a + b + FH_DW, FH_DW);
+}
+// All three services use the same Tokaido tracks and platforms.
+const KODAMA = FHSR[0];
+function expressFH(key, ten, tko, stops) {
+  const st = stops.map(i => KODAMA.st[i]), S = stops.map(i => KODAMA.S[i]);
+  const L = {...KODAMA, key, ten, tko, st, S};
+  L.seg = S.slice(1).map((at, i) => fhSegT(L, at - S[i]));
+  L.T = L.seg.reduce((total, t) => total + t + FH_DW, FH_DW);
+  return L;
+}
+const HIKARI = expressFH('hikari', 'Hikari', '히카리', [0, 1, 2, 7, 9, 12, 15, 16]);
+const NOZOMI = expressFH('nozomi', 'Nozomi', '노조미', [0, 1, 2, 12, 15, 16]);
+const FH_SERVICES = [NOZOMI, HIKARI, KODAMA, FHSR[1]];
+const FH_HEADWAY = 28;
+const FH_JP_SLOT = KODAMA.T - NOZOMI.T + FH_HEADWAY * 3;
+const FH_JP_GROUPS = Math.ceil(KODAMA.T / FH_JP_SLOT);
+for (const [i, L] of [NOZOMI, HIKARI, KODAMA].entries()) {
+  L.n = FH_JP_GROUPS;
+  L.period = FH_JP_SLOT * FH_JP_GROUPS;
+  L.startDelay = i * FH_HEADWAY;
 }
 // is (x, z) near a line? (for keeping buildings and villages out of its way)
 function fhNear(x, z, pad) {
@@ -12025,7 +12071,12 @@ function fhSegPos(L, d, q) { // [how far along, how fast] q seconds into a stret
 }
 // where train k going dir is at time t: {s, i (its station, or the one it left), next, dwell, p, v, end}
 function fhTrain(L, dir, k, t) {
-  const n = L.S.length, p = ((t + k * L.T / L.n + (dir > 0 ? 0 : L.T / (2 * L.n)) + FHSR.indexOf(L) * 11) % L.T + L.T) % L.T;
+  const n = L.S.length, period = L.period || L.T, slot = period / L.n;
+  const p = fmod(t + k * slot + (dir > 0 ? 0 : slot / 2) - (L.startDelay || 0) + (L.c === 'cn' ? 11 : 0), period);
+  if (p >= L.T) {
+    const i = dir > 0 ? n - 1 : 0;
+    return {s: L.S[i], i, dwell: true, p: FH_DW, v: 0, end: true, idle: true};
+  }
   let q = p;
   for (let c = 0; c < n; c++) {
     const i = dir > 0 ? c : n - 1 - c;
@@ -12086,12 +12137,12 @@ const fhTrains = new Map();
 let fhHintT = 0; // (fhRide, the high-speed train abroad you're on, is up with the other rides)
 function updateFH(dt) {
   const want = new Set(), t = serverNow() / 1000;
-  if (dim === 'o' && !flight) for (const L of FHSR) {
+  if (dim === 'o' && !flight) for (const L of FH_SERVICES) {
     if (P.x < L.bb[0] - 500 || P.x > L.bb[2] + 500 || P.z < L.bb[1] - 500 || P.z > L.bb[3] + 500) continue;
     const me = fhNearest(L, P.x, P.z);
     for (const dir of [1, -1]) for (let k = 0; k < L.n; k++) {
       const tr = fhTrain(L, dir, k, t), key = L.key + dir + '_' + k, mine = fhRide && fhRide.k === key;
-      if (!mine && (me.d > 400 || Math.abs(tr.s - me.s) > 450)) continue;
+      if (!mine && (tr.idle || me.d > 400 || Math.abs(tr.s - me.s) > 450)) continue;
       want.add(key);
       let o = fhTrains.get(key);
       if (!o) { o = {k: key, L, dir, n: k, ...makeFH(L, dir)}; scene.add(o.g); fhTrains.set(key, o); }
@@ -12111,7 +12162,7 @@ function fhTrainNear() {
   const t = serverNow() / 1000;
   for (const o of fhTrains.values()) {
     const L = o.L, tr = fhTrain(L, o.dir, o.n, t), me = fhNearest(L, P.x, P.z), lat = fhLat(L, o.dir);
-    if (me.d > 10 || Math.abs(me.s - tr.s) > FH_HALF) continue;
+    if (tr.idle || me.d > 10 || Math.abs(me.s - tr.s) > FH_HALF) continue;
     if ((Math.sign(me.w) === Math.sign(lat) && Math.abs(me.w) >= 4.5 && Math.abs(me.w) <= 8.5) || Math.abs(me.w - lat) <= 1.8) return {o, tr, me};
   }
   return null;
@@ -12186,7 +12237,11 @@ function updateFHSigns(dt) {
       for (const sd of [-1, 1]) {
         for (const da of [-20, 0, 20]) { put(tex, 8, 1.4, da, sd * 8.45, FH_Y + 3.4, -sd); put(tex2, 8, .7, da, sd * 8.45, FH_Y + 2.4, -sd); }
         const dir = Math.sign(fhLat(L, 1)) === sd ? 1 : -1, nxt = i + dir;
-        put(ledTex(nxt >= 0 && nxt < L.st.length ? `${fhDest(L, dir)} · ${lang === 'en' ? 'Next' : '다음'} ${lang === 'en' ? L.st[nxt][2] : L.st[nxt][0]}` : (lang === 'en' ? 'Terminus · Not in service' : '종착역 · 타지 마세요')), 7, .6, 0, sd * 6.5, FH_Y + 6.4, -sd);
+        const serviceNames = L === KODAMA ? FH_SERVICES.filter(T => T.c === 'jp' && T.S.includes(S)).map(T => lang === 'en' ? T.ten : T.tko) : [lang === 'en' ? L.ten : L.tko];
+        const board = nxt >= 0 && nxt < L.st.length ?
+          `${serviceNames.join(' / ')} · ${lang === 'en' ? 'To ' + L.st[dir > 0 ? L.st.length - 1 : 0][2] : L.st[dir > 0 ? L.st.length - 1 : 0][0] + '행'}` :
+          (lang === 'en' ? 'Terminus · Not in service' : '종착역 · 타지 마세요');
+        put(ledTex(board), 7, .6, 0, sd * 6.5, FH_Y + 6.4, -sd);
         put(tex, 6, 1.05, sd * (FH_ST + 1 + FH_Y - CITY_Y), sd * 9.6, CITY_Y + 3.5, sd); // at the foot of the stairs
       }
       scene.add(grp); fhSigns.set(key, grp);
@@ -12197,19 +12252,19 @@ function updateFHSigns(dt) {
 // where you are on it
 function fhAddr() {
   const r = fhRide && fhTrains.get(fhRide.k);
-  for (const L of FHSR) {
-    if (r ? r.L !== L : P.y < FH_Y || P.y > FH_Y + 8 || P.x < L.bb[0] - 20 || P.x > L.bb[2] + 20 || P.z < L.bb[1] - 20 || P.z > L.bb[3] + 20) continue;
+  for (const L of r ? [r.L] : FHSR) {
+    if (!r && (P.y < FH_Y || P.y > FH_Y + 8 || P.x < L.bb[0] - 20 || P.x > L.bb[2] + 20 || P.z < L.bb[1] - 20 || P.z > L.bb[3] + 20)) continue;
     const me = fhNearest(L, P.x, P.z);
     if (me.d > 10) continue;
     const i = L.S.findIndex(S => Math.abs(S - me.s) <= FH_ST + 2);
-    return `  · 🚄 ${fhLine(L)}${i >= 0 ? ' · ' + fhName(L, i) : ''}`;
+    return `  · 🚄 ${fhLine(L)}${r ? ' · ' + (lang === 'en' ? L.ten : L.tko) : ''}${i >= 0 ? ' · ' + fhName(L, i) : ''}`;
   }
   return null;
 }
 function fhFind(q) {
-  q = (q || '').trim().toLowerCase().replace(/\s+/g, '').replace(/(역|station|駅|站)$/, '');
+  q = (q || '').trim().toLowerCase().replace(/[\s-]+/g, '').replace(/(역|station|駅|站)$/, '');
   if (!q) return null;
-  for (const L of FHSR) for (let i = 0; i < L.st.length; i++) if (L.st[i].slice(0, 3).some(n => n.toLowerCase().replace(/\s+/g, '') === q)) return {L, i};
+  for (const L of FHSR) for (let i = 0; i < L.st.length; i++) if (L.st[i].slice(0, 3).some(n => n.toLowerCase().replace(/[\s-]+/g, '') === q)) return {L, i};
   return null;
 }
 function tpFH({L, i}) {
@@ -12219,7 +12274,14 @@ function tpFH({L, i}) {
   return lang === 'en' ? `Whoosh! ${L.st[i][2]} (${L.en})` : `${L.st[i][0]}역 ${L.st[i][1]}에 왔어요! (${L.ko})`;
 }
 // /shinkansen, /고속철: to the nearest station on the line (or its first one)
-CMDS.shinkansen = CMDS['신칸센'] = () => fhGo(FHSR[0]);
+CMDS.shinkansen = CMDS['신칸센'] = a => {
+  const q = (a || '').trim().toLowerCase();
+  const L = FH_SERVICES.find(T => T.c === 'jp' && (T.ten.toLowerCase() === q || T.tko === q));
+  return fhGo(L || KODAMA);
+};
+CMDS.hikari = CMDS['히카리'] = () => fhGo(HIKARI);
+CMDS.nozomi = CMDS['노조미'] = () => fhGo(NOZOMI);
+CMDS.kodama = CMDS['고다마'] = () => fhGo(KODAMA);
 CMDS['고속철'] = CMDS.gaotie = CMDS.bullettrain = CMDS.fuxing = () => fhGo(FHSR[1]);
 function fhGo(L) {
   const me = dim === 'o' ? fhNearest(L, P.x, P.z) : null;
@@ -12867,6 +12929,202 @@ LIVERIES.push({k: 'DL', name: 'DELTA', body: 0xffffff, tail: 0x172b55, text: '#b
   {k: 'SQ', name: 'SINGAPORE AIRLINES', body: 0xf7f7f5, tail: 0x102347, text: '#112853'},
   {k: 'QF', name: 'QANTAS', body: 0xffffff, tail: 0xc51d2c, text: '#202125'});
 for (const A of AIRPORTS) A.carriers = airportAirlines(A);
+
+/* ---------- Odawara Castle and its station taxi ---------- */
+const ODAWARA_TAXI = {stationX: 56226, castleX: 56378, z: 26584, stationZ: 26630};
+FLM.push(
+  {k: 'odawarataxiroad', ko: '오다와라 택시 승강장', en: 'Odawara Taxi Rank', x: 56302, z: ODAWARA_TAXI.z, hu: 91, hv: 5,
+    entry: [-76, 4], yaw: -Math.PI / 2, col(u, v, put) {
+      put(0, Math.abs(v) === 5 ? B2.smooth_stone : Math.abs(v) === 4 || v === 0 && u % 8 < 4 ? B2.road_white : B2.asphalt);
+      if (Math.abs(v) === 5 && (u === -80 || u === 82)) { put(1, B2.iron_block); put(2, B2.iron_block); put(3, B2.lamp); }
+    }},
+  {k: 'odawaracastle', al: ['小田原城', '오다와라성'], ko: '오다와라 성', en: 'Odawara Castle', x: ODAWARA_TAXI.castleX, z: 26543,
+    hu: 37, hv: 34, entry: [0, 23], pitch: .40, col(u, v, put) {
+      const a = Math.abs(u), b = Math.abs(v), stone = B2.andesite, white = B2.quartz;
+      const roof = B2.slate, timber = B2.darkoak_log;
+      put(0, a <= 3 || b <= 9 ? B2.smooth_stone : GRASS);
+      if (b === 26 || a === 29 && b <= 26) {
+        if (a > 3 || v < 0) for (let h = 1; h <= 4; h++) put(h, h === 4 ? roof : SBRICK);
+        if (a <= 4 && v === 26) for (let h = 5; h <= 6; h++) put(h, timber);
+      }
+      if (a <= 6 && v >= 25 && v <= 27) { put(7, roof); if (v === 26 && a <= 5) put(8, roof); }
+      if (a <= 3 && v >= 11 && v <= 23) {
+        const rise = Math.min(6, Math.max(0, Math.floor((24 - v) / 2)));
+        for (let h = 1; h <= rise; h++) put(h, stone);
+      }
+      for (let h = 1; h <= 6; h++) if (a <= 19 - h && b <= 18 - h) put(h, h === 6 ? B2.smooth_stone : stone);
+      for (const [w, d, bottom, top] of [[12, 10, 7, 13], [9, 7, 16, 21], [6, 5, 24, 28]]) {
+        if (a <= w && b <= d) for (let h = bottom; h <= top; h++) {
+          if (a !== w && b !== d) continue;
+          if (bottom === 7 && v === d && a <= 2 && h <= 10) continue;
+          const window = (h === bottom + 2 || h === bottom + 3) && (b === d ? u % 4 === 0 : v % 4 === 0);
+          put(h, window ? GLASS : h === bottom ? timber : white);
+        }
+        for (let layer = 0; layer < 3; layer++) if (a <= w + 2 - layer && b <= d + 2 - layer) put(top + 1 + layer, roof);
+        if (a === w + 2 && b === d + 2) put(top + 2, roof);
+      }
+      if (b <= 4 && a <= 2) put(32 - a, roof);
+      if (a === 0 && b === 4) put(33, B2.gold_block);
+      if (a >= 19 && b >= 14) zooTree(u, v, put, Math.sign(u) * 23, Math.sign(v) * 20, 'oak');
+    }});
+function startOdawaraTaxi(dest) {
+  const R = ODAWARA_TAXI, back = dest === 'station';
+  const near = back ? Math.hypot(P.x - R.castleX, P.z - R.z) < 66 : Math.hypot(P.x - 56200, P.z - R.stationZ) < 88;
+  if (!near) return back ? 'Call the station taxi from Odawara Castle.' : 'Go to Odawara Station first with /tp odawara station.';
+  if (won < taxiFare(0)) return 'The Odawara taxi costs ' + fmtWon(taxiFare(0)) + '.';
+  const x = (back ? R.castleX : R.stationX) + .5, z = R.z + .5, y = CITY_Y + 1, dir = back ? -1 : 1;
+  const mi = MODELS.findIndex(m => m.key === 'son'), m = MODELS[mi], yaw = laneYaw('x', dir);
+  if (!SOLID[getBlock(Math.floor(x), y - 1, Math.floor(z))] || carHits(x, y + .3, z, yaw, m) || carHits(x, y + 1.3, z, yaw, m))
+    return 'The Odawara taxi stand is blocked.';
+  const c = addCar(x, y, z, yaw, 6, false, 0, mi);
+  c.jobCar = true; taxiSign(c);
+  const name = lang === 'en' ? (back ? 'Odawara Station' : 'Odawara Castle') : (back ? '오다와라역' : '오다와라 성');
+  const parkX = (back ? R.stationX : R.castleX) + .5;
+  taxiRide = {car: c, dist: 0, dest: name, odawara: true, stall: 0};
+  enterCar(c, true);
+  carView = 1; autopilot = {axis: 'x', dir, line: z, set: 11, odawara: parkX};
+  return '🚕 ' + name + ' · ' + fmtWon(taxiFare(0));
+}
+
+/* ---------- driving time trials ---------- */
+const RACE_COURSES = [
+  {k: 'singaporecircuit', name: 'Singapore Circuit', ko: '싱가포르 서킷', aliases: ['singapore', 'circuit'], x: 67890, z: 48470,
+    surface: B2.asphalt, edge: B2.cyan_wool, width: 6, model: '3', medals: [31, 42, 58],
+    nodes: [[-62, 42], [0, 42], [54, 42], [71, 24], [71, -19], [53, -39], [12, -39], [-8, -22],
+      [-35, -22], [-53, -43], [-72, -43], [-84, -26], [-84, 20], [-62, 42]]},
+  {k: 'sydneyrally', name: 'Sydney Rally', ko: '시드니 랠리', aliases: ['sydney', 'rally', 'australia'], x: 73600, z: 68650,
+    surface: B2.terracotta, edge: B2.yellow_wool, width: 5, model: 'ct', medals: [35, 48, 65],
+    nodes: [[-82, 44], [-27, 44], [-6, 25], [-21, 6], [-54, 6], [-71, -12], [-52, -30], [-17, -30],
+      [0, -14], [35, -14], [55, -29], [81, -29], [95, -9], [95, 28]]},
+];
+const RACE_KEY = 'blockwood.races.v1', raceHud = $('#raceHud'), raceHead = $('#raceHead'), raceClock = $('#raceClock');
+let race = null, raceRecords = {};
+try {
+  const saved = JSON.parse(localStorage.getItem(RACE_KEY) || 'null');
+  for (const C of RACE_COURSES) if (Number.isFinite(saved?.[C.k]) && saved[C.k] > 0) raceRecords[C.k] = saved[C.k];
+} catch (e) {}
+for (const C of RACE_COURSES) {
+  const start = C.nodes[0];
+  C.seg = C.nodes.slice(1).map(([x, z], i) => {
+    const [a, b] = C.nodes[i], len = Math.hypot(x - a, z - b);
+    return {a, b, len, dx: (x - a) / len, dz: (z - b) / len, x, z};
+  });
+  const [ax, az] = start, pad = 13;
+  const hu = pad + Math.max(...C.nodes.map(p => Math.abs(p[0]))), hv = pad + Math.max(...C.nodes.map(p => Math.abs(p[1])));
+  FLM.push({k: C.k, ko: C.ko, en: C.name, x: C.x, z: C.z, hu, hv, entry: [ax, az + 9], pitch: -.12,
+    col(u, v, put) {
+      const distance = raceRoadDistance(C, u, v);
+      put(0, distance <= C.width - 1 ? C.surface : distance <= C.width ? C.edge :
+        C.surface === B2.asphalt ? B2.smooth_stone : distance < C.width + 5 ? SAND : GRASS);
+      if (distance > C.width + 1 && distance <= C.width + 2 && (u % 8 === 0 && v % 3 === 0 || v % 8 === 0 && u % 3 === 0))
+        put(1, C.edge);
+    }});
+}
+function raceRoadDistance(C, x, z) {
+  let best = Infinity;
+  for (const S of C.seg) {
+    const t = Math.max(0, Math.min(S.len, (x - S.a) * S.dx + (z - S.b) * S.dz));
+    best = Math.min(best, (x - S.a - t * S.dx) ** 2 + (z - S.b - t * S.dz) ** 2);
+  }
+  return Math.sqrt(best);
+}
+const raceGateMat = new THREE.MeshBasicMaterial({color: 0x53ffe0, fog: false});
+const raceFinishMat = new THREE.MeshBasicMaterial({color: 0xffd35a, fog: false});
+const raceGate = new THREE.Group();
+for (let i = 0; i < 3; i++) raceGate.add(new THREE.Mesh(boxG, raceGateMat));
+raceGate.visible = false; scene.add(raceGate);
+const raceName = C => lang === 'en' ? C.name : C.ko;
+function raceLap(t) {
+  const cs = Math.round(t * 100), minutes = Math.floor(cs / 6000);
+  const seconds = ((cs % 6000) / 100).toFixed(2);
+  return minutes ? minutes + ':' + seconds.padStart(5, '0') : seconds;
+}
+function placeRaceGate() {
+  const {course: C, next} = race, g = C.seg[next], edge = C.width + .25;
+  const [left, right, bar] = raceGate.children;
+  const final = next === C.seg.length - 1;
+  for (const post of [left, right]) { post.scale.set(.18, 4.0, .18); post.material = final ? raceFinishMat : raceGateMat; }
+  left.position.set(-edge, 2, 0); right.position.set(edge, 2, 0);
+  bar.scale.set(edge * 2 + .18, .18, .18); bar.position.set(0, 4, 0); bar.material = left.material;
+  raceGate.position.set(C.x + g.x + .5, CITY_Y + 1, C.z + g.z + .5);
+  raceGate.rotation.y = Math.atan2(-g.dx, -g.dz);
+  raceGate.visible = true;
+}
+function endRace(result = '') {
+  if (!race) return;
+  const R = race; race = null;
+  raceGate.visible = false; raceHud.hidden = true;
+  document.body.classList.remove('racing');
+  if (cars.includes(R.car)) removeCar(R.car);
+  if (lastCarId === R.car.id) lastCarId = R.previousCar;
+  if (result) { showChat(null, result); toast(result, 4000); }
+}
+CMDS.race = CMDS['레이스'] = arg => {
+  const q = (arg || '').trim().toLowerCase();
+  if (q === 'quit') { if (race) endRace(); return 'Race ended.'; }
+  if (!q || q === 'best') return RACE_COURSES.map(C => {
+    const best = raceRecords[C.k];
+    return `${raceName(C)} · /race ${C.aliases[0]}${best ? ' · ' + raceLap(best) + ' s' : ''}`;
+  }).join('  |  ');
+  const C = RACE_COURSES.find(C => C.k === q || C.aliases.includes(q) || raceName(C).toLowerCase() === q);
+  if (!C) return 'Use /race singapore or /race sydney.';
+  if (dim !== 'o' || dead || ghost || sleeping || job || taxiRide || cruise || parkRide || elevRide) return 'Finish your current activity before starting a race.';
+  if (race) endRace();
+  const [u, v] = C.nodes[0], y = CITY_Y + 1, x = C.x + u + .5, z = C.z + v + .5;
+  const yaw = Math.atan2(-C.seg[0].dx, -C.seg[0].dz);
+  const m = MODELS.find(m => m.key === C.model) || MODELS[0];
+  if (!SOLID[getBlock(Math.floor(x), y - 1, Math.floor(z))] || [0.3, 1.3, 2.3].some(h => carHits(x, y + h, z, yaw, m)))
+    return 'The starting area is blocked.';
+  if (cars.some(c => Math.abs(c.y - y) < 2 && Math.hypot(c.x - x, c.z - z) < 6)) return 'Move the parked car away from the starting line.';
+  goTo(x, y, z);
+  const car = addCar(x, y, z, yaw, C.surface === B2.asphalt ? 6 : 3, false, 0, m.i);
+  car.jobCar = true;
+  race = {course: C, car, previousCar: lastCarId, next: 0, countdown: 3, elapsed: 0, x, z, off: 0, cue: 4, hudT: 0};
+  enterCar(car, true); carView = 0; placeRaceGate(); raceHud.hidden = false;
+  document.body.classList.add('racing');
+  raceHead.textContent = raceName(C); raceClock.textContent = '3';
+  return lang === 'en' ? 'Follow the glowing checkpoint gates.' : '빛나는 체크포인트를 따라 달리세요.';
+};
+function updateRace(dt) {
+  const R = race;
+  if (!R) return;
+  if (driving !== R.car || dim !== 'o' || dead) { endRace('Race ended.'); return; }
+  if (R.countdown > 0) {
+    R.countdown = Math.max(0, R.countdown - dt);
+    const cue = Math.ceil(R.countdown);
+    if (cue !== R.cue) { R.cue = cue; raceClock.textContent = cue || 'GO!'; tone(cue ? 555 : 880, cue ? 555 : 1100, .12, .10, 'sine'); }
+    return;
+  }
+  const {car: c, course: C} = R, x = c.x - C.x - .5, z = c.z - C.z - .5;
+  const g = C.seg[R.next], gx = x - g.x, gz = z - g.z;
+  R.elapsed += dt;
+  const off = raceRoadDistance(C, x, z) > C.width + 3 || Math.abs(c.y - (CITY_Y + 1)) > 3;
+  R.off = off ? R.off + dt : 0;
+  if (R.off > 3) { endRace('Off course. Use /race to try again.'); return; }
+  const before = (R.x - C.x - .5 - g.x) * g.dx + (R.z - C.z - .5 - g.z) * g.dz;
+  const after = gx * g.dx + gz * g.dz;
+  R.x = c.x; R.z = c.z;
+  // Count a forward crossing of the gate, even if one rendered frame spans both sides.
+  if (before < 0 && after >= 0 && Math.abs(gx * g.dz - gz * g.dx) <= C.width + .3 && !off) {
+    if (++R.next === C.seg.length) {
+      const medal = R.elapsed <= C.medals[0] ? 'Gold' : R.elapsed <= C.medals[1] ? 'Silver' : R.elapsed <= C.medals[2] ? 'Bronze' : 'Finished';
+      const best = !raceRecords[C.k] || R.elapsed < raceRecords[C.k];
+      if (best) {
+        raceRecords[C.k] = R.elapsed;
+        try { localStorage.setItem(RACE_KEY, JSON.stringify(raceRecords)); } catch (e) {}
+      }
+      [659, 831, 1047].forEach((f, i) => tone(f, f, .18, .12, 'sine', null, i * .13));
+      endRace(`${medal} · ${raceLap(R.elapsed)} s${best ? ' · Personal best!' : ''}`);
+      return;
+    }
+    placeRaceGate(); tone(740, 930, .075, .09, 'sine');
+  }
+  if ((R.hudT -= dt) <= 0) {
+    R.hudT = .1;
+    raceHead.textContent = off ? 'Return to the track' : `${raceName(C)} · ${R.next + 1}/${C.seg.length}`;
+    raceClock.textContent = `${raceLap(R.elapsed)} s`;
+  }
+}
 
 /* ---------- 크루즈선 (the cruise ship) to Canada Place ---------- */
 // A big white cruise ship, the BLOCKWOOD STAR, sails between 부산항 국제크루즈터미널 (on Korea's east coast) and
@@ -13779,7 +14037,7 @@ function foreignAddr(z0) {
   }
   { const fm = fmAddr() || fhAddr(); if (fm) return fm; }
   if (z0 === 'sea') return `  · 🌊 ${seaName(P.x)}`;
-  const K = COUNTRY[z0], C = CITIES.find(C => C.c === z0 && Math.hypot(P.x - C.x, P.z - C.z) < C.R * 1.6), L = FLM.find(L => Math.hypot(P.x - L.x, P.z - L.z) < Math.max(L.hu, L.hv) + 40);
+  const K = COUNTRY[z0], C = CITIES.find(C => C.c === z0 && Math.hypot(P.x - C.x, P.z - C.z) < C.R * 1.6), L = flmAt(P.x, P.z) || FLM.find(L => Math.hypot(P.x - L.x, P.z - L.z) < Math.max(L.hu, L.hv) + 40);
   const wall = z0 === 'cn' && Math.abs(P.z - wallZ(P.x)) < 40 ? (lang === 'en' ? 'Great Wall' : '만리장성') : null, fuji = z0 === 'jp' && Math.hypot(P.x - FUJI.x, P.z - FUJI.z) < FUJI.r + 40 ? (lang === 'en' ? 'Mt Fuji' : '후지산') : z0 === 'ca' && skiNear(P.x, P.z, 40) ? (lang === 'en' ? 'Whistler ski resort' : '휘슬러 스키장') : null;
   return `  · ${K.flag} ${lang === 'en' ? K.en : K.ko}${C ? ' ' + (lang === 'en' ? C.en : C.ko) : ''}${L ? ' · ' + (lang === 'en' ? L.en : L.ko) : wall ? ' · ' + wall : fuji ? ' · ' + fuji : ''}`;
 }
@@ -15309,6 +15567,9 @@ CMDS.taxi = CMDS['택시'] = a => {
   if (dim !== 'o') return 'Taxis drive in the big world';
   if (driving || passenger || subRide || ktxRide || fhRide || voyage || ski || flight || coach || riding) return 'Get out first, then call a taxi';
   if (!(a || '').trim()) return 'Where to? Like /taxi 강남역, /taxi school, /taxi maple xi or /taxi 300 -120';
+  const place = a.trim().toLowerCase().replace(/\s+/g, '');
+  if (['odawaracastle', '오다와라성', '小田原城'].includes(place)) return startOdawaraTaxi('castle');
+  if (['odawarastation', '오다와라역', '小田原駅'].includes(place)) return startOdawaraTaxi('station');
   const dst = taxiDest(a);
   if (!dst) return `The taxi doesn't know "${a}". Try a station, school, mart, park, apartment, maple xi, home or X Z`;
   if (hailFriendTaxi(dst)) return null;
@@ -15326,14 +15587,21 @@ CMDS.taxi = CMDS['택시'] = a => {
 function updateTaxiRide(dt) {
   const r = taxiRide;
   if (!r) return;
-  if (driving === r.car) { r.dist += Math.abs(r.car.speed) * dt; if (autopilot || Math.abs(r.car.speed) > .3) return; }
+  if (driving === r.car) {
+    r.dist += Math.abs(r.car.speed) * dt;
+    if (r.odawara && autopilot) {
+      r.stall = Math.abs(r.car.speed) < .4 ? r.stall + dt : 0;
+      if (r.stall > 6) { r.blocked = true; autopilot = null; }
+    }
+    if (autopilot || Math.abs(r.car.speed) > .3) return;
+  }
   // arrived (or got out early): pay the meter and the taxi drives off
   taxiRide = null;
-  const arrived = driving === r.car, fare = taxiFare(r.dist), paid = Math.min(fare, won);
+  const arrived = driving === r.car, fare = r.blocked ? 0 : taxiFare(r.dist), paid = Math.min(fare, won);
   won -= paid; saveWon(); updateInfo();
   if (driving === r.car) exitCar();
-  removeCar(r.car);
-  toast(paid < fare ? `🚕 The fare was ${fmtWon(fare)} but you only had ${fmtWon(paid)}…` : arrived ? (lang === 'en' ? `🚕 ${r.dest}! The fare is ${fmtWon(fare)}. Thank you!` : `🚕 ${r.dest} 도착! 요금 ${fmtWon(fare)}입니다. 감사합니다!`) : (lang === 'en' ? `🚕 You got out early. The fare is ${fmtWon(fare)}` : `🚕 중간에 내렸어요. 요금 ${fmtWon(fare)}입니다`), 3500);
+  if (cars.includes(r.car)) removeCar(r.car);
+  toast(r.blocked ? '🚕 The road is blocked. No fare charged.' : paid < fare ? `🚕 The fare was ${fmtWon(fare)} but you only had ${fmtWon(paid)}…` : arrived ? (lang === 'en' ? `🚕 ${r.dest}! The fare is ${fmtWon(fare)}. Thank you!` : `🚕 ${r.dest} 도착! 요금 ${fmtWon(fare)}입니다. 감사합니다!`) : (lang === 'en' ? `🚕 You got out early. The fare is ${fmtWon(fare)}` : `🚕 중간에 내렸어요. 요금 ${fmtWon(fare)}입니다`), 3500);
   tone(1760, 1760, .08, .06, 'sine');
 }
 const taxiLine = () => myHail && !passenger ? `\n🚕 ${lang === 'en' ? `Waiting for ${myHail.name}'s taxi…` : `${myHail.name}님의 택시를 기다리는 중…`}` : taxiRide ? `\n🚕 → ${taxiRide.dest} · ${lang === 'en' ? 'meter' : '미터기'} ${fmtWon(taxiFare(taxiRide.dist))}` : '';
@@ -15570,7 +15838,7 @@ function loop(now) {
       try { updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateLandmarkSigns(dt); updateRiverSigns(dt); updateCruise(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); updateTraffic(dt); updatePeds(dt); } finally { dim = d0; }
     }
     if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b); held.t = .22; } }
-    deliverTrafficThroughPortals(dt);
+    deliverTrafficThroughPortals(dt); updateRace(dt);
     updateMobs(dt); updatePets(dt); updateClones(dt); secretLife(dt); updateTNT(dt); updatePlanes(dt); updateCars(dt); updateEnd(dt); updateArrows(dt); updateBow(dt); mpTick(dt);
     if (dim === 'b' && frame % 30 === 0 && getBlock(0, OB_Y, 0) === AIR) nextOneBlock();
   } else if (!everPlayed && !reduceMotion) {
