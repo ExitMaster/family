@@ -1,10 +1,13 @@
-# Blockwood
+# unimai block
 
 A Minecraft-style voxel sandbox in **one HTML file** (three.js from a CDN, no build step).
 An endless generated world of hills, lakes, beaches, stone peaks and oak forests: dig it up,
 build on it, fly over it. The world saves in the browser.
 
 > <https://unimai.net/blockwood/>
+
+The title screen and `/version` show the running release. Update the title-screen version with each release.
+Version **1.0.0** introduces helicopters and the name **unimai block**.
 
 ## Controls
 
@@ -20,6 +23,7 @@ build on it, fly over it. The world saves in the browser.
 | Backpack & crafting | `E` (touch: Bag button) |
 | Eat | right click while holding food (Survival) |
 | Trade | right click a villager (Survival) |
+| Helicopter | place it and right-click to board. `Space` / `↓` climb and descend, `W` / `S` move, `←` / `→` turn, `C` opens the cockpit, `N` selects an airport, `F` fires at monsters, and `Shift` gets out. On touch use Up, Down, the stick, View, Nav, Fire, and Exit. |
 | Airplane | place it, right click to get in; `W` speeds up, `S` slows down, arrow keys steer (`←` `→` turn, `↑` climb, `↓` dive) or look where you want to fly, `C` switches between trailing and forward views (touch: View), `V` lands at the nearest villager's house (touch: Land), `Shift`, `Q` or `X` to get out (touch: Exit) |
 | Chat | `T`, `Enter` or `/` (touch: 💬 button). In a multiplayer room everyone sees it. Commands: `/help`, `/find`, `/tp NAME`, `/tp X Y Z`, `/spawn`, `/trade NAME`, `/pvp on|off`, `/kick NAME`, `/kill`, `/clone`, `/unclone`, `/summon NAME`, `/mobs`, `/day`, `/night`, `/weather rain|storm|clear`, `/seed`, `/spawn`, `/fly`, `/clear` |
 | Bow | hold right click to pull back, let go to shoot (longer pull = faster, harder arrow) |
@@ -60,6 +64,9 @@ build on it, fly over it. The world saves in the browser.
 - **Airplanes**: in Creative take one from the `E` menu; in Survival you always have one. Place it,
   climb in, speed up and pull up to take off. Fly fast to stay up; crash into a hill too fast
   and it hurts. Jump out in the air and a parachute opens. Planes stay where you leave them.
+- **Helicopters**: find one in the Creative backpack or in your Survival inventory. Take off straight up,
+  hover, and land without a runway. The cockpit tablet shows speed, altitude, heading, and the direction
+  and distance to an airport. The twin arcade rifles hit hostile monsters.
 - **Beds** (3 wool + 3 planks): sleep through the night if no monsters are close, and wake up
   there after dying.
 

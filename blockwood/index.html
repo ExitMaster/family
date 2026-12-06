@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="google" content="notranslate">
-<title>Blockwood</title>
+<title>unimai block</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -122,6 +122,11 @@ body{
 }
 .tb.on{background:rgba(98,162,57,.6);border-color:var(--grass)}
 #bJump{grid-column:2}
+#touch.heli #bBag,#touch.heli #bMode,#touch.heli #bFly{display:none}
+@media (orientation:portrait) {
+  #touch.heli #tbtns{grid-template-columns:repeat(2,54px);gap:8px}
+  #touch.heli #tbtns .tb{width:54px;height:54px}
+}
 #bPause{
   position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));
   width:44px;height:44px;font-size:16px;
@@ -248,7 +253,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 </head>
 <body>
 
-<canvas id="game" tabindex="-1" aria-label="Blockwood game view"></canvas>
+<canvas id="game" tabindex="-1" aria-label="unimai block game view"></canvas>
 <div id="tint" hidden></div>
 <div id="fire"></div>
 <div id="info" aria-live="off"></div>
@@ -276,6 +281,8 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
     <button class="tb" id="bCarView" type="button" hidden>View</button>
     <button class="tb" id="bLand" type="button" hidden>Land</button>
     <button class="tb" id="bAirView" type="button" hidden>View</button>
+    <button class="tb" id="bHeliNav" type="button" hidden>Nav</button>
+    <button class="tb" id="bHeliFire" type="button" hidden>Fire</button>
     <button class="tb" id="bBag" type="button">Bag</button>
     <button class="tb" id="bMode" type="button">Break</button>
     <button class="tb" id="bFly" type="button">Fly</button>
@@ -307,7 +314,8 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 
 <div id="overlay">
   <div class="card" id="card">
-    <h1>Blockwood</h1>
+    <h1>unimai block</h1>
+    <p class="lede" id="gameVersion">v1.0.0</p>
     <p class="lede">An endless voxel world of hills, lakes and oak forests. Dig it up, build on it, fly over it. Your world saves in this browser.</p>
     <p id="timeUp" class="lede" hidden style="color:var(--gold);font-weight:600"></p>
     <button id="play" class="btn primary" type="button">Play</button>
@@ -331,6 +339,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Island ferries</dt><dd>Go to Mukho Port (<code>/tp mukho port</code>) and type <code>/ferry ulleungdo</code> or <code>/ferry dokdo</code>.</dd>
       <dt>Airport</dt><dd><code>/tp incheon airport</code>, then <code>/flight jeju</code> (or 김포) buys a ticket and flies you there</dd>
       <dt>Subway</dt><dd>Take the stairs down from the street (or type <code>/subway</code>), wait on the platform and right-click the train to get on. <kbd>W</kbd>/<kbd>S</kbd> walk inside, <kbd>Shift</kbd> gets off at a station</dd>
+      <dt>Helicopter</dt><dd><kbd>Space</kbd>/<kbd>↓</kbd> climb and descend, <kbd>W</kbd>/<kbd>S</kbd> move forward and back, <kbd>←</kbd>/<kbd>→</kbd> turn, <kbd>C</kbd> opens the cockpit view, <kbd>N</kbd> changes the airport waypoint, and <kbd>F</kbd> fires the arcade rifles at monsters. <kbd>Shift</kbd> gets out.</dd>
       <dt>Airplane</dt><dd>Place it, right click to get in. <kbd>W</kbd>/<kbd>S</kbd> speed up and slow down, arrow keys steer (<kbd>↑</kbd> climb, <kbd>↓</kbd> dive, <kbd>←</kbd><kbd>→</kbd> turn), <kbd>C</kbd> changes the view, <kbd>V</kbd> autopilots to the nearest villager's house, <kbd>Shift</kbd> to get out</dd>
       <dt>Nether</dt><dd>Build an obsidian frame 4 wide and 5 tall, light it with flint and steel, and walk in. Piglins there trade for gold ingots.</dd>
       <dt>The End</dt><dd>Craft an eye of ender (ender pearl + glowstone) and right click the ground with it to open an End portal. Jump in, break the crystals on the towers, then beat the Ender Dragon.</dd>
@@ -1257,7 +1266,7 @@ try {
   renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: 'high-performance'});
 } catch (e) {
   const err = $('#err');
-  err.textContent = 'Your browser could not start WebGL, which Blockwood needs to draw the world. Try another browser or turn on hardware acceleration.';
+  err.textContent = 'Your browser could not start WebGL, which unimai block needs to draw the world. Try another browser or turn on hardware acceleration.';
   err.hidden = false; $('#play').hidden = true;
   return;
 }
@@ -1517,7 +1526,7 @@ function act(button) {
     if (b === TNT) { setBlock(x, y, z, AIR); igniteTNT(x, y, z, 3); toast('Run!'); return; }
     if (mode === 'c') breakBlock(x, y, z);
   } else if (button === 2) {
-    if (s && s.id === PLANE) { placePlane(target.px + .5, target.py, target.pz + .5); return; }
+    if (s && (s.id === PLANE || s.id === HELICOPTER)) { placePlane(target.px + .5, target.py, target.pz + .5, s.id === HELICOPTER); return; }
     if (s && s.id === SIGN) { placeSign(target); return; }
     if (s && MODEL_BY_ITEM[s.id]) { placeCar(target.px + .5, target.py, target.pz + .5, MODEL_BY_ITEM[s.id].i); if (mode === 's') use1(sel); return; }
     if (s && s.id === FLINT) { useFlint(); return; }
@@ -1648,7 +1657,7 @@ function clock() {
 }
 function updateInfo() {
   const f = Math.floor;
-  infoEl.textContent = `X ${f(P.x)}  Y ${f(P.y)}  Z ${f(P.z)}\n${mode === 's' ? 'Survival · ' : ''}${clock()}${addrLine()}${limitedName() ? `  · ${Math.ceil(limitLeft() / 60)} min left today` : ''}${godMode ? '  · god mode' : ''}${speedMul > 1 ? `  · speed ×${speedMul}` : ''}${jumpMul > 1 ? `  · jump ×${jumpMul}` : ''}${P.fly ? (flyLeft > 0 ? `  · flying (${Math.ceil(flyLeft)}s left)` : '  · flying') : ''}${mount ? `  · riding a ${kindName(mount.kind).toLowerCase()} (${TOUCH ? 'Exit button' : 'Shift'} to get off)` : ''}${passenger ? `  · riding in ${passenger.t ? 'a ' + passenger.t.c.m.name : ownerName(passenger.owner) + "'s " + (seatCar(passenger) || {m: {name: 'car'}}).m.name} (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${driving && autoPark ? '  · AUTOPARK' : ''}${driving ? `  · ${driving.borrow ? ownerName(driving.borrow.owner) + "'s " : ''}${driving.m.name} ${Math.round(Math.abs(driving.speed) * 3.6)} km/h (${lang === 'en' ? 'limit' : '제한'} ${speedLimitAt(driving.x, driving.y, driving.z)}) · battery ${Math.ceil(driving.bat ?? 100)}%${driving.speed < -.3 ? ' (reverse)' : ''} (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${riding ? `  · airplane ${Math.round(riding.speed * 3.6)} km/h (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${dim === 'n' ? '  · the Nether' : dim === 'e' ? '  · the End' : dim === 'w' ? `  · a world made of ${nameOf(dreamMat).toLowerCase()}` : dim === 'b' ? `  · OneBlock: ${obPhase(obN).n}, ${obN} broken` : dim === 'a' ? `  · ASMR mode${P.y > 3 ? ` · ${Math.floor(P.y - 2)} blocks up` : ''}` : Math.abs(P.x) > FAR / 4 && zoneAt(P.x, P.z) === 'kr' ? '  · other side of the world' : ''}${S.on ? '' : '  · muted'}${mp.on ? `  · room ${mp.room} (${avatars.size + 1})` : ''}${typeof won === 'number' ? walletLine() : ''}`;
+  infoEl.textContent = `X ${f(P.x)}  Y ${f(P.y)}  Z ${f(P.z)}\n${mode === 's' ? 'Survival · ' : ''}${clock()}${addrLine()}${limitedName() ? `  · ${Math.ceil(limitLeft() / 60)} min left today` : ''}${godMode ? '  · god mode' : ''}${speedMul > 1 ? `  · speed ×${speedMul}` : ''}${jumpMul > 1 ? `  · jump ×${jumpMul}` : ''}${P.fly ? (flyLeft > 0 ? `  · flying (${Math.ceil(flyLeft)}s left)` : '  · flying') : ''}${mount ? `  · riding a ${kindName(mount.kind).toLowerCase()} (${TOUCH ? 'Exit button' : 'Shift'} to get off)` : ''}${passenger ? `  · riding in ${passenger.t ? 'a ' + passenger.t.c.m.name : ownerName(passenger.owner) + "'s " + (seatCar(passenger) || {m: {name: 'car'}}).m.name} (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${driving && autoPark ? '  · AUTOPARK' : ''}${driving ? `  · ${driving.borrow ? ownerName(driving.borrow.owner) + "'s " : ''}${driving.m.name} ${Math.round(Math.abs(driving.speed) * 3.6)} km/h (${lang === 'en' ? 'limit' : '제한'} ${speedLimitAt(driving.x, driving.y, driving.z)}) · battery ${Math.ceil(driving.bat ?? 100)}%${driving.speed < -.3 ? ' (reverse)' : ''} (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${riding ? `  · ${riding.heli ? "helicopter" : "airplane"} ${Math.round(Math.abs(riding.speed) * 3.6)} km/h (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${dim === 'n' ? '  · the Nether' : dim === 'e' ? '  · the End' : dim === 'w' ? `  · a world made of ${nameOf(dreamMat).toLowerCase()}` : dim === 'b' ? `  · OneBlock: ${obPhase(obN).n}, ${obN} broken` : dim === 'a' ? `  · ASMR mode${P.y > 3 ? ` · ${Math.floor(P.y - 2)} blocks up` : ''}` : Math.abs(P.x) > FAR / 4 && zoneAt(P.x, P.z) === 'kr' ? '  · other side of the world' : ''}${S.on ? '' : '  · muted'}${mp.on ? `  · room ${mp.room} (${avatars.size + 1})` : ''}${typeof won === 'number' ? walletLine() : ''}`;
 }
 
 /* ---------- save / load ---------- */
@@ -1659,7 +1668,7 @@ function serialize() {
   for (const [k, m] of edits) e[k] = [...m];
   return {seed: SEED, eh: H, edits: e, p: dim === 'w' ? [...(dreamHome || spawnPt || [P.x, H - 2, P.z]), P.yaw, P.pitch] : [P.x, P.y, P.z, P.yaw, P.pitch], fly: P.fly, tod, sel, rd: RD, snd: S.on,
     mode, invs: {c: packInv(invs.c), s: packInv(invs.s)}, hp: st.hp, food: st.food, spawn: spawnPt,
-    planes: planes.filter(pl => !pl.job).map(pl => [pl.x, pl.y, pl.z, pl.yaw].map(v => Math.round(v * 100) / 100)), cars: carList(), carsX: carStash, dim: dim === 'w' ? 'o' : dim, planesX: planeStash, dreams: Object.fromEntries(dreamPortals), end: endState, ob: obN, garages: [...garagesDone].slice(-3000), sumGarages, w: [weather, Math.round(wLeft)], pets: petKinds, clones: clonesWanted, signs: Object.fromEntries(signs || []), chests: Object.fromEntries([...chests].map(([k, a]) => [k, packChest(a)]).filter(e => e[1]))};
+    planes: planeList(), cars: carList(), carsX: carStash, dim: dim === 'w' ? 'o' : dim, planesX: planeStash, dreams: Object.fromEntries(dreamPortals), end: endState, ob: obN, garages: [...garagesDone].slice(-3000), sumGarages, w: [weather, Math.round(wLeft)], pets: petKinds, clones: clonesWanted, signs: Object.fromEntries(signs || []), chests: Object.fromEntries([...chests].map(([k, a]) => [k, packChest(a)]).filter(e => e[1]))};
 }
 function persist() {
   saveDirty = false; lastSave = performance.now();
@@ -1695,9 +1704,8 @@ function applySave(s) {
     obN = Math.max(0, s.ob | 0);
     sumGarages.length = 0; if (Array.isArray(s.sumGarages)) s.sumGarages.forEach(g => { if (g && ['x', 'z'].includes(g.axis) && [g.line, g.along, g.s, g.F].every(Number.isFinite)) sumGarages.push({axis: g.axis, line: g.line, along: g.along, s: g.s, F: g.F, kind: 'garage'}); });
     garagesDone.clear(); if (Array.isArray(s.garages)) s.garages.forEach(k => { if (typeof k === 'string') garagesDone.add(k); });
-    const okP = a => Array.isArray(a) ? a.filter(v => Array.isArray(v) && v.length === 4) : [];
-    if (Array.isArray(s.planesX)) planeStash[dim === 'n' ? 'o' : 'n'] = okP(s.planesX);
-    else if (s.planesX && typeof s.planesX === 'object') for (const k of ['o', 'n', 'e']) planeStash[k] = okP(s.planesX[k]);
+    if (Array.isArray(s.planesX)) planeStash[dim === 'n' ? 'o' : 'n'] = savedPlanes(s.planesX);
+    else if (s.planesX && typeof s.planesX === 'object') for (const k of ['o', 'n', 'e']) planeStash[k] = savedPlanes(s.planesX[k]);
     if (s.end && typeof s.end === 'object') endState = {dead: !!s.end.dead, hp: Math.max(1, Math.min(DRAGON_HP, +s.end.hp || DRAGON_HP)),
       cr: Array.isArray(s.end.cr) && s.end.cr.length === 8 ? s.end.cr.map(Boolean) : Array(8).fill(true)};
     SEED = s.seed;
@@ -1717,7 +1725,7 @@ function applySave(s) {
     P.fly = !!s.fly;
     if (s.snd === false) S.on = false;
     clearPlanes();
-    if (Array.isArray(s.planes)) s.planes.forEach(a => { if (Array.isArray(a) && a.length === 4) addPlane(+a[0], +a[1], +a[2], +a[3]); });
+    savedPlanes(s.planes).forEach(a => addPlane(...a));
     clearCars(); carStash = {};
     const okC = a => Array.isArray(a) ? a.filter(v => Array.isArray(v) && v.length >= 5 && v.length <= 7 && v.every(Number.isFinite)) : [];
     okC(s.cars).forEach(a => addCar(a[0], a[1], a[2], a[3], a[4], false, a[5], a[6]));
@@ -1903,7 +1911,9 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyC' && !e.repeat) { toggleAirView(); return; }
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if (e.code === 'KeyM' && !e.repeat) toggleSound();
-    if (e.code === 'KeyV' && !e.repeat) autoLand();
+    if (e.code === 'KeyV' && !e.repeat && !riding.heli) autoLand();
+    if (e.code === 'KeyN' && !e.repeat && riding.heli) nextHeliWaypoint();
+    if (e.code === 'KeyF' && !e.repeat && riding.heli) tryHeliFire(riding);
     if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); return; }
     keys[e.code] = true;
     return;
@@ -1991,6 +2001,9 @@ function holdBtn(el, key) {
 }
 holdBtn($('#bJump'), 'touchJump');
 holdBtn($('#bDown'), 'touchDown');
+holdBtn($('#bHeliFire'), 'heliFire');
+$('#bHeliFire').addEventListener('pointerdown', () => { if (playing && !dead && riding?.heli) tryHeliFire(riding); });
+$('#bHeliNav').addEventListener('click', nextHeliWaypoint);
 $('#bFly').addEventListener('click', toggleFly);
 $('#bMode').addEventListener('click', () => {
   tmode = tmode === 0 ? 2 : 0;
@@ -2993,7 +3006,7 @@ function buildWell({x, z, h}, set) {
 }
 
 /* ---------- villagers & trading ---------- */
-const EMERALD = 83, PLANE = 84;
+const EMERALD = 83, PLANE = 84, HELICOPTER = 326;
 item(EMERALD, 'Emerald', g => {
   rects(g, '#2ec46a', [[7, 3, 2, 1], [6, 4, 4, 1], [5, 5, 6, 5], [6, 10, 4, 1], [7, 11, 2, 1]]);
   rects(g, '#a8f0c0', [[6, 5, 2, 2]]); rects(g, '#18884a', [[9, 8, 2, 2], [7, 10, 2, 1]]);
@@ -3002,9 +3015,17 @@ item(PLANE, 'Airplane', g => {
   rects(g, '#f2f2f2', [[2, 7, 11, 3]]); rects(g, '#d8342c', [[6, 2, 3, 12], [12, 5, 2, 4], [1, 7, 1, 3]]);
   rects(g, '#8fd0ff', [[4, 7, 2, 1]]); rects(g, '#333333', [[0, 5, 1, 7]]);
 }, {max: 1});
-PALETTE.push(EMERALD, PLANE);
-// Survival always carries an airplane: placing one never uses it up.
-function ensurePlane() { if (mode === 's' && !countOf(PLANE)) addItem(PLANE, 1); ensureCobble(); }
+item(HELICOPTER, 'Helicopter', g => {
+  rects(g, '#33434e', [[2, 3, 12, 1], [6, 4, 2, 2], [4, 12, 8, 1], [5, 11, 1, 1], [10, 11, 1, 1]]);
+  rects(g, '#df962c', [[2, 7, 9, 4], [4, 6, 6, 1], [11, 8, 4, 1], [14, 6, 1, 2]]);
+  rects(g, '#9adcf2', [[3, 7, 3, 2]]);
+}, {max: 1});
+PALETTE.push(EMERALD, PLANE, HELICOPTER);
+// Survival carries both aircraft items, which can be placed without using them up.
+function ensurePlane() {
+  if (mode === 's') for (const id of [PLANE, HELICOPTER]) if (!countOf(id)) addItem(id, 1);
+  ensureCobble();
+}
 // ...and always has 100000 cobblestone in one stack, topped up every frame.
 const COBBLE_ALWAYS = 100000;
 function ensureCobble() {
@@ -3086,12 +3107,24 @@ function talk(m) {
   openInv({name: pr.n, list: pr.trades});
 }
 
-/* ---------- airplanes ---------- */
+/* ---------- pilotable aircraft ---------- */
 const planes = [];
+function planeList() {
+  return planes.filter(pl => !pl.job).map(pl => {
+    const a = [pl.x, pl.y, pl.z, pl.yaw].map(v => Math.round(v * 100) / 100);
+    if (pl.heli) a.push(true);
+    return a;
+  });
+}
+function savedPlanes(list) {
+  return Array.isArray(list) ? list.filter(a => Array.isArray(a) &&
+    (a.length === 4 || (a.length === 5 && a[4] === true)) && a.slice(0, 4).every(Number.isFinite)) : [];
+}
 let riding = null, engine = null;
 const cars = [];
 let driving = null, carStash = {}, passenger = null; // passenger: the friend's car you're riding in {owner, id, seat} // the car you're driving; parked cars of the worlds you're not in
-function addPlane(x, y, z, yaw) {
+function addPlane(x, y, z, yaw, helicopter = false) {
+  if (helicopter) return addHelicopter(x, y, z, yaw);
   const g = new THREE.Group(), red = 0xd8342c, white = 0xf2f2f2, dark = 0x2a2a2a;
   part(g, white, .9, .9, 4, 0, .75, 0); part(g, red, .7, .7, .4, 0, .75, -2.2);
   part(g, red, 6, .12, 1.1, 0, .8, -.4); part(g, white, 6.02, .04, .3, 0, .8, -.4);
@@ -3125,14 +3158,14 @@ function rayBox(mn, mx, maxD) {
 function planeHit(maxD) {
   let best = null, bt = maxD;
   for (const pl of planes) {
-    const t = rayBox([pl.x - 1.6, pl.y, pl.z - 1.6], [pl.x + 1.6, pl.y + 1.6, pl.z + 1.6], bt);
+    const t = rayBox([pl.x - 1.6, pl.y, pl.z - 1.6], [pl.x + 1.6, pl.y + (pl.heli ? 2.4 : 1.6), pl.z + 1.6], bt);
     if (t >= 0 && t < bt) { bt = t; best = pl; }
   }
   return best;
 }
-function planeHits(x, y, z) {
+function planeHits(x, y, z, height = 1.3) {
   const fl = Math.floor;
-  for (let by = fl(y); by <= fl(y + 1.3); by++) for (let bz = fl(z - 1.1); bz <= fl(z + 1.1); bz++) for (let bx = fl(x - 1.1); bx <= fl(x + 1.1); bx++) {
+  for (let by = fl(y); by <= fl(y + height); by++) for (let bz = fl(z - 1.1); bz <= fl(z + 1.1); bz++) for (let bx = fl(x - 1.1); bx <= fl(x + 1.1); bx++) {
     const b = getBlock(bx, by, bz);
     if (SOLID[b] || IS_WATER[b]) return true;
   }
@@ -3142,14 +3175,20 @@ function board(pl) {
   if (mount) dismount();
   riding = pl; pl.forwardView = false; P.fly = false; P.yaw = pl.yaw; P.pitch = -.1;
   mine.on = false; held = null;
-  $('#bExit').hidden = $('#bLand').hidden = $('#bAirView').hidden = false;
-  toast(TOUCH ? 'Push the stick up to speed up, look up to take off' : 'W/S speed · Arrows steer · C view · V lands at a village house · Shift gets out', 4500);
+  $('#bExit').hidden = $('#bAirView').hidden = false; $('#bLand').hidden = !!pl.heli;
+  if (pl.heli) boardHelicopter(pl);
+  else toast(TOUCH ? 'Push the stick up to speed up, look up to take off' : 'W/S speed · Arrows steer · C view · V lands at a village house · Shift gets out', 4500);
   engineOn();
 }
 function exitPlane() {
   const pl = riding;
   if (!pl) return;
   riding = null; pl.auto = null; engineOff(); $('#bExit').hidden = $('#bLand').hidden = $('#bAirView').hidden = true;
+  if (pl.heli) {
+    pl.speed = pl.pitch = pl.vy = 0;
+    pl.tablet.material = heliTabletOff;
+    heliTouch(false);
+  }
   P.x = pl.x + Math.cos(pl.yaw) * 2.8; P.z = pl.z - Math.sin(pl.yaw) * 2.8; P.y = pl.y + .1;
   for (let i = 0; i < 8 && collides(); i++) P.y += 1;
   P.vx = P.vy = P.vz = 0; st.fallY = null;
@@ -3157,10 +3196,10 @@ function exitPlane() {
   pl.roll = 0; pl.speed = Math.min(pl.speed, 4);
   saveDirty = true;
 }
-function placePlane(x, y, z) {
-  for (let i = 0; i < 6 && planeHits(x, y, z); i++) y += 1;
-  addPlane(x, y, z, P.yaw); saveDirty = true;
-  toast('Right click the airplane to get in', 2500);
+function placePlane(x, y, z, helicopter) {
+  for (let i = 0; i < 6 && planeHits(x, y, z, helicopter ? 2.4 : 1.3); i++) y += 1;
+  addPlane(x, y, z, P.yaw, helicopter); saveDirty = true;
+  toast(`Right click the ${helicopter ? 'helicopter' : 'airplane'} to get in`, 2500);
 }
 function pickPlane(pl) {
   removePlane(pl);
@@ -3181,6 +3220,160 @@ function engineOff() {
   const e = engine; engine = null;
   e.g.gain.setTargetAtTime(0, S.ctx.currentTime, .08);
   setTimeout(() => { e.o.stop(); e.o2.stop(); }, 400);
+}
+const heliEye = new THREE.Vector3(), heliMuzzle = new THREE.Vector3(), heliAim = new THREE.Vector3();
+const heliWindow = new THREE.MeshBasicMaterial({color: 0x8cdcf4, transparent: true, opacity: .21, depthWrite: false});
+const heliTabletOff = new THREE.MeshBasicMaterial({color: 0x101c23});
+const heliTracer = new THREE.MeshBasicMaterial({color: 0xffcd54});
+const heliNavCanvas = document.createElement('canvas');
+heliNavCanvas.width = 512; heliNavCanvas.height = 288;
+const heliNavCtx = heliNavCanvas.getContext('2d'), heliNavTexture = new THREE.CanvasTexture(heliNavCanvas);
+const heliTabletOn = new THREE.MeshBasicMaterial({map: heliNavTexture, toneMapped: false});
+const heliScreen = new THREE.PlaneGeometry(1.12, .63);
+function addHelicopter(x, y, z, yaw) {
+  const g = new THREE.Group(), amber = 0xf3a739, gray = 0x263845, dark = 0x192630;
+  const box = (c, w, h, d, px, py, pz) => part(g, c, w, h, d, px, py, pz);
+  box(amber, 1.94, .47, 3.48, 0, .65, .08);
+  box(amber, 1.65, .40, .74, 0, .76, -1.87);
+  box(gray, 1.92, .17, 2.62, 0, 2.18, .14);
+  box(amber, 1.94, 1.35, 1.22, 0, 1.27, .92);
+  box(gray, 1.93, .21, .41, 0, 1.14, -1.51);
+  const glass = box(gray, 1.72, .87, .045, 0, 1.67, -1.52);
+  glass.material = heliWindow; glass.rotation.x = -.24;
+  for (const side of [-1, 1]) {
+    const px = side * .94;
+    box(gray, .1, 1.07, .11, px, 1.65, -1.45).rotation.x = -.24;
+    box(gray, .10, 1.11, .11, px, 1.60, -.25);
+    box(gray, .08, .84, 1.25, px, 1.63, -.86).material = heliWindow;
+    box(dark, .14, .18, 3.64, side * 1.13, .11, .10);
+    for (const pz of [-.94, .97]) box(gray, .09, .46, .13, side * 1.06, .37, pz).rotation.z = side * .18;
+    box(dark, .27, .24, .73, side * 1.23, .81, -1.08);
+    box(gray, .14, .14, .75, side * 1.23, .81, -1.64);
+  }
+  box(amber, .50, .42, 2.60, 0, 1.36, 2.68).rotation.x = -.11;
+  box(gray, .16, .86, .64, 0, 1.72, 3.71).rotation.x = -.24;
+  box(gray, 1.45, .09, .51, 0, 1.38, 3.15);
+  box(gray, .24, .28, .24, 0, 2.26, .26);
+  const prop = new THREE.Group(), tail = new THREE.Group();
+  prop.position.set(0, 2.42, .26); tail.position.set(.14, 1.63, 3.78);
+  part(prop, dark, 6.8, .06, .19, 0, 0, 0); part(prop, dark, .19, .06, 6.8, 0, 0, 0);
+  for (const sign of [-1, 1]) {
+    part(prop, amber, .41, .07, .19, sign * 3.21, 0, 0);
+    part(prop, amber, .19, .07, .41, 0, 0, sign * 3.21);
+  }
+  part(tail, dark, .06, 1.12, .15, 0, 0, 0); part(tail, dark, .06, .15, 1.12, 0, 0, 0);
+  const tablet = new THREE.Mesh(heliScreen, heliTabletOff);
+  const tabletMount = box(dark, 1.22, .73, .11, 0, 1.28, -1.22);
+  tablet.position.set(0, 1.30, -1.16); tablet.rotation.x = tabletMount.rotation.x = -.24;
+  g.add(prop, tail, tablet); g.rotation.order = 'YXZ'; scene.add(g);
+  const pl = {g, prop, tail, tablet, x, y, z, yaw, pitch: 0, roll: 0, speed: 0, vy: 0, heli: true};
+  planes.push(pl); syncPlane(pl);
+  return pl;
+}
+function heliTouch(active) {
+  $('#touch').classList.toggle('heli', active);
+  $('#bHeliNav').hidden = $('#bHeliFire').hidden = !active;
+  $('#bDown').hidden = !active && !P.fly;
+  $('#bJump').textContent = active ? 'Up' : 'Jump';
+  keys.heliFire = keys.touchDown = false;
+}
+function boardHelicopter(pl) {
+  pl.waypoints = dim === 'o' ? [...AIRPORTS].sort((a, b) =>
+    Math.hypot(a.x0 + AP_W / 2 - pl.x, a.rwZ - pl.z) - Math.hypot(b.x0 + AP_W / 2 - pl.x, b.rwZ - pl.z)) : [];
+  pl.waypoint = 0; pl.navTick = 0; pl.fireDelay = 0;
+  pl.tablet.material = heliTabletOn;
+  heliTouch(true);
+  drawHeliNav(pl);
+  toast(TOUCH ? 'Up / Down · Stick to move · View opens the cockpit · Nav picks an airport'
+    : 'Space / ↓ climb and descend · W/S move · ←/→ turn · C cockpit · N nav · F fire', 5200);
+}
+function nextHeliWaypoint() {
+  const pl = riding;
+  if (!pl?.heli || !pl.waypoints.length) return;
+  pl.waypoint = (pl.waypoint + 1) % pl.waypoints.length;
+  drawHeliNav(pl);
+  toast(apName(pl.waypoints[pl.waypoint]), 1400);
+}
+function drawHeliNav(pl) {
+  const ctx = heliNavCtx, A = pl.waypoints[pl.waypoint];
+  const dx = A ? A.x0 + AP_W / 2 - pl.x : 0, dz = A ? A.rwZ - pl.z : 0;
+  const angle = Math.atan2(dx, -dz) + pl.yaw, distance = Math.hypot(dx, dz);
+  const heading = (Math.round(-pl.yaw * 180 / Math.PI) % 360 + 360) % 360;
+  const en = lang === 'en';
+  ctx.fillStyle = '#071c28'; ctx.fillRect(0, 0, 512, 288);
+  ctx.fillStyle = '#113a4a'; ctx.fillRect(0, 0, 512, 58);
+  ctx.fillStyle = '#89e9ee'; ctx.font = 'bold 26px system-ui';
+  ctx.fillText(en ? 'FLIGHT NAV' : '비행 항법', 23, 38);
+  ctx.textAlign = 'right'; ctx.fillText(String(heading).padStart(3, '0') + '°', 487, 38); ctx.textAlign = 'left';
+  ctx.strokeStyle = '#2c6778'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(84, 155, 47, 0, Math.PI * 2); ctx.stroke();
+  if (A) {
+    ctx.save(); ctx.translate(84, 155); ctx.rotate(angle);
+    ctx.fillStyle = '#7bf2d2';
+    ctx.beginPath(); ctx.moveTo(0, -37); ctx.lineTo(16, 22); ctx.lineTo(0, 12); ctx.lineTo(-16, 22); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  ctx.fillStyle = '#eef9ff'; ctx.font = 'bold 29px system-ui';
+  ctx.fillText(A ? apName(A) : (en ? 'No airport waypoint' : '공항 경유지 없음'), 153, 143, 330);
+  ctx.fillStyle = '#9fd5dd'; ctx.font = '25px system-ui';
+  if (A) ctx.fillText(distance < 1000 ? Math.round(distance) + ' m' : (distance / 1000).toFixed(1) + ' km', 153, 181);
+  ctx.fillStyle = '#113a4a'; ctx.fillRect(0, 225, 512, 63);
+  ctx.fillStyle = '#eef9ff'; ctx.font = 'bold 26px system-ui';
+  ctx.fillText(`${en ? 'ALT' : '고도'} ${Math.round(pl.y)} m`, 23, 266);
+  ctx.textAlign = 'right';
+  ctx.fillText(`${Math.round(Math.abs(pl.speed) * 3.6)} km/h`, 487, 266); ctx.textAlign = 'left';
+  heliNavTexture.needsUpdate = true;
+}
+function heliLookPitch() { return Math.max(-.95, Math.min(.42, P.pitch)); }
+function tryHeliFire(pl) {
+  if (pl.fireDelay) return;
+  pl.fireDelay = .22; syncPlane(pl);
+  const pitch = heliLookPitch(), sy = Math.sin(pl.yaw), cy = Math.cos(pl.yaw), ahead = 26 * Math.cos(pitch);
+  heliAim.set(pl.x - sy * ahead, pl.y + 1.78 + 26 * Math.sin(pitch), pl.z - cy * ahead);
+  for (const side of [-1, 1]) {
+    const o = pl.g.localToWorld(heliMuzzle.set(side * 1.23, .81, -2.10));
+    const vx = heliAim.x - o.x, vy = heliAim.y - o.y, vz = heliAim.z - o.z;
+    const speed = 66 / Math.hypot(vx, vy, vz);
+    shootArrow(o.x, o.y, o.z, vx * speed, vy * speed, vz * speed, 4, false, true);
+  }
+  tone(470, 145, .095, .16, 'square');
+}
+function flyHelicopter(pl, dt) {
+  if (!engine && S.on) engineOn();
+  const turn = Number(!!(keys.ArrowRight || keys.KeyD)) - Number(!!(keys.ArrowLeft || keys.KeyA)) + joy.x;
+  P.yaw -= turn * 1.7 * dt;
+  const angle = P.yaw - pl.yaw, dy = Math.atan2(Math.sin(angle), Math.cos(angle));
+  pl.yaw += Math.max(-2.5, Math.min(2.5, dy * 5)) * dt;
+  const throttle = Number(!!keys.KeyW) - Number(!!keys.KeyS) + joy.y;
+  const thrust = Math.max(-11, Math.min(32, throttle * 32));
+  const climb = Number(!!(keys.Space || keys.ArrowUp || keys.touchJump)) - Number(!!(keys.ArrowDown || keys.touchDown));
+  pl.speed += (thrust - pl.speed) * Math.min(1, 4 * dt);
+  pl.vy += ((climb > 0 ? 11 : climb * 7) - pl.vy) * Math.min(1, 6 * dt);
+  const dx = -Math.sin(pl.yaw) * pl.speed * dt, dz = -Math.cos(pl.yaw) * pl.speed * dt, rise = pl.vy * dt;
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz, rise) / .29));
+  for (let i = 0; i < steps; i++) {
+    const x = pl.x + dx / steps, z = pl.z + dz / steps, y = Math.min(H + 60, pl.y + rise / steps);
+    if (!planeHits(x, y, z, 2.4)) { pl.x = x; pl.y = y; pl.z = z; continue; }
+    if (!planeHits(pl.x, y, pl.z, 2.4)) pl.y = y;
+    else pl.vy = 0;
+    if (planeHits(x, pl.y, z, 2.4)) pl.speed = 0;
+    else { pl.x = x; pl.z = z; }
+    break;
+  }
+  if (pl.y < -4) { pl.y = LOW + 30; pl.x += pl.x > FAR / 2 ? -FAR : FAR; pl.z = -pl.z; }
+  pl.pitch += (-pl.speed * .007 - pl.pitch) * Math.min(1, 4 * dt);
+  pl.roll += (Math.max(-.26, Math.min(.26, -dy)) - pl.roll) * Math.min(1, 4 * dt);
+  pl.prop.rotation.y += dt * 18; pl.tail.rotation.x += dt * 24;
+  P.x = pl.x; P.y = pl.y + .5; P.z = pl.z; P.vx = P.vy = P.vz = 0; st.fallY = null;
+  if (pl.forwardView && (pl.navTick -= dt) <= 0) { pl.navTick = .12; drawHeliNav(pl); }
+  pl.fireDelay = Math.max(0, pl.fireDelay - dt);
+  if (keys.KeyF || keys.heliFire) tryHeliFire(pl);
+  if (engine) {
+    const t = S.ctx.currentTime;
+    engine.o.frequency.setTargetAtTime(36 + Math.abs(pl.speed), t, .12);
+    engine.o2.frequency.setTargetAtTime(40 + Math.abs(pl.speed), t, .12);
+    engine.g.gain.setTargetAtTime(.09, t, .12);
+  }
 }
 /* V: autopilot to the nearest villager's house; lands by the door and lets you out on the doorstep */
 const DOOR = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -3247,6 +3440,7 @@ function autoFly(pl, dt) {
 }
 function flyPlane(dt) {
   const pl = riding;
+  if (pl.heli) { flyHelicopter(pl, dt); return; }
   const maxSpeed = pl.maxSpeed || 42;
   if (pl.auto) { if (!engine && S.on) engineOn(); autoFly(pl, dt); return; }
   if (!engine && S.on) engineOn();
@@ -3311,13 +3505,13 @@ function updatePlanes(dt) {
   for (const pl of planes) {
     if (pl !== riding) {
       pl.speed = Math.max(0, pl.speed - 8 * dt); pl.pitch *= .9;
-      if (!planeHits(pl.x, pl.y - .08, pl.z)) {
+      if (!planeHits(pl.x, pl.y - .08, pl.z, pl.heli ? 2.4 : 1.3)) {
         pl.vy = Math.max(-25, pl.vy - 20 * dt);
         const ny = pl.y + pl.vy * dt;
-        if (planeHits(pl.x, ny, pl.z)) { pl.y = Math.floor(ny) + 1; pl.vy = 0; } else pl.y = ny;
+        if (planeHits(pl.x, ny, pl.z, pl.heli ? 2.4 : 1.3)) { pl.y = Math.floor(ny) + 1; pl.vy = 0; } else pl.y = ny;
         if (pl.y < -20) { pl.y = LOW + 20; pl.vy = 0; }
       } else pl.vy = 0;
-      pl.prop.rotation.z += dt * pl.speed * 2;
+      if (!pl.heli) pl.prop.rotation.z += dt * pl.speed * 2;
     }
     syncPlane(pl);
   }
@@ -3326,12 +3520,18 @@ function toggleAirView() {
   const plane = flight || riding;
   if (!plane) return;
   plane.forwardView = !plane.forwardView;
-  const inside = flight ? (lang === 'en' ? 'Cabin view' : '객실 시점') : (lang === 'en' ? 'Forward view' : '전방 시점');
+  if (plane.heli && plane.forwardView) drawHeliNav(plane);
+  const inside = flight ? (lang === 'en' ? 'Cabin view' : '객실 시점') : plane.heli ? (lang === 'en' ? 'Cockpit' : '조종석') : (lang === 'en' ? 'Forward view' : '전방 시점');
   toast(plane.forwardView ? inside : (lang === 'en' ? 'Trailing view' : '비행기 뒤 시점'), 1200);
 }
 function planeCam() {
   const pl = riding, hx = -Math.sin(pl.yaw), hz = -Math.cos(pl.yaw);
   if (pl.forwardView) {
+    if (pl.heli) {
+      cam.position.copy(pl.g.localToWorld(heliEye.set(0, 1.78, .24)));
+      cam.rotation.set(heliLookPitch(), pl.yaw, 0);
+      return;
+    }
     const nose = pl.maxSpeed ? 6.6 : pl.job ? 4.3 : 3.4;
     cam.position.set(pl.x + hx * nose, Math.max(pl.y + 1, pl.y + 1.5 + Math.sin(pl.pitch) * nose), pl.z + hz * nose);
     return;
@@ -3403,7 +3603,7 @@ function portalCheck(dt) {
 // swap the loaded world for the other dimension; each dimension keeps its own parked airplanes
 function switchDim(to) {
   if (to === dim) return;
-  planeStash[dim] = planes.filter(pl => !pl.job).map(pl => [pl.x, pl.y, pl.z, pl.yaw]);
+  planeStash[dim] = planeList();
   if (driving) exitCar();
   if (passenger) leaveSeat();
   if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
@@ -3412,7 +3612,7 @@ function switchDim(to) {
   dim = to;
   (carStash[here()] || []).forEach(a => addCar(+a[0], +a[1], +a[2], +a[3], +a[4], false, +a[5] || 0, +a[6] || 0)); carStash[here()] = [];
   showFriendCars();
-  (planeStash[to] || []).forEach(a => addPlane(+a[0], +a[1], +a[2], +a[3])); planeStash[to] = [];
+  (planeStash[to] || []).forEach(a => addPlane(...a)); planeStash[to] = [];
   saveDirty = true;
   refreshSigns();
 }
@@ -3894,13 +4094,21 @@ function releaseBow() {
   shootArrow(o.x + dirV.x * .6, o.y + dirV.y * .6 - .1, o.z + dirV.z * .6, dirV.x * sp, dirV.y * sp, dirV.z * sp, Math.round(2 + 7 * pw), false);
   tone(320, 110, .16, .22, 'triangle'); noise(.12, 'highpass', 2600, 1, .3);
 }
-function shootArrow(x, y, z, vx, vy, vz, dmg, fromMob) {
+function shootArrow(x, y, z, vx, vy, vz, dmg, fromMob, tracer = false) {
   const g = new THREE.Group();
-  part(g, 0x8a6a3a, .05, .05, .7, 0, 0, 0); part(g, 0x9a9a9a, .1, .1, .14, 0, 0, .38);
-  part(g, 0xf0f0f0, .02, .16, .18, 0, 0, -.3); part(g, 0xf0f0f0, .16, .02, .18, 0, 0, -.3);
-  scene.add(g);
-  arrows.push({g, x, y, z, vx, vy, vz, dmg, fromMob, stuck: false, life: 20});
-  if (arrows.length > 80) removeArrow(arrows.findIndex(a => a.stuck) >>> 0);
+  if (tracer) {
+    const streak = new THREE.Mesh(boxG, heliTracer);
+    streak.scale.set(.09, .09, 1.1); g.add(streak);
+  } else {
+    part(g, 0x8a6a3a, .05, .05, .7, 0, 0, 0); part(g, 0x9a9a9a, .1, .1, .14, 0, 0, .38);
+    part(g, 0xf0f0f0, .02, .16, .18, 0, 0, -.3); part(g, 0xf0f0f0, .16, .02, .18, 0, 0, -.3);
+  }
+  g.position.set(x, y, z); scene.add(g);
+  arrows.push({g, x, y, z, vx, vy, vz, dmg, fromMob, tracer, stuck: false, life: tracer ? .7 : 20});
+  if (arrows.length > 80) {
+    const stuck = arrows.findIndex(a => a.stuck);
+    removeArrow(stuck < 0 ? 0 : stuck);
+  }
 }
 function removeArrow(i) { if (!arrows[i]) return; scene.remove(arrows[i].g); arrows.splice(i, 1); }
 function clearArrows() { while (arrows.length) removeArrow(0); }
@@ -3912,11 +4120,13 @@ function arrowHits(a) {
   }
   for (const m of mobs) {
     const K = KINDS[m.kind];
+    if (a.tracer && !K.hostile) continue;
     if (!inBox(a.x, a.y, a.z, m.x, m.y - .05, m.z, K.hw + .12, K.h + .1)) continue;
     const v = Math.hypot(a.vx, a.vz) || 1;
     hurtMob(m, a.dmg); m.vx += a.vx / v * 4; m.vz += a.vz / v * 4; m.vy = Math.max(m.vy, 3);
     return true;
   }
+  if (a.tracer) return false;
   if (mp.on) for (const [id, f] of avatars) {
     if (!f.g.visible || (f.p && f.p.k === 2) || !inBox(a.x, a.y, a.z, f.x, f.y, f.z, HW + .15, PHGT)) continue;
     if (!pvpBlocked(id)) hitFriend(id, a.dmg, a.x - a.vx * .1, a.z - a.vz * .1);
@@ -3937,19 +4147,20 @@ function updateArrows(dt) {
   for (let i = arrows.length - 1; i >= 0; i--) {
     const a = arrows[i];
     if (a.stuck) { if ((a.life -= dt) <= 0) removeArrow(i); continue; }
-    a.vy -= 18 * dt;
+    if (!a.tracer) a.vy -= 18 * dt;
     const steps = Math.max(1, Math.ceil(Math.hypot(a.vx, a.vy, a.vz) * dt / .25));
     let gone = false;
     for (let s = 0; s < steps && !a.stuck; s++) {
       const nx = a.x + a.vx * dt / steps, ny = a.y + a.vy * dt / steps, nz = a.z + a.vz * dt / steps;
       if (SOLID[getBlock(Math.floor(nx), Math.floor(ny), Math.floor(nz))]) {
-        a.stuck = true; noise(.08, 'bandpass', 900, 2, .4, [nx, ny, nz]);
+        if (a.tracer) gone = true;
+        else { a.stuck = true; noise(.08, 'bandpass', 900, 2, .4, [nx, ny, nz]); }
         break;
       }
       a.x = nx; a.y = ny; a.z = nz;
       if (arrowHits(a)) { gone = true; break; }
     }
-    if (gone || a.y < -20 || (a.life -= dt * .2) <= 0) { removeArrow(i); continue; }
+    if (gone || a.y < -20 || (a.life -= dt * (a.tracer ? 1 : .2)) <= 0) { removeArrow(i); continue; }
     a.g.position.set(a.x, a.y, a.z);
     if (!a.stuck) a.g.lookAt(a.x + a.vx, a.y + a.vy, a.z + a.vz);
   }
@@ -4250,7 +4461,8 @@ function openChat(prefix = '') {
 function closeChat() { chatIn.hidden = true; chatLog.classList.remove('open'); chatIn.blur(); }
 const myName = () => mp.on ? mp.name : (mpName.value.trim() || 'You').slice(0, 12);
 const CMDS = {
-  help: () => 'Admin commands: type /admin. Hold the knife and right-click a block to cut it open. Commands: /find  /tp NAME  /tp X Y Z  /tp CAR MODEL  /nav PLACE or X Z  /smart summon  /summon garage  /spawn  /set room spawn point  /trade NAME  /pvp on|off  /kick NAME  /kill  /life NAME  /clone  /unclone  /summon 10 NAME  /unsummon  /no more NAME  /mobs  /day  /night  /weather rain|storm|clear  /seed  /fly  /clear',
+  version: () => `unimai block ${$('#gameVersion').textContent}`,
+  help: () => 'Admin commands: type /admin. Hold the knife and right-click a block to cut it open. Commands: /find  /tp NAME  /tp X Y Z  /tp CAR MODEL  /nav PLACE or X Z  /smart summon  /summon garage  /spawn  /set room spawn point  /trade NAME  /pvp on|off  /kick NAME  /kill  /life NAME  /clone  /unclone  /summon 10 NAME  /unsummon  /no more NAME  /mobs  /day  /night  /weather rain|storm|clear  /seed  /fly  /version  /clear',
   day: () => { setTod(.1); return 'The sun comes up'; },
   night: () => { setTod(.6); return 'Night falls… watch out for monsters'; },
   seed: () => 'World seed: ' + SEED,
@@ -14764,6 +14976,9 @@ function loop(now) {
   else if (driving) carCam();
   else if (passenger) seatCam();
   else if (dead && playing && !ghost) deadCam(dt);
+  // Keep the center tablet in view on tall phone screens.
+  const zoom = riding?.heli && riding.forwardView ? Math.min(1, cam.aspect / .76) : 1;
+  if (cam.zoom !== zoom) { cam.zoom = zoom; cam.updateProjectionMatrix(); }
   cam.updateMatrixWorld();
   const hb = getBlock(Math.floor(cam.position.x), Math.floor(cam.position.y), Math.floor(cam.position.z)), hw = IS_WATER[hb] === 1, hl = IS_LAVA[hb] === 1;
   if (hw !== headInWater) { headInWater = hw; tintEl.hidden = !hw && !hl; }
