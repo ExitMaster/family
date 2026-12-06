@@ -7,6 +7,7 @@ build on it, fly over it. The world saves in the browser.
 > <https://unimai.net/blockwood/>
 
 The title screen and `/version` show the running release. Increase the title-screen version by 0.5 with each release (for example, 15.5, 16.0, 16.5).
+Version **16.5** adds Singapore, Australia, the Tesla Motorhome, traffic physics, car portals, and higher job pay.
 Version **16.0** adds Big Ben, Tower Bridge, the Arc de Triomphe, the Balboa Park Botanical Building, and hotels for trips abroad.
 Version **15.5** introduced helicopters and the name **unimai block**.
 
@@ -305,6 +306,11 @@ Version **15.5** introduced helicopters and the name **unimai block**.
   a live **Reality View** of the road ahead. Press **C** (touch: **View**) to cycle through chase, driver's seat,
   hood-free front camera, and side camera. The corner display keeps showing Reality View in all four. Type `/fsd`
   to toggle Autopilot.
+  Road traffic uses the same block collisions, gravity, and water drag as player cars. Cars can enter Nether and End
+  portals. In solo play, traffic cars that drive into a portal park near the other side when you visit it. Mob
+  attacks cannot hurt you while you are inside a car.
+  The **Tesla Motorhome** has three linked sections, is 19.8 blocks long and 2.4 blocks wide, and bends around
+  turns. Find it in the Creative backpack or use `/buy car tesla motorhome` in Survival.
   In the driver's seat, the two side mirrors and the center rear-view mirror show live traffic behind the car.
   It works up on the highways too (올림픽대로 and 경부고속도로):
   it keeps to the lane you're in, goes faster (from 100 km/h) and has no traffic lights to stop for. Tap A or D to
@@ -365,7 +371,7 @@ Version **15.5** introduced helicopters and the name **unimai block**.
   Watch takeoff, cruise and landing from behind the plane or press `C` (touch: View) for the cabin. Farther airports
   get longer cruises. Long-haul flights use bigger, faster jets.
 - **김해국제공항** (Gimhae) in 부산, west of the city, with blue-tailed AIR BUSAN planes. Flights to and from 인천
-  (₩69,000), 김포 (₩62,000) and 제주 (₩55,000); `/tp 김해공항`. The Busan–Incheon pilot job pays ₩450,000.
+  (₩69,000), 김포 (₩62,000) and 제주 (₩55,000); `/tp 김해공항`. The Busan–Incheon pilot job pays ₩900,000.
 - **KTX (고속열차)**: an elevated high-speed line runs east–west across the world at z = 360, over the roads and
   highways, through the hills and over the sea, with a station every 1024 blocks — 서울, 광명, 천안아산, 오송, 대전,
   김천구미, 동대구, 신경주, 울산, 부산. Each has platforms under a canopy and stairs down to the street.
@@ -419,7 +425,7 @@ Version **15.5** introduced helicopters and the name **unimai block**.
   (자금성 and 톈안먼 with its square) with **만리장성** winding over the hills to the north, and **상하이** (동방명주 and
   상하이타워). Each country has an airport: **나리타** (JAPAN AIRLINES), **간사이** (ANA), **베이징 서우두** (AIR CHINA)
   and **상하이 푸둥** (CHINA EASTERN). Fly there: `/flight tokyo` from 인천 is ₩320,000 (`/flight` lists the rest), or
-  `/job pilot narita` pays ₩1,500,000. You're welcomed in each country's language. `/tp 도쿄`, `/tp japan`, `/tp 도쿄타워`,
+  `/job pilot narita` pays ₩3,000,000. You're welcomed in each country's language. `/tp 도쿄`, `/tp japan`, `/tp 도쿄타워`,
   `/tp 후지산`, `/tp 만리장성`, `/tp 상하이`, `/tp 서해`.
   The city streets there have their own traffic (cars, buses and taxis: black or white in Japan, yellow or green in
   China), driving on the **left in Japan** and on the right in China, keeping their distance and stopping for you.
@@ -455,7 +461,7 @@ Version **15.5** introduced helicopters and the name **unimai block**.
   with the round lookout on top, the **Science World** dome and **Stanley Park** (big spruce trees, the seawall path and
   totem poles). Taxis are yellow or black, and cars keep right. **YVR (밴쿠버국제공항)** is just west of downtown, with
   **AIR CANADA** flights from Incheon, Narita, Kansai, Beijing and Shanghai. `/flight vancouver` from 인천 is ₩1,450,000, and `/job pilot vancouver`
-  pays ₩3,000,000. You're welcomed with "Hello! Bonjour!". `/tp 밴쿠버`, `/tp canada`, `/tp 캐나다플레이스`,
+  pays ₩6,000,000. You're welcomed with "Hello! Bonjour!". `/tp 밴쿠버`, `/tp canada`, `/tp 캐나다플레이스`,
   `/tp 스탠리파크`, `/tp yvr airport`, `/tp 태평양`.
 - **🇺🇸 미국 (United States)**: beyond Canada, explore **New York** and its **Statue of Liberty**, or head to
   **San Diego** and see the **Old Point Loma Lighthouse**. From Incheon, `/flight new york` lands at JFK
@@ -481,6 +487,12 @@ Version **15.5** introduced helicopters and the name **unimai block**.
   `/tp kenya national theatre` for a show hall, or `/tp safari` to visit the savanna. Kenya is the only region where
   wild land animals spawn out in the open. Look for herds of zebras, giraffes and elephants, and watch for lions.
   Fish, pets and zoo animals are still in the game.
+- **🇸🇬 싱가포르 (Singapore)**: use `/tp singapore` for the city, `/tp marina bay sands` for the three-tower
+  landmark and its waterfront walkway, or `/tp singapore zoo` for the zoo. Fly to Changi on Singapore Airlines
+  from Incheon or Busan with `/flight singapore`.
+- **🇦🇺 호주 (Australia)**: use `/tp sydney`, `/tp sydney opera house`, or `/tp taronga zoo`. Take
+  `/flight sydney` from Incheon on Korean Air or from Singapore on Singapore Airlines or Qantas. Traffic keeps
+  left in both new countries, and both cities have hotels for visitors.
 - **Hotels abroad**: `/set home` makes your current country your home country. You start with South Korea as
   home. In another country, use `/hotel` to go to a lobby and `/hotel book` to rent a room for ₩60,000.
   Use the bed at night to sleep and check out in the morning, or type `/hotel checkout` to leave early.
@@ -544,24 +556,24 @@ Version **15.5** introduced helicopters and the name **unimai block**.
   out early) the meter's fare goes from your wallet to theirs.
 - **More jobs**: `/job taxi` gives you an orange 택시 with a TAXI sign (or uses the car you're in): drive to the
   waving passenger, stop, take them to their road address and get the meter fare (from ₩4,800, sometimes a tip), then
-  the next one. `/job bus` puts you in a city bus on its route: stop at the next four bus stops (₩3,000 each, ₩10,000
+  the next one. `/job bus` puts you in a city bus on its route: stop at the next four bus stops (₩6,000 each, ₩20,000
   bonus at the end). `/job pilot` at an airport puts you in a little jet on the runway: fly to the other airport and
-  land on its runway (₩600,000 to or from 제주, ₩3,000,000 for a long-haul route). Bigger long-haul jets can cruise at
+  land on its runway (₩1,200,000 to or from 제주, ₩6,000,000 for a long-haul route). Bigger long-haul jets can cruise at
   up to 190 blocks per second. `C` (touch: View) switches from the trailing view to the forward view, and `/job quit`
   stops the job. The taxi, bus or jet you're
   given goes away when the job ends (it isn't saved and can't be picked up), so it's not a free car in Survival.
 - **Train drivers (기관사)**: `/job ktx`, `/job srt`, `/job itx`, `/job arex` or `/job subway` puts you in the cab of
   that line's train at its nearest station (`/job ktx 호남`, `/job ktx 강릉` for the other KTX lines), facing the way
   you look. W is the power, S the brake, let go and it coasts. Stop beside each platform (the distance reaches 0 m)
-  and the doors open, passengers get on and you're paid (KTX/SRT ₩30,000 a stop, ITX ₩15,000, AREX ₩10,000, subway
-  ₩5,000) with half again for a stop right on the mark (정위치 정차). The info line shows your km/h, the next station
+  and the doors open, passengers get on and you're paid (KTX/SRT ₩60,000 a stop, ITX ₩30,000, AREX ₩20,000, subway
+  ₩10,000) with half again for a stop right on the mark (정위치 정차). The info line shows your km/h, the next station
   and 🟥 BRAKE when it's time; run past a station and you miss it. The timetabled trains on your track keep out of the
   way. `/job quit` leaves you on the nearest platform.
 - **Police and firefighters**: `/job police` gives you a white 경찰 patrol car with a flashing red-and-blue light bar
   and a siren. A speeding car marked 🚨 is out on the roads (it even runs red lights): catch up and stay close for a
-  couple of seconds and it pulls over (₩30,000), then the next call comes. `/job fire` gives you a red 119 fire engine
+  couple of seconds and it pulls over (₩60,000), then the next call comes. `/job fire` gives you a red 119 fire engine
   with a ladder: a building somewhere is burning (flames and smoke); drive there, stop close by and the hose puts it
-  out (₩50,000), then the next fire.
+  out (₩100,000), then the next fire.
 - **Traffic rules**: speed limits like in Korea (50 km/h in town, 100 km/h on the highways; shown under your money).
   과속 단속 cameras (a pole with a camera over the road and a red 50 sign) stand along the town roads, and every
   highway gantry has one: drive past more than 10 km/h too fast and there's a flash and a fine (₩40,000 / ₩70,000 /

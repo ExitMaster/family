@@ -315,7 +315,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <div id="overlay">
   <div class="card" id="card">
     <h1>unimai block</h1>
-    <p class="lede" id="gameVersion">v16.0</p>
+    <p class="lede" id="gameVersion">v16.5</p>
     <p class="lede">An endless voxel world of hills, lakes and oak forests. Dig it up, build on it, fly over it. Your world saves in this browser.</p>
     <p id="timeUp" class="lede" hidden style="color:var(--gold);font-weight:600"></p>
     <button id="play" class="btn primary" type="button">Play</button>
@@ -959,7 +959,16 @@ function hawaiiCoast(x, z) {
   if (Math.abs(x - 70000) > 3500 || Math.abs(z - 23800) > 2450) return Infinity;
   return (Math.hypot((x - 70000) / 3300, (z - 23800) / 2250) - 1) * 2250;
 }
+// Two new landmasses in the southern part of the game's Pacific.
+const inSouthernPacific = (x, z) => x >= 66500 && x <= 78600 && z >= 47500;
+const singaporeCoast = (x, z) => (Math.hypot((x - 68700) / 1880, (z - 49200) / 1250) - 1) * 1250;
+const australiaCoast = (x, z) => (Math.hypot((x - 72800) / 5600, (z - 67000) / 7600) - 1) * 5600 +
+  70 * Math.sin(x / 620 + z / 900);
 function zoneAt(x, z) {
+  if (inSouthernPacific(x, z)) {
+    if (singaporeCoast(x, z) <= 0) return 'sg';
+    if (australiaCoast(x, z) <= 0) return 'au';
+  }
   if (inKenya(x, z)) return 'ke';
   if (hawaiiCoast(x, z) <= 0) return 'us';
   if (x <= -106000) return 'gb';
@@ -975,7 +984,7 @@ function zoneAt(x, z) {
   if (x <= coastJPE(z)) return 'jp';
   return x < coastCA(z) ? 'sea' : 'ca';
 }
-function seaDepth(x, z) { return x < -100000 ? Math.min(x + 106000, -102000 - x) : x < 9000 ? Math.min(x - coastCN(z), coastW(z) - x) : x < 56000 ? Math.min(x - coastE(z), coastJP(z) - x) : Math.min(x - coastJPE(z), coastCA(z) - x, hawaiiCoast(x, z)); }
+function seaDepth(x, z) { return x < -100000 ? Math.min(x + 106000, -102000 - x) : x < 9000 ? Math.min(x - coastCN(z), coastW(z) - x) : x < 56000 ? Math.min(x - coastE(z), coastJP(z) - x) : Math.min(x - coastJPE(z), coastCA(z) - x, hawaiiCoast(x, z), inSouthernPacific(x, z) ? Math.min(singaporeCoast(x, z), australiaCoast(x, z)) : Infinity); }
 const seaName = x => x < -100000 ? (lang === 'en' ? 'English Channel' : '영국 해협') : x < 0 ? (lang === 'en' ? 'Yellow Sea' : '서해') : x < 56000 ? (lang === 'en' ? 'Korea Strait' : '대한해협') : (lang === 'en' ? 'Pacific Ocean' : '태평양');
 // Seoul's rivers. The 한강 runs east–west between 압구정 and 옥수 (3호선 crosses it on 동호대교), from 팔당댐 in the east
 // all the way west to 서해, with 한강공원 on both banks; 중랑천 joins it from the north (with 청계천 running into
@@ -1668,7 +1677,7 @@ function serialize() {
   for (const [k, m] of edits) e[k] = [...m];
   return {seed: SEED, eh: H, edits: e, p: dim === 'w' ? [...(dreamHome || spawnPt || [P.x, H - 2, P.z]), P.yaw, P.pitch] : [P.x, P.y, P.z, P.yaw, P.pitch], fly: P.fly, tod, sel, rd: RD, snd: S.on,
     mode, invs: {c: packInv(invs.c), s: packInv(invs.s)}, hp: st.hp, food: st.food, spawn: spawnPt,
-    planes: planeList(), cars: carList(), carsX: carStash, dim: dim === 'w' ? 'o' : dim, planesX: planeStash, dreams: Object.fromEntries(dreamPortals), end: endState, ob: obN, garages: [...garagesDone].slice(-3000), sumGarages, w: [weather, Math.round(wLeft)], pets: petKinds, clones: clonesWanted, signs: Object.fromEntries(signs || []), chests: Object.fromEntries([...chests].map(([k, a]) => [k, packChest(a)]).filter(e => e[1]))};
+    planes: planeList(), cars: carList(), carsX: carStash, portalTraffic: trafficPortalArrivals, dim: dim === 'w' ? 'o' : dim, planesX: planeStash, dreams: Object.fromEntries(dreamPortals), end: endState, ob: obN, garages: [...garagesDone].slice(-3000), sumGarages, w: [weather, Math.round(wLeft)], pets: petKinds, clones: clonesWanted, signs: Object.fromEntries(signs || []), chests: Object.fromEntries([...chests].map(([k, a]) => [k, packChest(a)]).filter(e => e[1]))};
 }
 function persist() {
   saveDirty = false; lastSave = performance.now();
@@ -1692,6 +1701,7 @@ function spawn() {
   P.x = 8.5; P.z = 8.5; P.y = LOW - 4; P.fly = true;
 }
 function applySave(s) {
+  trafficPortalArrivals = savedTrafficPortals(s?.portalTraffic); trafficPortalT = 0;
   dreamPortals.clear();
   if (s && s.dreams && typeof s.dreams === 'object') for (const [k, v] of Object.entries(s.dreams)) if (Number.isInteger(v) && (v === -1 || isBlock(v))) dreamPortals.set(k, v);
   signs = new Map(s && s.signs && typeof s.signs === 'object' ? Object.entries(s.signs).map(([k, v]) => [k, okSign(v)]).filter(e => e[1]) : []); refreshSigns();
@@ -1747,6 +1757,7 @@ function seedOf(text) {
   return h;
 }
 function newWorld(seed = null) {
+  trafficPortalArrivals = []; trafficPortalT = 0;
   chests = new Map();
   petKinds = []; clonesWanted = 0;
   resetWorld(); edits.clear(); clearMobs(); dim = 'o'; planeStash = {}; endState = freshEnd(); obN = 0;
@@ -2328,7 +2339,7 @@ function updateTNT(dt) {
     }
   }
 }
-function explode(cx, cy, cz) {
+function explode(cx, cy, cz, fromMob = false) {
   const R = 3.4, fx = Math.floor(cx), fy = Math.floor(cy), fz = Math.floor(cz);
   let n = 0;
   for (let dy = -4; dy <= 4; dy++) for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) {
@@ -2340,15 +2351,16 @@ function explode(cx, cy, cz) {
     if (b === TNT) igniteTNT(x, y, z, .4 + Math.random() * .6);
     else if (n++ % 6 === 0) burst(x, y, z, b);
   }
-  blast(cx, cy, cz, true);
+  blast(cx, cy, cz, true, fromMob);
   for (const m of mobs.slice()) if (Math.hypot(m.x - cx, m.y - cy, m.z - cz) < 5) { if (KINDS[m.kind].golem) hurtMob(m, 30); else killMob(m); }
   if (dragon.alive && Math.hypot(dragon.x - cx, dragon.y - cy, dragon.z - cz) < 8) hurtDragon(12);
 }
 // the bang, the damage and the push for your own player (also run when a friend's creeper blows up next to you)
-function blast(cx, cy, cz, mine) {
+function blast(cx, cy, cz, mine, fromMob = false) {
   noise(1.4, 'lowpass', 1000, .7, 1.8, [cx, cy, cz], 90);
   tone(80, 28, 1, .8, 'sine', [cx, cy, cz]);
   if (!mine) for (let k = 0; k < 6; k++) burst(Math.floor(cx + Math.random() * 4 - 2), Math.floor(cy + Math.random() * 3 - 1), Math.floor(cz + Math.random() * 4 - 2), COBBLE);
+  if (fromMob && insideCarCabin()) return;
   const px = P.x - cx, py = P.y + .9 - cy, pz = P.z - cz, pd = Math.hypot(px, py, pz);
   if (pd < 6) hurtPlayer(Math.round((6 - pd) * 3));
   if (pd < 7) {
@@ -2620,6 +2632,10 @@ function drawStats() {
   }
 }
 function exhaust(x) { if (mode === 's') st.ex += x; }
+function insideCarCabin() { return !!(driving || (passenger && seatCar(passenger))); }
+function hurtByMob(dmg, fx, fz) {
+  if (!insideCarCabin()) hurtPlayer(dmg, fx, fz);
+}
 function hurtPlayer(dmg, fx, fz) {
   if (mode !== 's' || dead || st.inv > 0 || godMode) return;
   st.hp = Math.max(0, st.hp - dmg); st.inv = .5;
@@ -3602,7 +3618,7 @@ function portalCheck(dt) {
   else if (!portalLock) {
     if (!portalT) noise(1.4, 'bandpass', 300, 2, .5, null, 900);
     portalT += dt;
-    if (portalT > 1.3) { portalT = 0; portalLock = true; travel(); }
+    if (portalT > 1.3) { portalT = 0; portalLock = true; travelNether(); }
   }
   portalFx.style.opacity = Math.min(1, portalT / 1.3) * .85;
 }
@@ -3622,11 +3638,11 @@ function switchDim(to) {
   saveDirty = true;
   refreshSigns();
 }
-function travel() {
+function travelNether(fromX = P.x, fromZ = P.z, pad = 2) {
   const to = dim === 'o' ? 'n' : 'o', k = to === 'n' ? 1 / 8 : dim === 'n' ? 8 : 1; // one step in the Nether is 8 in the Overworld
-  const x = Math.floor(P.x * k), z = Math.floor(P.z * k);
+  const x = Math.floor(fromX * k), z = Math.floor(fromZ * k);
   switchDim(to);
-  const p = findPortal(x, z) || makePortal(x, z);
+  const p = findPortal(x, z) || makePortal(x, z, pad);
   P.x = p[0] + .5; P.y = p[1]; P.z = p[2] + .5; P.vx = P.vy = P.vz = 0; st.fallY = null; st.noFall = false;
   portalLock = true; P.fly = false; refreshMeta();
   noise(1.2, 'lowpass', 600, 1, 1, null, 120);
@@ -3639,13 +3655,13 @@ function findPortal(x, z) {
   }
   return null;
 }
-function makePortal(x, z) {
+function makePortal(x, z, pad = 2) {
   let y = -1;
   if (dim === 'o') { y = groundAt(x, z); if (y < 0) y = WATER + 2; }
   else for (let yy = 10; yy < H - 8 && y < 0; yy++) if (SOLID[getBlock(x, yy - 1, z)] && [0, 1, 2, 3].every(k => getBlock(x, yy + k, z) === AIR)) y = yy;
   if (y < 0) y = 30;
   y = Math.min(y, H - 7);
-  for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 3; dx++) {
+  for (let dz = -pad; dz <= pad; dz++) for (let dx = -pad; dx <= pad + 1; dx++) {
     for (let yy = y; yy <= y + 4; yy++) setBlock(x + dx, yy, z + dz, AIR);
     if (!SOLID[getBlock(x + dx, y - 1, z + dz)]) setBlock(x + dx, y - 1, z + dz, dim === 'n' ? NETHERRACK : COBBLE);
   }
@@ -3981,7 +3997,7 @@ function updateEnd(dt) {
     }
   } else if (D.state === 'swoop') { // dive at the player
     tx = P.x; ty = P.y + 1.2; tz = P.z; sp = 19;
-    if (Math.hypot(D.x - P.x, D.y - P.y - 1, D.z - P.z) < 3.5) { hurtPlayer(6, D.x, D.z); P.vy = 11; D.state = 'circle'; D.t = 8; D.ang = Math.atan2(D.z, D.x); }
+    if (Math.hypot(D.x - P.x, D.y - P.y - 1, D.z - P.z) < 3.5) { hurtByMob(6, D.x, D.z); if (!insideCarCabin()) P.vy = 11; D.state = 'circle'; D.t = 8; D.ang = Math.atan2(D.z, D.x); }
     if (D.t <= 0 || dead) { D.state = 'circle'; D.t = 8; D.ang = Math.atan2(D.z, D.x); }
   } else { // land on the fountain pillar: your chance to hit it
     tx = .5; ty = END_Y + 6.2; tz = .5; sp = 11;
@@ -4121,7 +4137,7 @@ function clearArrows() { while (arrows.length) removeArrow(0); }
 const inBox = (x, y, z, cx, y0, cz, hw, h) => Math.abs(x - cx) < hw && Math.abs(z - cz) < hw && y > y0 && y < y0 + h;
 function arrowHits(a) {
   if (a.fromMob) {
-    if (inBox(a.x, a.y, a.z, P.x, P.y, P.z, HW + .15, PHGT)) { hurtPlayer(a.dmg, a.x - a.vx * .1, a.z - a.vz * .1); return true; }
+    if (inBox(a.x, a.y, a.z, P.x, P.y, P.z, HW + .15, PHGT)) { hurtByMob(a.dmg, a.x - a.vx * .1, a.z - a.vz * .1); return true; }
     return false;
   }
   for (const m of mobs) {
@@ -4219,7 +4235,7 @@ function archerThink(m, K, dt) {
 // creeper blast) to the friend's game through rooms/{CODE}/blockwood/fx/{uid}, and the friend's game applies it.
 function foeNear(m, range, dyMax) {
   let best = null, bd = range;
-  if (mode === 's' && !dead && Math.abs(P.y - m.y) < dyMax) { const d = Math.hypot(P.x - m.x, P.z - m.z); if (d < bd) { bd = d; best = P; } }
+  if (mode === 's' && !dead && !insideCarCabin() && Math.abs(P.y - m.y) < dyMax) { const d = Math.hypot(P.x - m.x, P.z - m.z); if (d < bd) { bd = d; best = P; } }
   if (mp.on) for (const [id, a] of avatars) {
     const p = a.p;
     if (!p || p.d !== here() || !p.s || Date.now() - a.seen > 10000 || Math.abs(a.y - m.y) >= dyMax) continue;
@@ -4230,13 +4246,13 @@ function foeNear(m, range, dyMax) {
 }
 // the one player an angry piglin or golem is after: whoever hit it
 function foeOf(m) {
-  if (!m.foe) return mode === 's' && !dead ? P : null;
+  if (!m.foe) return mode === 's' && !dead && !insideCarCabin() ? P : null;
   const a = avatars.get(m.foe);
   if (a && a.p && a.p.d === here() && a.p.s) { a.uid = m.foe; return a; }
   return null;
 }
 function hitFoe(T, dmg, fx, fz) {
-  if (T === P) hurtPlayer(dmg, fx, fz);
+  if (T === P) hurtByMob(dmg, fx, fz);
   else if (mp.on && T.uid) quiet(mp.fb.push(R('/fx/' + T.uid), {h: [dmg, +fx.toFixed(2), +fz.toFixed(2)]}));
 }
 // tell friends nearby about an arrow or a blast; each game works out the damage to its own player
@@ -4252,9 +4268,9 @@ function mpOnFx(s) {
   const v = s.val() || {};
   quiet(mp.fb.remove(s.ref));
   const ok = a => Array.isArray(a) && a.every(Number.isFinite);
-  if (ok(v.h) && v.h.length === 3) { if (v.by !== undefined) hurtByFriend(v); else hurtPlayer(Math.max(0, Math.min(20, v.h[0])), v.h[1], v.h[2]); }
+  if (ok(v.h) && v.h.length === 3) { if (v.by !== undefined) hurtByFriend(v); else hurtByMob(Math.max(0, Math.min(20, v.h[0])), v.h[1], v.h[2]); }
   else if (ok(v.a) && v.a.length === 7) shootArrow(v.a[0], v.a[1], v.a[2], v.a[3], v.a[4], v.a[5], Math.max(0, Math.min(20, v.a[6])), true);
-  else if (ok(v.b) && v.b.length === 3) blast(v.b[0], v.b[1], v.b[2], false);
+  else if (ok(v.b) && v.b.length === 3) blast(v.b[0], v.b[1], v.b[2], false, true);
   else if (v.life === 1) gotLife(typeof v.by === 'string' ? v.by.slice(0, 12) : 'A friend');
   else if (Number.isFinite(v.pay) && v.pay > 0 && v.pay <= 1e10) gotMoney(Math.floor(v.pay), typeof v.by === 'string' ? v.by.slice(0, 12) : null);
   else if (Array.isArray(v.hail)) gotHail(v);
@@ -4324,6 +4340,7 @@ async function mpJoinRoom() {
   const mine = created ? snapshotWorld() : null; // a new room starts as a copy of your own world
   // load the room's world
   resetWorld(); clearMobs(); edits.clear(); chests = new Map(); chestF = null; dreamPortals.clear(); signs = new Map(); refreshSigns();
+  trafficPortalArrivals = []; trafficPortalT = 0;
   SEED = meta.seed | 0; dim = 'o'; planeStash = {}; endState = freshEnd(); obN = 0; spawnPt = null; P.fly = false;
   spawn(); renderHotbar();
   const me = R('/players/' + mp.uid);
@@ -4531,7 +4548,7 @@ function creeperThink(m, K, dt) {
       m.fuse -= dt;
       m.g.scale.setScalar(1 + (1 - m.fuse / 1.5) * .25);
       flash.visible = Math.floor(m.fuse * 8) % 2 === 0;
-      if (m.fuse <= 0) { const x = m.x, y = m.y + .9, z = m.z; m.y = -50; explode(x, y, z); mpFx({b: [x, y, z].map(v => +v.toFixed(2))}, x, z, 40); }
+      if (m.fuse <= 0) { const x = m.x, y = m.y + .9, z = m.z; m.y = -50; explode(x, y, z, true); mpFx({b: [x, y, z].map(v => +v.toFixed(2))}, x, z, 40); }
     } else m.walk = true;
   } else {
     if (m.fuse > 0) { m.fuse = 0; m.g.scale.setScalar(1); flash.visible = false; }
@@ -4574,7 +4591,7 @@ function golemThink(m, K, dt) {
     m.yaw = Math.atan2(-dx, -dz); m.walk = td > 1.9;
     if (td < 2.4 && Math.abs(tgt.y - m.y) < 2.5 && m.atk <= 0) {
       m.atk = 1.2; m.swing = .45; golemHit([m.x, m.y + 2, m.z]);
-      if (tgt === P) { hurtPlayer(7, m.x, m.z); P.vy = 10; P.onGround = false; }
+      if (tgt === P) { if (!insideCarCabin()) { hurtPlayer(7, m.x, m.z); P.vy = 10; P.onGround = false; } }
       else if (tgt === F) hitFoe(F, 7, m.x, m.z);
       else { hurtMob(tgt, 15); tgt.vy = 10; tgt.vx += dx / (td || 1) * 3; tgt.vz += dz / (td || 1) * 3; }
     }
@@ -6164,7 +6181,7 @@ function swimHunt(m, K, dt) {
   if (d > 12) return false;
   m.yaw = Math.atan2(-dx, -dz); m.ty = Math.max(-1.5, Math.min(1.5, dy * 1.5)); m.t = .3;
   m.atk = (m.atk || 0) - dt;
-  if (Math.hypot(d, dy) < 1.8 && m.atk <= 0) { m.atk = 1.2; hurtPlayer(K.bite, m.x, m.z); }
+  if (Math.hypot(d, dy) < 1.8 && m.atk <= 0) { m.atk = 1.2; hurtByMob(K.bite, m.x, m.z); }
   return true;
 }
 
@@ -7239,8 +7256,15 @@ const MODELS = [
   {key: 'citybus', name: 'Seoul City Bus', item: 325, L: 11.0, W: 2.5, r: .5, axles: [-3.4, 2.7], yb: .45, badge: '', fy: 1.0, ry: 1.1, vmax: 25, big: true, city: true, color: 17,
     top: [[-5.5, .45, 1], [-5.54, 3.1, 1], [5.48, 3.1, 1], [5.5, .45, 1]], glass: null, cabin: null, floor: .7, eye: 2.1, doors: [[-5.1, -4.1], [.1, 1.2]], doorY: [.5, 2.7],
     seats: [[-.6, -4.5], [.55, -3.2], [-.55, -2.0], [.55, -2.0], [-.55, -.8], [.55, -.8], [-.55, 2.2], [.55, 2.2], [-.55, 3.4], [.55, 3.4], [-.55, 4.5], [.55, 4.5]]},
+  {key: 'motorhome', name: 'Tesla Motorhome', item: 327, L: 19.8, W: 2.4, r: .49, axles: [-6.65, -.2, 3.85, 6.1],
+    yb: .45, badge: 'T', fy: 1.05, ry: 1.35, vmax: 28, big: true, rv: true, color: 4,
+    top: [[-9.9, .45, 1], [-9.85, 1.25, 1], [-8.8, 1.6, 1], [-6.1, 1.8, 1], [-5.6, 2.9, 1],
+      [-3.3, 2.9, 1], [-3.3, .45, 1]],
+    glass: [[-8.82, 1.6, 1], [-7.2, 2.92, 1], [-5.62, 2.92, 1], [-6.1, 1.8, 1]],
+    cabin: [-8.72, -5.75], floor: 1.05, eye: 2.26, seats: [[-.56, -7.22], [.56, -7.22]],
+    doors: [[-8.15, -6.2]], doorY: [.48, 1.77]},
 ];
-MODELS.forEach((m, i) => { m.i = i; m.wb = m.axles[m.axles.length - 1] - m.axles[0]; m.yb = m.yb || .28; m.vmax = m.vmax || 56; m.Ht = Math.max(...m.top.map(p => p[1]), ...(m.glass || []).map(p => p[1])); });
+MODELS.forEach((m, i) => { m.i = i; m.wb = m.rv ? 3.7 : m.axles[m.axles.length - 1] - m.axles[0]; m.yb = m.yb || .28; m.vmax = m.vmax || 56; m.Ht = Math.max(...m.top.map(p => p[1]), ...(m.glass || []).map(p => p[1])); });
 const MODEL_BY_ITEM = {}; MODELS.forEach(m => { MODEL_BY_ITEM[m.item] = m; });
 const modelOf = i => MODELS[Math.max(0, Math.min(MODELS.length - 1, i | 0))] || MODELS[0];
 // a little side-view picture of each model for the hotbar, drawn from its outline
@@ -7278,7 +7302,7 @@ function bodyShape(m, cabinCut) {
   }
   outlinePath(sh, top);
   // the underside, with an arch over every axle
-  for (const a of m.axles.slice().sort((p, q) => q - p)) { sh.lineTo(a + m.r + .1, m.yb); sh.absarc(a, m.r, m.r + .1, 0, Math.PI, false); }
+  for (const a of m.axles.filter(a => !m.rv || a < -3.3).sort((p, q) => q - p)) { sh.lineTo(a + m.r + .1, m.yb); sh.absarc(a, m.r, m.r + .1, 0, Math.PI, false); }
   sh.lineTo(top[0][0], top[0][1]);
   return sh;
 }
@@ -7338,7 +7362,9 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
   if (m.cabin) box(seatM, m.W - .3, .02, m.cabin[1] - m.cabin[0] - .1, 0, m.floor + .01, (m.cabin[0] + m.cabin[1]) / 2);
   // lights: front and back, as light bars (or Hyundai's little square "pixel" lights)
   const fz = noseAt(m, m.fy) - .03, rz = noseAt(m, m.ry, true) + .03;
-  if (m.grille === 'g' || m.roundLamps) { box(tailM, m.W - .3, .045, .03, 0, m.ry, rz); for (const s of [-1, 1]) box(tailM, .3, .07, .04, s * (m.W / 2 - .3), m.ry - .06, rz - .01); }
+  if (m.rv) {
+    box(lampM, m.W - .24, .045, .04, 0, m.fy, fz);
+  } else if (m.grille === 'g' || m.roundLamps) { box(tailM, m.W - .3, .045, .03, 0, m.ry, rz); for (const s of [-1, 1]) box(tailM, .3, .07, .04, s * (m.W / 2 - .3), m.ry - .06, rz - .01); }
   else if (m.pixel) for (const s of [-1, 1]) for (let k = 0; k < 3; k++) for (let j = 0; j < 2; j++) { box(lampM, .07, .07, .03, s * (hw - .3 - k * .1), m.fy - j * .09, fz - .01); box(tailM, .07, .07, .03, s * (hw - .3 - k * .1), m.ry - j * .09, rz + .01); }
   else {
     box(lampM, m.W - .4, .025, .03, 0, m.fy, fz); for (const s of [-1, 1]) box(lampM, .34, .05, .04, s * (hw - .34), m.fy - .05, fz + .01);
@@ -7428,6 +7454,38 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
     for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5, sp = box(silver, .02, m.r * .55, .06, s * .14, Math.cos(a) * m.r * .32, Math.sin(a) * m.r * .32, spin); sp.rotation.x = a; }
     wheels.push({steerG, spin, front: ai === 0});
   } });
+  const rig = m.rv ? [] : null;
+  const coachPaint = [];
+  if (m.rv) {
+    const rvGlass = cMat('rvWindow', () => new THREE.MeshPhongMaterial({color: 0x28455b, shininess: 82}));
+    let parent = body;
+    for (let i = 0; i < 2; i++) {
+      const hinge = new THREE.Group();
+      hinge.position.z = i ? 6.6 : -3.3; parent.add(hinge); parent = hinge; rig.push(hinge);
+      box(black, 1.8, .13, .85, 0, .75, .05, hinge);
+      coachPaint.push(box(paint, m.W - .04, 2.42, 6.06, 0, 1.68, 3.32, hinge));
+      for (const side of [-1, 1]) {
+        for (const z of [1.45, 3.35, 5.25]) {
+          box(black, .05, .82, 1.55, side * hw, 2.06, z, hinge);
+          box(rvGlass, .058, .65, 1.36, side * (hw + .01), 2.06, z, hinge);
+        }
+        box(black, .035, .14, 6.01, side * hw, 1.46, 3.32, hinge);
+        box(silver, .05, .37, .84, side * hw, .68, 1.0, hinge);
+      }
+      for (const z of [1.8, 4.6]) {
+        box(black, 1.72, .06, 2.11, 0, 2.92, z, hinge);
+        for (const x of [-.62, -.21, .21, .62]) box(rvGlass, .38, .025, 1.95, x, 2.96, z, hinge);
+      }
+      for (const w of wheels) {
+        const az = w.steerG.position.z;
+        if (i === 0 ? az < -3.3 || az >= 3.3 : az < 3.3) continue;
+        hinge.add(w.steerG);
+        w.steerG.position.z -= i ? 3.3 : -3.3;
+      }
+    }
+    box(rvGlass, 1.53, .66, .045, 0, 2.03, 6.37, parent);
+    box(tailM, m.W - .25, .05, .03, 0, 1.35, 6.38, parent);
+  }
   // extras some models need
   if (m.key === 'semi') { const ws = box(glassM, m.W - .5, 1.15, .05, 0, 2.45, -2.86); ws.rotation.x = .62; box(black, 1.3, .1, 1.3, 0, 1.26, 1.9); box(paint, .05, 1.2, 2.2, -hw + .02, 1.6, -2.1); box(paint, .05, 1.2, 2.2, hw - .02, 1.6, -2.1); }
   if (m.truck) { box(paint, m.W - .16, .08, 1.45, 0, 1.99, -1.73); for (const s of [-1, 1]) box(paint, .06, .4, 3.45, s * (hw - .03), 1.18, .8); box(paint, m.W - .16, .4, .06, 0, 1.18, 2.52); box(paint, m.W - .16, .4, .06, 0, 1.18, -.92); }
@@ -7441,8 +7499,8 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
   const pool = new THREE.Mesh(HL.poolGeo, HL.pool); pool.rotation.x = -Math.PI / 2; pool.position.set(0, .04, fz - 5.2); pool.scale.set(1.1, 2, 1); beams.add(pool);
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(m.W + .2, m.L + .3), shadowM); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02; g.add(shadow);
   g.add(body); g.rotation.order = 'YXZ'; scene.add(g);
-  const car = {g, body, tablet, mirrors, wheels, doors, tailM, beams, m, mi: m.i, x, y, z, yaw, color, id: id || 1 + Math.floor(Math.random() * 1e9), speed: 0, steer: 0, vy: 0, vis: y, tilt: 0, brake: false,
-    painted: [...body.children.filter(o => o.material === paint), ...doors.map(d => d.panel)]};
+  const car = {g, body, tablet, mirrors, rig, bends: rig ? [0, 0] : null, wheels, doors, tailM, beams, m, mi: m.i, x, y, z, yaw, color, id: id || 1 + Math.floor(Math.random() * 1e9), speed: 0, steer: 0, vy: 0, vis: y, tilt: 0, brake: false,
+    painted: [...body.children.filter(o => o.material === paint), ...doors.map(d => d.panel), ...coachPaint]};
   if (!remote) cars.push(car);
   syncCar(car, 0);
   return car;
@@ -7469,6 +7527,7 @@ function toggleDoors(c) {
 }
 const doorMask = c => c.doors.reduce((a, d, i) => a | (d.want ? 1 << i : 0), 0);
 function syncCar(c, dt) {
+  if (c.rig) for (let i = 0; i < c.rig.length; i++) c.rig[i].rotation.y = c.bends[i];
   c.vis += (c.y - c.vis) * Math.min(1, dt * 12 || 1);
   c.tilt *= Math.exp(-dt * 5);
   c.g.position.set(c.x, c.vis, c.z); c.g.rotation.set(0, c.yaw, 0);
@@ -7499,6 +7558,101 @@ function carPts(x, z, yaw, m = MODELS[0]) {
   return out;
 }
 const carHits = (x, y, z, yaw, m) => carPts(x, z, yaw, m).some(([px, pz]) => SOLID[getBlock(Math.floor(px), Math.floor(y), Math.floor(pz))] === 1);
+let trafficPortalArrivals = [], trafficPortalT = 0;
+function savedTrafficPortals(saved) {
+  return Array.isArray(saved) ? saved.filter(a => Array.isArray(a) && a.length === 7 &&
+    a.every(Number.isFinite) && (a[0] === PORTAL || a[0] === ENDPORTAL)).slice(0, 40) : [];
+}
+function vehiclePortalAt(c, oldX, oldZ) {
+  const n = Math.max(1, Math.ceil(Math.hypot(c.x - oldX, c.z - oldZ) / .65));
+  const half = (c.m.L / 2 - .15) * (c.speed < -.2 ? -1 : 1);
+  const dx = -Math.sin(c.yaw) * half, dz = -Math.cos(c.yaw) * half, fl = Math.floor;
+  for (let i = 0; i <= n; i++) {
+    const x = oldX + (c.x - oldX) * i / n, z = oldZ + (c.z - oldZ) * i / n;
+    for (const f of [1, 0]) {
+      const bx = fl(x + dx * f), bz = fl(z + dz * f);
+      const low = getBlock(bx, fl(c.y + .12), bz);
+      if (low === ENDPORTAL || getBlock(bx, fl(c.y - .12), bz) === ENDPORTAL) return [ENDPORTAL, bx, bz];
+      if (low === PORTAL || getBlock(bx, fl(c.y + 1.2), bz) === PORTAL) return [PORTAL, bx, bz];
+    }
+  }
+  return null;
+}
+function vehicleLanding(info, x, y, z) {
+  const {yaw, mi} = info, m = modelOf(mi);
+  for (let r = 0; r <= 9; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+    if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+    const xx = Math.floor(x) + dx + .5, zz = Math.floor(z) + dz + .5;
+    const points = carPts(xx, zz, yaw, m);
+    points.push([xx, zz], [xx - Math.sin(yaw) * m.L * .42, zz - Math.cos(yaw) * m.L * .42],
+      [xx + Math.sin(yaw) * m.L * .42, zz + Math.cos(yaw) * m.L * .42]);
+    for (const rise of [0, 1, -1, 2, -2]) {
+      const yy = Math.floor(y) + rise;
+      if (!SOLID[getBlock(Math.floor(xx), yy - 1, Math.floor(zz))]) continue;
+      const clear = points.every(([px, pz]) => {
+        const bx = Math.floor(px), bz = Math.floor(pz);
+        if (!SOLID[getBlock(bx, yy - 1, bz)]) return false;
+        for (let h = 0; h < Math.ceil(m.Ht); h++) {
+          const block = getBlock(bx, yy + h, bz);
+          if (SOLID[block] || IS_WATER[block] || block === PORTAL || block === ENDPORTAL) return false;
+        }
+        return true;
+      });
+      if (!clear || cars.some(c => Math.abs(c.y - yy) < 2 && Math.hypot(c.x - xx, c.z - zz) < (c.m.L + m.L) / 2)) continue;
+      const c = addCar(xx, yy, zz, yaw, info.color, false, info.id, mi);
+      c.bat = info.bat ?? 100; saveDirty = true;
+      return c;
+    }
+  }
+  return null;
+}
+function vehicleTravel(c, hit, trafficRide = null) {
+  if (!hit) { portalLock = false; portalT = 0; return; }
+  if (portalLock || !['o', 'n', 'e'].includes(dim)) return;
+  if (c.borrow || c.jobCar || c.borrowedBy || taxiRide || trafficRide?.remote || (trafficRide && mp.on)) {
+    portalLock = true;
+    toast('Use your own car for this portal.');
+    return;
+  }
+  const from = here(), [kind, px, pz] = hit;
+  const saved = [c.x, c.y, c.z, c.yaw, c.color, c.id, c.mi], view = carView;
+  const info = {yaw: c.yaw, color: c.color, id: trafficRide ? 0 : c.id, mi: c.mi, bat: c.bat};
+  if (trafficRide) { leaveSeat(); removeTraffic(trafficRide); } else removeCar(c);
+  if (kind === PORTAL) travelNether(px + .5, pz + .5, Math.ceil(c.m.L / 2) + 2);
+  else endTravel();
+  const arrived = vehicleLanding(info, P.x, P.y, P.z);
+  if (arrived) {
+    enterCar(arrived, true); carView = view; P.x = arrived.x; P.y = arrived.y + .35; P.z = arrived.z;
+    toast(trafficRide ? 'The AI car is parked on this side. You can drive it now.' : 'Your car came through the portal.', 3000);
+  } else {
+    (carStash[from] ??= []).push(saved);
+    toast('There was no room for the car. It stayed on the other side.', 3500);
+  }
+  portalLock = true;
+}
+function sendTrafficThroughPortals(list) {
+  if (mp.on || dim !== 'o') return;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const t = list[i], hit = t.portal;
+    if (!hit || t.remote || t.suspect || passenger?.t === t || trafficPortalArrivals.length >= 40) continue;
+    const [kind, x, z] = hit, c = t.c;
+    trafficPortalArrivals.push([kind, Math.floor((x + .5) / 8), Math.floor((z + .5) / 8), c.yaw, c.color, c.id, c.mi]);
+    scene.remove(c.g); list.splice(i, 1); saveDirty = true;
+  }
+}
+function deliverTrafficThroughPortals(dt) {
+  if (mp.on || (dim !== 'n' && dim !== 'e') || !trafficPortalArrivals.length) return;
+  if ((trafficPortalT -= dt) > 0) return;
+  trafficPortalT = .6;
+  const kind = dim === 'n' ? PORTAL : ENDPORTAL;
+  const i = trafficPortalArrivals.findIndex(a => a[0] === kind &&
+    Math.hypot(P.x - (kind === PORTAL ? a[1] : 70), P.z - (kind === PORTAL ? a[2] : 0)) < 24);
+  if (i < 0) return;
+  const [, x, z, yaw, color, id, mi] = trafficPortalArrivals[i];
+  const p = kind === PORTAL ? findPortal(x, z) || makePortal(x, z, 6) : [70, END_Y + 9, 0];
+  if (vehicleLanding({yaw, color, id, mi}, p[0], p[1], p[2])) trafficPortalArrivals.splice(i, 1);
+}
+
 function placeCar(x, y, z, mi = 0) {
   const yaw = P.yaw, m = modelOf(mi);
   for (let i = 0; i < 6 && (carHits(x, y + .3, z, yaw, m) || carHits(x, y + 1.3, z, yaw, m)); i++) y += 1;
@@ -7532,7 +7686,7 @@ function pickCar(c) {
   if (mode === 's') give(c.m.item, 1);
   saveDirty = true;
 }
-function enterCar(c) {
+function enterCar(c, quietEntry = false) {
   if (c.borrowedBy) { toast(`${ownerName(c.borrowedBy)} is driving it right now`); return; }
   if (mount) dismount();
   if (riding) exitPlane();
@@ -7541,6 +7695,7 @@ function enterCar(c) {
   openDoor(c, 0);
   $('#bExit').hidden = false;
   $('#bCarView').hidden = false;
+  if (quietEntry) return;
   toast(TOUCH ? 'Push the stick up to drive, left and right to steer · tap View to change cameras' : 'W drive · S brake/reverse · A/D steer · U autopilot · G autopark · O doors · L lights · N light show · C view · H horn · 1–9/P paint · Shift out', 6500);
   tone(660, 660, .08, .08, 'sine'); tone(990, 990, .1, .08, 'sine', null, .1); // the welcome chime
 }
@@ -7614,39 +7769,21 @@ function driveCar(dt) {
   c.steer += (want - c.steer) * Math.min(1, 6 * dt);
   }
   if (c.show > 0) showStep(c, dt);
-  const inW = IS_WATER[getBlock(fl(c.x), fl(c.y + .4), fl(c.z))];
-  if (inW) c.speed *= Math.exp(-2 * dt);
-  // turn, then move; one-block bumps are climbed, anything taller stops the car
-  const nyaw = c.yaw - c.speed / c.m.wb * Math.tan(c.steer) * dt, M = c.m;
-  if (!carHits(c.x, c.y + 1.3, c.z, nyaw, M) && !carHits(c.x, c.y + .3, c.z, nyaw, M)) c.yaw = nyaw;
-  for (let n = Math.max(1, Math.ceil(Math.abs(c.speed) * dt / .8)), sdt = dt / n, k = 0; k < n; k++) { // in small steps, so a fast car can't skip through a wall
-    const nx = c.x - Math.sin(c.yaw) * c.speed * sdt, nz = c.z - Math.cos(c.yaw) * c.speed * sdt;
-    const fd = Math.sign(c.speed) || 1, hit = y => carFront(nx, y, nz, c.yaw, c.m, fd); // only what's ahead (the back of the car can be uphill on a ramp)
-    if (hit(c.y + 1.3) || (hit(c.y + .3) && (hit(c.y + 2.3) || hit(c.y + 1.3 + 1)))) {
-      if (Math.abs(c.speed) > 7) { noise(.25, 'lowpass', 300, 1, .9); shake = Math.min(1, Math.abs(c.speed) / 25); if (Math.abs(c.speed) > 14) hurtPlayer(Math.floor(Math.abs(c.speed) / 7)); }
-      c.speed *= -.2;
-      break;
-    }
-    if (hit(c.y + .3)) { c.y = fl(c.y + .3) + 1; c.tilt = Math.sign(c.speed) * .12; noise(.12, 'lowpass', 500, 1, .4); }
-    c.x = nx; c.z = nz;
+  const oldYaw = c.yaw, oldBends = c.bends;
+  const impact = moveCar(c, dt);
+  if (impact > 7) {
+    noise(.25, 'lowpass', 350, 1, .9); shake = Math.min(1, impact / 25);
+    if (impact > 14) hurtPlayer(Math.floor(impact / 7));
   }
   if (trafficHit(c)) { // crashed into another car
     c.x = x0; c.z = z0;
+    if (c.rig) { c.yaw = oldYaw; c.bends = oldBends; }
     if (Math.abs(c.speed) > 4) { noise(.3, 'lowpass', 350, 1, .9); shake = Math.min(1, Math.abs(c.speed) / 25); }
     c.speed *= -.3;
   }
   checkHighwayToll(c, x0, z0);
   carFall(c, dt);
-  // bump into mobs: they get knocked aside (and hurt if you're going fast)
-  if (Math.abs(c.speed) > 3) for (const m of mobs.slice()) {
-    const dx = m.x - c.x, dz = m.z - c.z, lx = dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw), lz = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw);
-    if (Math.abs(lx) > 1.2 || Math.abs(lz) > 2.7 || Math.abs(m.y - c.y) > 1.6 || (m.carT || 0) > performance.now()) continue;
-    m.carT = performance.now() + 600;
-    const fx = -Math.sin(c.yaw) * Math.sign(c.speed), fz = -Math.cos(c.yaw) * Math.sign(c.speed);
-    m.vx = (fx + Math.sign(lx) * .6) * Math.abs(c.speed) * .5; m.vz = fz * Math.abs(c.speed) * .5; m.vy = 6;
-    if (Math.abs(c.speed) > 9) hurtMob(m, Math.round(Math.abs(c.speed) / 5), true);
-    c.speed *= .85;
-  }
+  bumpCarMobs(c, true);
   if (carHum) {
     const s = Math.abs(c.speed), t = S.ctx.currentTime;
     carHum.o.frequency.setTargetAtTime(70 + s * 26, t, .05); carHum.o2.frequency.setTargetAtTime(140 + s * 52, t, .05);
@@ -7656,6 +7793,69 @@ function driveCar(dt) {
   P.x = c.x; P.z = c.z; P.y = c.y + .35; P.vx = P.vy = P.vz = 0; st.fallY = null;
   if (Math.abs(c.speed) > 1) { let d = c.yaw - P.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); P.yaw += d * Math.min(1, 2.5 * dt); }
   syncCar(c, dt);
+}
+// Integrate steering, water drag and block collisions for player and traffic cars.
+function bumpCarMobs(c, byPlayer = false) {
+  // bump into mobs: they get knocked aside (and hurt if you're going fast)
+  if (Math.abs(c.speed) > 3) for (const m of mobs.slice()) {
+    const dx = m.x - c.x, dz = m.z - c.z, lx = dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw), lz = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw);
+    if (Math.abs(lx) > 1.2 || Math.abs(lz) > 2.7 || Math.abs(m.y - c.y) > 1.6 || (m.carT || 0) > performance.now()) continue;
+    m.carT = performance.now() + 600;
+    const fx = -Math.sin(c.yaw) * Math.sign(c.speed), fz = -Math.cos(c.yaw) * Math.sign(c.speed);
+    m.vx = (fx + Math.sign(lx) * .6) * Math.abs(c.speed) * .5; m.vz = fz * Math.abs(c.speed) * .5; m.vy = 6;
+    if (Math.abs(c.speed) > 9) hurtMob(m, Math.round(Math.abs(c.speed) / 5), byPlayer);
+    c.speed *= .85;
+  }
+}
+const RV_SECTION = {L: 6.6, W: 2.4};
+function rvSections(x, z, yaw, bends) {
+  const sections = [[x - Math.sin(yaw) * 6.6, z - Math.cos(yaw) * 6.6, yaw]];
+  let hx = x - Math.sin(yaw) * 3.3, hz = z - Math.cos(yaw) * 3.3;
+  for (const bend of bends) {
+    yaw += bend;
+    const dx = Math.sin(yaw) * 3.3, dz = Math.cos(yaw) * 3.3;
+    sections.push([hx + dx, hz + dz, yaw]);
+    hx += 2 * dx; hz += 2 * dz;
+  }
+  return sections;
+}
+function rvHits(x, y, z, yaw, bends) {
+  return rvSections(x, z, yaw, bends).some(([px, pz, heading]) => carHits(px, y, pz, heading, RV_SECTION));
+}
+function steerRV(c, next, dt) {
+  const limit = n => Math.max(-.75, Math.min(.75, n));
+  const relax = Math.min(1, Math.abs(c.speed) * dt / 6.6);
+  const first = limit((c.yaw + c.bends[0] - next) * (1 - relax));
+  const second = limit((c.yaw + c.bends[0] + c.bends[1] - next - first) * (1 - relax));
+  const bends = [first, second];
+  // Turn around the cab's centre, then let the two coaches trail behind it.
+  const x = c.x + 6.6 * (Math.sin(next) - Math.sin(c.yaw));
+  const z = c.z + 6.6 * (Math.cos(next) - Math.cos(c.yaw));
+  if ([.3, 1.3, 2.3].some(h => rvHits(x, c.y + h, z, next, bends))) return;
+  Object.assign(c, {x, z, yaw: next, bends});
+}
+function moveCar(c, dt) {
+  const fl = Math.floor;
+  const inW = IS_WATER[getBlock(fl(c.x), fl(c.y + .4), fl(c.z))];
+  if (inW) c.speed *= Math.exp(-2 * dt);
+  // turn, then move; one-block bumps are climbed, anything taller stops the car
+  const nyaw = c.yaw - c.speed / c.m.wb * Math.tan(c.steer) * dt, M = c.m;
+  if (M.rv) steerRV(c, nyaw, dt);
+  else if (!carHits(c.x, c.y + 1.3, c.z, nyaw, M) && !carHits(c.x, c.y + .3, c.z, nyaw, M)) c.yaw = nyaw;
+  for (let n = Math.max(1, Math.ceil(Math.abs(c.speed) * dt / .8)), sdt = dt / n, k = 0; k < n; k++) { // in small steps, so a fast car can't skip through a wall
+    const nx = c.x - Math.sin(c.yaw) * c.speed * sdt, nz = c.z - Math.cos(c.yaw) * c.speed * sdt;
+    const fd = Math.sign(c.speed) || 1, hit = y => M.rv ? rvHits(nx, y, nz, c.yaw, c.bends) : carFront(nx, y, nz, c.yaw, M, fd); // only what's ahead (the back of the car can be uphill on a ramp)
+    let blocked = hit(c.y + 1.3);
+    for (let h = 2.3; h < M.Ht && !blocked; h++) blocked = hit(c.y + h);
+    if (blocked || (hit(c.y + .3) && hit(c.y + 2.3))) {
+      const impact = Math.abs(c.speed);
+      c.speed *= -.2;
+      return impact;
+    }
+    if (hit(c.y + .3)) { c.y = fl(c.y + .3) + 1; c.tilt = Math.sign(c.speed) * .12; noise(.12, 'lowpass', 500, 1, .4); }
+    c.x = nx; c.z = nz;
+  }
+  return 0;
 }
 // the SpaceX package: thrusters fire the car up into the air (twice in a row at most before it lands again)
 function thrusters(c) {
@@ -7672,10 +7872,12 @@ function thrusters(c) {
 const carFront = (x, y, z, yaw, m, dir) => carPts(x, z, yaw, m).filter((_, i, a) => { const n = a.length / 2, k = i % n; return dir > 0 ? k <= (n - 1) / 2 : k >= (n - 1) / 2; }).some(([px, pz]) => SOLID[getBlock(Math.floor(px), Math.floor(y), Math.floor(pz))] === 1);
 const carMid = (x, y, z, yaw, m) => carPts(x, z, yaw, m).filter((_, i, a) => { const n = a.length / 2, k = i % n; return Math.abs(k - (n - 1) / 2) <= Math.max(1, (n - 1) / 4); }).some(([px, pz]) => SOLID[getBlock(Math.floor(px), Math.floor(y), Math.floor(pz))] === 1);
 function carFall(c, dt) {
-  if (carMid(c.x, c.y - .05, c.z, c.yaw, c.m)) { if (c.vy < -12) noise(.2, 'lowpass', 260, 1, .7); c.vy = 0; c.y = Math.max(c.y, Math.floor(c.y - .05) + 1); return; }
+  const supported = y => c.rig ? rvSections(c.x, c.z, c.yaw, c.bends).some(([x, z, yaw]) => carMid(x, y, z, yaw, RV_SECTION))
+    : carMid(c.x, y, c.z, c.yaw, c.m);
+  if (supported(c.y - .05)) { if (c.vy < -12) noise(.2, 'lowpass', 260, 1, .7); c.vy = 0; c.y = Math.max(c.y, Math.floor(c.y - .05) + 1); return; }
   c.vy = Math.max(-30, c.vy - 25 * dt);
   const ny = c.y + c.vy * dt;
-  if (carMid(c.x, ny, c.z, c.yaw, c.m)) { c.y = Math.floor(ny) + 1; c.vy = 0; c.tilt = -.05; } else c.y = ny;
+  if (supported(ny)) { c.y = Math.floor(ny) + 1; c.vy = 0; c.tilt = -.05; } else c.y = ny;
   if (c.y < -20) { const g = groundAt(Math.floor(c.x), Math.floor(c.z)); c.y = g > 0 ? g : H - 2; c.vy = 0; }
 }
 function updateCars(dt) {
@@ -9392,6 +9594,22 @@ function trafficRoom(t) {
   }
   return room;
 }
+function moveTrafficCar(t, dt, across, room) {
+  const c = t.c, x = c.x, z = c.z;
+  const want = Math.min(t.cruise, c.m.vmax, Math.max(0, room) * 1.1);
+  c.speed = room < .05 ? 0 : Math.max(0, t.v + Math.max(-14 * dt, Math.min(4 * dt, want - t.v)));
+  const ahead = (t.axis === 'x' ? x : z) + t.dir * Math.max(8, c.speed * .6);
+  steerCarToward(c, t.axis === 'x' ? ahead : across, t.axis === 'x' ? across : ahead, dt);
+  moveCar(c, dt);
+  if (trafficHit(c) || cars.some(other => other !== c && carsOverlap(c, other))) {
+    c.x = x; c.z = z; c.speed = 0;
+  }
+  carFall(c, dt); bumpCarMobs(c);
+  t.v = Math.max(0, c.speed);
+  t.a = t.axis === 'x' ? c.x : c.z;
+  c.brake = want < t.v - .5 || (t.v < .3 && room < 1);
+  t.portal = vehiclePortalAt(c, x, z);
+}
 // In a room, one player near each group drives the traffic (the same one who runs the mobs) and shares it under
 // /traffic/{them}; everyone else draws those cars, gliding between updates.
 let trafficSeq = 0, trafficPubT = 0, trafficSig = '';
@@ -9410,34 +9628,41 @@ function updateTraffic(dt) {
     }
   }
   for (const t of traffic) {
-    if (t.remote) { // a friend's traffic: keep moving at its speed, and ease towards where they say it is
-      t.a += t.v * t.dir * dt;
-      t.a += (t.ta + t.v * t.dir * (Date.now() - t.at) / 1000 - t.a) * Math.min(1, 3 * dt);
+    if (t.remote) {
       t.c.g.visible = t.d === here();
+      if (t.pose) {
+        const [x, y, z, yaw] = t.pose, k = Math.min(1, 5 * dt);
+        const coast = Math.max(0, Math.min(.35, (Date.now() - t.at) / 1000));
+        t.c.x += (x - Math.sin(yaw) * t.v * coast - t.c.x) * k;
+        t.c.y += (y - t.c.y) * k;
+        t.c.z += (z - Math.cos(yaw) * t.v * coast - t.c.z) * k;
+        t.c.yaw += Math.atan2(Math.sin(yaw - t.c.yaw), Math.cos(yaw - t.c.yaw)) * k;
+        t.a = t.axis === 'x' ? t.c.x : t.c.z;
+      } else {
+        t.a += t.v * t.dir * dt;
+        t.a += (t.ta + t.v * t.dir * (Date.now() - t.at) / 1000 - t.a) * Math.min(1, 3 * dt);
+        placeTraffic(t);
+      }
+      t.c.speed = t.v;
     } else {
       if (t.hwy) hwyLaneChange(t, dt);
-      const room = t.bus ? Math.min(trafficRoom(t), busStopRoom(t, dt)) : trafficRoom(t), want = Math.min(t.cruise, room * 1.1);
-      t.v += Math.max(-14 * dt, Math.min(4 * dt, want - t.v));
-      if (room < .05) t.v = Math.min(t.v, 0);
-      t.v = Math.max(0, t.v);
-      t.a += t.v * t.dir * dt;
-      t.c.brake = want < t.v - .5 || (t.v < .3 && room < 1);
+      const room = t.bus ? Math.min(trafficRoom(t), busStopRoom(t, dt)) : trafficRoom(t);
+      const across = t.line + (t.hwy ? t.off : LANE[t.axis][t.dir > 0 ? 0 : 1]);
+      moveTrafficCar(t, dt, across, room);
+      if (t.hwy) {
+        t.offV = (t.axis === 'x' ? t.c.z : t.c.x) - t.line;
+        if (Math.abs(t.offV - t.off) < .12) t.offV = t.off;
+      }
     }
-    if (t.hwy) { // slide across into the new lane, turned a little towards it
-      const d = t.off - t.offV, r = Math.sign(d) * Math.min(Math.abs(d), 2.2 * dt);
-      t.offV += r;
-      const va = t.v * t.dir, vc = dt > 0 ? r / dt : 0;
-      t.c.yaw = Math.abs(d) > .01 && t.v > 1 ? (t.axis === 'x' ? Math.atan2(-va, -vc) : Math.atan2(-vc, -va)) : laneYaw(t.axis, t.dir);
-    }
-    placeTraffic(t);
-    t.c.speed = t.v;
     syncCar(t.c, dt);
   }
+  sendTrafficThroughPortals(traffic);
   if (mp.on && (trafficPubT -= dt) <= 0) { // share yours
     trafficPubT = .25;
     const l = traffic.filter(t => !t.remote).map(t => [t.axis === 'x' ? 0 : 1, t.line, t.dir, Math.round(t.a * 10) / 10, Math.round(t.v * 10) / 10, t.c.color, t.id, t.c.brake ? 1 : 0, t.c.mi, ...(t.hwy ? [t.off * 2] : [])]);
-    const sig = JSON.stringify(l);
-    if (sig !== trafficSig) { trafficSig = sig; quiet(l.length ? mp.fb.set(R('/traffic/' + mp.uid), {d: here(), l}) : mp.fb.remove(R('/traffic/' + mp.uid))); }
+    const p = Object.fromEntries(traffic.filter(t => !t.remote).map(t => [t.id, [t.c.x, t.c.y, t.c.z, t.c.yaw].map(n => +n.toFixed(2))]));
+    const sig = JSON.stringify([l, p]);
+    if (sig !== trafficSig) { trafficSig = sig; quiet(l.length ? mp.fb.set(R('/traffic/' + mp.uid), {d: here(), l, p}) : mp.fb.remove(R('/traffic/' + mp.uid))); }
   }
 }
 function mpTraffic(all) {
@@ -9458,6 +9683,8 @@ function mpTraffic(all) {
       }
       if (Math.abs(a - t.a) > 10) t.a = a;
       if (t.hwy && e.length > 9) t.off = Math.max(-9, Math.min(9, e[9] / 2));
+      const pose = v.p?.[id];
+      t.pose = Array.isArray(pose) && pose.length === 4 && pose.every(Number.isFinite) ? pose : null;
       t.ta = a; t.at = Date.now(); t.v = sp; t.d = v.d; t.c.brake = !!brake;
     }
   }
@@ -9465,15 +9692,17 @@ function mpTraffic(all) {
 }
 function clearRemoteTraffic() { for (const t of traffic.slice()) if (t.remote) removeTraffic(t); trafficSig = ''; }
 // bumping into traffic while you drive
+function carsOverlap(c, other) {
+  if (other === c || !other.g.visible || Math.abs(other.y - c.y) > 2) return false;
+  const dx = other.x - c.x, dz = other.z - c.z;
+  const a = c.m, b = other.m, reach = (Math.hypot(a.L, a.W) + Math.hypot(b.L, b.W)) / 2;
+  if (dx * dx + dz * dz >= reach * reach) return false;
+  const lx = dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw), lz = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw);
+  const across = Math.abs(Math.sin(other.yaw - c.yaw)) > .7;
+  return Math.abs(lx) < (a.W + (across ? b.L : b.W)) / 2 - .1 && Math.abs(lz) < (a.L + (across ? b.W : b.L)) / 2 - .1;
+}
 function trafficHit(c) {
-  for (const t of traffic) {
-    const dx = t.c.x - c.x, dz = t.c.z - c.z;
-    if (Math.abs(t.c.y - c.y) > 2 || dx * dx + dz * dz > 36) continue;
-    const lx = dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw), lz = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw);
-    const across = Math.abs(Math.sin(t.c.yaw - c.yaw)) > .7, a = c.m, b = t.c.m; // crossing at right angles?
-    if (Math.abs(lx) < (across ? (a.W + b.L) / 2 : (a.W + b.W) / 2) - .1 && Math.abs(lz) < (across ? (a.L + b.W) / 2 : (a.L + b.L) / 2) - .1) return t;
-  }
-  return null;
+  return traffic.find(t => carsOverlap(c, t.c)) || fTraffic.find(t => carsOverlap(c, t.c));
 }
 
 /* ---------- garage doors ---------- */
@@ -10479,6 +10708,10 @@ function hwyApLane(c, side, asked) {
   for (let i = 0; i < 3; i++) tone(660, 660, .06, .04, 'square', null, i * .35); // the indicator ticking
   return true;
 }
+function steerCarToward(c, ax, az, dt) {
+  let d = Math.atan2(-(ax - c.x), -(az - c.z)) - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+  c.steer += (Math.max(-.5, Math.min(.5, -d * 1.6)) - c.steer) * Math.min(1, 6 * dt);
+}
 function autopilotStep(c, dt) {
   const ap = autopilot;
   if (ap.hwy) { // like Navigate on Autopilot: pass slower cars, then move back out of the fast lane
@@ -10496,8 +10729,7 @@ function autopilotStep(c, dt) {
   const along = ap.axis === 'x' ? c.x : c.z, target = ap.line + (ap.hwy ? ap.off : LANE[ap.axis][ap.dir > 0 ? 0 : 1]);
   // aim at a point in the middle of the lane 8 metres ahead
   const ax = ap.axis === 'x' ? along + ap.dir * 8 : target, az = ap.axis === 'x' ? target : along + ap.dir * 8;
-  let d = Math.atan2(-(ax - c.x), -(az - c.z)) - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
-  c.steer += (Math.max(-.5, Math.min(.5, -d * 1.6)) - c.steer) * Math.min(1, 6 * dt);
+  steerCarToward(c, ax, az, dt);
   // speed: the set speed, less if there's a car ahead or a red light, slower for turns on a route, stopping at its end
   const navCap = ap.legs ? navLeg(c, ap) : Infinity;
   if (!autopilot) return;
@@ -11163,7 +11395,7 @@ function updateRoadSigns(dt) {
 // About one car in five in town is a Seoul city bus: blue (간선, three-digit routes) or green (지선, four-digit), its
 // route number on the front, sides and back. Each road has its own route. Buses stop at every bus stop for a few
 // seconds; right-click one to ride along like any car on the road.
-const randomTrafficModel = () => { let i; do i = Math.floor(Math.random() * MODELS.length); while (MODELS[i].city); return i; };
+const randomTrafficModel = () => { let i; do i = Math.floor(Math.random() * MODELS.length); while (MODELS[i].city || MODELS[i].rv); return i; };
 function busRoute(axis, line) {
   const h = hash2(line, axis === 'x' ? 3 : 4, 811), blue = hash2(line, axis === 'x' ? 5 : 6, 812) < .55;
   return blue ? {no: String(100 + Math.floor(h * 650)), color: 17, hex: '#1f6fd1'} : {no: String(1000 + Math.floor(h * 6800)), color: 18, hex: '#3d9a22'};
@@ -11275,7 +11507,7 @@ CMDS.tp = arg => {
 // jobs (/job) or by selling things at a store (/sell). The subway costs ₩1,400 and the bus ₩1,500 (삑!),
 // charging your car costs ₩300 a percent, and stores sell snacks and blocks (/buy). /buy car … gets you a new car at
 // its real price, /pay sends money to a friend in your room, and /money shows what you've got.
-const WON_KEY = 'blockwood.won.v1';
+const WON_KEY = 'blockwood.won.v1', JOB_PAY_RATE = 2;
 try { const v = JSON.parse(localStorage.getItem(WON_KEY) || 'null'); if (v && Number.isFinite(v.won)) won = v.v === 2 ? Math.max(0, Math.floor(v.won)) : Math.max(10000000, Math.floor(v.won)); } catch (e) {} // wallets from before the 1,000만원 start get topped up once
 const fmtWon = n => '₩' + Math.floor(n).toLocaleString('ko-KR');
 function saveWon() { try { localStorage.setItem(WON_KEY, JSON.stringify({won, v: 2})); } catch (e) {} }
@@ -11314,7 +11546,7 @@ const SHOP = () => [['횃불', 'torch', TORCH, 16, 2000], ['나무판자', 'plan
 const SELL = () => [['석탄', 'coal', COALI, 500], ['철', 'iron', IRONI, 3000], ['금', 'gold', GOLDI, 15000], ['에메랄드', 'emerald', EMERALD, 20000],
   ['원목', 'log', LOG, 300], ['조약돌', 'cobblestone', COBBLE, 50], ['사과', 'apple', APPLE, 800], ['다이아몬드', 'diamond', B2.diamond_ore, 50000], ['다이아몬드 블록', 'diamond block', B2.diamond_block, 450000], ['루비', 'ruby', B2.ruby_ore, 30000], ['금광석', 'gold ore', B2.gold_ore, 12000], ['금 블록', 'gold block', B2.gold_block, 135000]].filter(r => r[2] !== undefined);
 // a real price for every car (in won): the Teslas at their Korean prices, the rest roughly by brand
-const CAR_PRICES = {'Tesla Model Y L': 70000000, 'Tesla Model Y': 52990000, 'Tesla Model 3': 52990000, 'Tesla Model S': 132990000, 'Tesla Model X': 142990000, 'Tesla Cybertruck': 145000000};
+const CAR_PRICES = {'Tesla Model Y L': 70000000, 'Tesla Model Y': 52990000, 'Tesla Model 3': 52990000, 'Tesla Model S': 132990000, 'Tesla Model X': 142990000, 'Tesla Cybertruck': 145000000, 'Tesla Motorhome': 225000000};
 const fmtMan = n => n >= 1e4 ? `${(n / 1e4).toLocaleString('ko-KR')}만원` : `${n}원`; // 7000만원
 function carPrice(m) {
   const n = m.name;
@@ -11390,7 +11622,7 @@ CMDS.job = CMDS.delivery = CMDS['배달'] = CMDS['알바'] = a => {
     if (!g || !['house', 'apt', 'store', 'school', 'cave', 'garage'].includes(g.kind)) continue;
     const [x, z] = gCell(g, 0, 4), d = Math.hypot(x - P.x, z - P.z);
     if (d < 100 || d > 450) continue;
-    const [fk, fe] = MENU[Math.floor(Math.random() * MENU.length)], pay = 3000 + Math.round(d * 20 / 100) * 100;
+    const [fk, fe] = MENU[Math.floor(Math.random() * MENU.length)], pay = JOB_PAY_RATE * (3000 + Math.round(d * 20 / 100) * 100);
     job = {x: x + .5, z: z + .5, y: g.F + 1, addr: roadAddr(g.axis, g.line, g.along, g.line + g.s * 5), food: lang === 'en' ? fe : fk, pay, t: Math.round(d / 3 + 60)};
     tone(660, 990, .15, .06, 'sine'); updateInfo();
     return `🛵 New order! Take ${job.food} to ${job.addr} (${Math.round(d)} m) in ${job.t}s. Pay: ${fmtWon(pay)}`;
@@ -11515,13 +11747,16 @@ const AIR_ROUTES = {
   'cdg-nbo': [820000, 'KQ', 'AF'], 'lhr-nbo': [850000, 'KQ', 'BA'],
   'fra-nbo': [860000, 'LH'], 'jfk-nbo': [1590000, 'KQ'],
   'icn-hnl': [1120000, 'KE', 'YP'], 'nrt-hnl': [890000, 'NH', 'JL', 'ZG'],
-  'yvr-hnl': [650000, 'AC', 'WS'], 'san-hnl': [560000, 'AS', 'WN']
+  'yvr-hnl': [650000, 'AC', 'WS'], 'san-hnl': [560000, 'AS', 'WN'],
+  'icn-sin': [540000, 'SQ'], 'pus-sin': [490000, 'SQ'],
+  'icn-syd': [1190000, 'KE'], 'sin-syd': [850000, 'SQ', 'QF']
 };
 const AIRPORT_LOCATIONS = {
   icn: [37.46, 126.44], gmp: [37.56, 126.79], cju: [33.51, 126.49], pus: [35.18, 128.94],
   nrt: [35.77, 140.39], kix: [34.43, 135.24], pek: [40.08, 116.60], pvg: [31.14, 121.81],
   yvr: [49.19, -123.18], jfk: [40.64, -73.78], san: [32.73, -117.19], cdg: [49.01, 2.55],
-  lhr: [51.47, -.45], fra: [50.03, 8.57], nbo: [-1.32, 36.93], hnl: [21.32, -157.92]
+  lhr: [51.47, -.45], fra: [50.03, 8.57], nbo: [-1.32, 36.93], hnl: [21.32, -157.92],
+  sin: [1.36, 103.99], syd: [-33.95, 151.18]
 };
 function flightDistance(A, B) {
   const rad = Math.PI / 180, [a, x] = AIRPORT_LOCATIONS[A.key], [b, y] = AIRPORT_LOCATIONS[B.key];
@@ -11571,16 +11806,22 @@ const CITIES = [
   {c: 'ke', ko: '나이로비', en: 'Nairobi', x: -88000, z: 27900, R: 480, skyline: 48,
     walls: [B2.sandstone, B2.terracotta, B2.quartz, B2.lightblue_wool]},
   {c: 'us', ko: '호놀룰루', en: 'Honolulu', al: ['hawaii', 'oahu', '하와이', '오아후'], x: 69840, z: 24400, R: 520, skyline: 44,
-    walls: [B2.sandstone, B2.quartz, B2.lightblue_wool, B2.smooth_stone]}];
+    walls: [B2.sandstone, B2.quartz, B2.lightblue_wool, B2.smooth_stone]},
+  {c: 'sg', ko: '싱가포르', en: 'Singapore', x: 68600, z: 49400, R: 490, skyline: 94,
+    walls: [B2.quartz, B2.cyan_wool, B2.smooth_stone, B2.lightblue_wool]},
+  {c: 'au', ko: '시드니', en: 'Sydney', x: 76200, z: 69300, R: 600, skyline: 82,
+    walls: [B2.sandstone, B2.quartz, B2.andesite, B2.lightblue_wool]}];
 const COUNTRY = {
-  jp: {ko: '일본', en: 'Japan', flag: '🇯🇵', hi: 'こんにちは!'},
+  jp: {ko: '일본', en: 'Japan', flag: '🇯🇵', left: true, hi: 'こんにちは!'},
   cn: {ko: '중국', en: 'China', flag: '🇨🇳', hi: '你好!'},
   ca: {ko: '캐나다', en: 'Canada', flag: '🇨🇦', hi: 'Hello! Bonjour!'},
   us: {ko: '미국', en: 'United States', al: ['us', 'usa', 'america'], flag: '🇺🇸', hi: 'Hello!'},
   fr: {ko: '프랑스', en: 'France', flag: '🇫🇷', hi: 'Bonjour!'},
-  gb: {ko: '영국', en: 'United Kingdom', al: ['uk', 'britain', 'england'], flag: '🇬🇧', hi: 'Hello!'},
+  gb: {ko: '영국', en: 'United Kingdom', al: ['uk', 'britain', 'england'], flag: '🇬🇧', left: true, hi: 'Hello!'},
   de: {ko: '독일', en: 'Germany', flag: '🇩🇪', hi: 'Guten Tag!'},
-  ke: {ko: '케냐', en: 'Kenya', flag: '🇰🇪', hi: 'Karibu!'}
+  ke: {ko: '케냐', en: 'Kenya', flag: '🇰🇪', left: true, hi: 'Karibu!'},
+  sg: {ko: '싱가포르', en: 'Singapore', al: ['sg'], flag: '🇸🇬', left: true, hi: 'Hello!'},
+  au: {ko: '호주', en: 'Australia', al: ['au', '오스트레일리아'], flag: '🇦🇺', left: true, hi: 'G’day!'}
 };
 const FUJI = {x: 55500, z: 30500, r: 260};
 const wallZ = x => -11500 + 250 * Math.sin(x / 800) + 80 * Math.sin(x / 230); // the Great Wall, north of 베이징
@@ -12000,7 +12241,7 @@ function buildForeign(cx, cz, inC, set, at, fillUnder) {
       const mx = fmod(x - (C || L).x, 48), mz = fmod(z - (C || L).z, 48), street = mx < 6 || mz < 6;
       if (L) { set(x, CITY_Y, z, B2.smooth_stone); L.col(x - L.x, z - L.z, (h, b) => { if (CITY_Y + h >= 1 && CITY_Y + h < H) set(x, CITY_Y + h, z, b); }); continue; }
       if (flmAt(x, z, 14)) { set(x, CITY_Y, z, (x + z) % 7 ? B2.smooth_stone : B2.quartz); continue; } // a plaza round it
-      if (street) { set(x, CITY_Y, z, (mx === 3 || mz === 3) && !(mx < 6 && mz < 6) ? (zone === 'jp' || zone === 'gb' || zone === 'ke' ? B2.road_white : B2.road_yellow) : B2.asphalt); continue; }
+      if (street) { set(x, CITY_Y, z, (mx === 3 || mz === 3) && !(mx < 6 && mz < 6) ? (COUNTRY[zone]?.left ? B2.road_white : B2.road_yellow) : B2.asphalt); continue; }
       if (mx < 8 || mz < 8 || mx > 45 || mz > 45) { set(x, CITY_Y, z, B2.smooth_stone); continue; } // the pavement
       const lu = mx - 8, lv = mz - 8, li = lu < 18 ? 0 : lu >= 20 ? 1 : -1, lj = lv < 18 ? 0 : lv >= 20 ? 1 : -1;
       if (li < 0 || lj < 0) { set(x, CITY_Y, z, GRASS); continue; }
@@ -12499,6 +12740,63 @@ FLM.push(
       }
       if (a === 4 && d % 8 === 0 && b <= 8) put(1, B2.lamp);
     }},
+  {k: 'marinabaysands', al: ['marina bay', 'mbs', '마리나베이', '마리나베이샌즈'], ko: '마리나 베이 샌즈', en: 'Marina Bay Sands',
+    x: 68875, z: 49600, hu: 49, hv: 46, entry: [0, 42], pitch: .44, col(u, v, put) {
+      const a = Math.abs(u), b = Math.abs(v);
+      put(0, b > 23 ? B2.smooth_stone : B2.quartz);
+      if (v >= 22 && v <= 36 && a <= 45) {
+        put(0, AIR); put(-1, AIR);
+        for (let h = -5; h <= -2; h++) put(h, WATERB);
+        put(-6, SAND);
+      }
+      if (a <= 5 && v >= 20 && v <= 37) {
+        put(0, B2.smooth_stone); put(-1, B2.quartz);
+        if (a === 5 && v >= 22 && v <= 36) put(1, B2.iron_block);
+      }
+      const tower = Math.min(Math.abs(u + 23), a, Math.abs(u - 23));
+      if (tower <= 8) for (let h = 1; h <= 42; h++) {
+        const back = h <= 18 ? 10 - Math.floor(h / 4) : 6;
+        if (v < -6 || v > back) continue;
+        const floor = h % 5 === 0;
+        const edge = tower === 8 || v === -6 || v === back;
+        const door = v === back && tower <= 2 && h <= 4;
+        if (floor || edge && !door) put(h, floor || tower === 8 ? B2.smooth_stone : GLASS);
+      }
+      // One curved deck spans the three towers and extends over the far end.
+      const deck = Math.abs(u - 4) <= 41 && b <= 10 - Math.floor(Math.abs(u - 4) / 8);
+      if (deck) {
+        put(42, B2.quartz); put(43, B2.quartz); put(44, PLANKS);
+        if (u >= -21 && u <= 23 && v >= -2 && v <= 1) put(44, WATERB);
+        if (b === 10 - Math.floor(Math.abs(u - 4) / 8) || Math.abs(u - 4) === 41) put(45, GLASS);
+        if (b === 4 && u % 7 === 0 && a < 32) put(45, B2.lamp);
+      }
+    }},
+  {k: 'sydneyoperahouse', al: ['opera house', 'sydney opera', '시드니오페라하우스', '오페라하우스'], ko: '시드니 오페라 하우스', en: 'Sydney Opera House',
+    x: 76400, z: 69080, hu: 50, hv: 48, entry: [36, 38], yaw: .72, pitch: .25, col(u, v, put) {
+      const a = Math.abs(u), stone = B2.sandstone;
+      // A harbour basin wraps the podium, with a broad stair on the city side.
+      if (v < 29 && (a > 35 || v < -33)) {
+        put(0, AIR); put(-1, AIR);
+        for (let h = -5; h <= -2; h++) put(h, WATERB);
+        put(-6, SAND);
+        return;
+      }
+      put(0, B2.smooth_stone);
+      if (a <= 34 && v >= -32 && v <= 29) {
+        const podium = Math.min(5, 1 + Math.floor((29 - v) / 2));
+        for (let h = 1; h <= podium; h++) put(h, stone);
+      }
+      // The two halls have offset white shells. The steep ends lean toward the harbour.
+      for (const [cu, cv, w, length, peak] of [[-15, -16, 15, 15, 27], [16, -12, 13, 14, 23], [-13, 6, 12, 12, 18], [14, 8, 10, 11, 15]]) {
+        const x = (u - cu) / w, z = (v - cv) / length, r = x * x + z * z;
+        if (r > 1) continue;
+        const ridge = -.28, sweep = z < ridge ? (z + 1) / (ridge + 1) : (1 - z) / (1 - ridge);
+        const top = 6 + Math.round(peak * sweep * Math.sqrt(1 - x * x));
+        if (r > .75 && z > -.2 && top > 8) for (let h = 6; h < top; h++) put(h, z > .30 ? GLASS : stone);
+        put(top, B2.quartz);
+        if (top > 6) put(top - 1, B2.quartz);
+      }
+    }},
   {k: 'broadwaytheatre', al: ['broadway', 'broadway theater', '브로드웨이'], ko: '브로드웨이 극장', en: 'Broadway Theatre', x: 104230, z: 16860, hu: 22, hv: 25, col(u, v, put) {
     theaterColumn(u, v, put, BRICK, B2.quartz, B2.slate);
   }},
@@ -12549,8 +12847,10 @@ AIRPORTS.push(
   {key: 'lhr', ko: '런던 히스로 공항', en: 'London Heathrow Airport', short: ['런던', 'london', 'heathrow', 'londonheathrow', '히스로', 'lhr', '영국', 'uk'], x0: -110100, z0: -11800, intl: 'gb'},
   {key: 'fra', ko: '프랑크푸르트 공항', en: 'Frankfurt Airport', short: ['프랑크푸르트', 'frankfurt', 'fra', '독일', 'germany'], x0: -93100, z0: -2600, intl: 'de'},
   {key: 'nbo', ko: '조모 케냐타 국제공항', en: 'Jomo Kenyatta International Airport', short: ['나이로비', 'nairobi', 'jomokenyatta', 'nbo', '케냐', 'kenya', '아프리카', 'africa'], x0: -86800, z0: 28600, intl: 'ke'},
-  {key: 'hnl', ko: '호놀룰루 국제공항', en: 'Honolulu Daniel K. Inouye International Airport', short: ['호놀룰루', 'honolulu', 'hnl', 'hawaii', 'oahu', '하와이', '오아후'], x0: 67640, z0: 23600, intl: 'us'});
-for (const A of AIRPORTS.slice(-7)) apInit(A);
+  {key: 'hnl', ko: '호놀룰루 국제공항', en: 'Honolulu Daniel K. Inouye International Airport', short: ['호놀룰루', 'honolulu', 'hnl', 'hawaii', 'oahu', '하와이', '오아후'], x0: 67640, z0: 23600, intl: 'us'},
+  {key: 'sin', ko: '싱가포르 창이 공항', en: 'Singapore Changi Airport', short: ['싱가포르', '창이', '창이공항', 'singapore', 'changi', 'singaporechangi', 'sin'], cityEn: 'Singapore', x0: 69420, z0: 48740, intl: 'sg'},
+  {key: 'syd', ko: '시드니 킹스퍼드 스미스 공항', en: 'Sydney Kingsford Smith Airport', short: ['시드니', '호주', 'sydney', 'australia', 'kingsfordsmith', 'sydneykingsfordsmith', 'syd'], cityEn: 'Sydney', x0: 76560, z0: 70700, intl: 'au'});
+for (const A of AIRPORTS.slice(-9)) apInit(A);
 LIVERIES.push({k: 'DL', name: 'DELTA', body: 0xffffff, tail: 0x172b55, text: '#b21e35'},
   {k: 'AF', name: 'AIR FRANCE', body: 0xffffff, tail: 0x173c79, text: '#173c79'},
   {k: 'AS', name: 'ALASKA AIRLINES', body: 0xffffff, tail: 0x163b52, text: '#163b52'},
@@ -12563,7 +12863,9 @@ LIVERIES.push({k: 'DL', name: 'DELTA', body: 0xffffff, tail: 0x172b55, text: '#b
   {k: 'YP', name: 'AIR PREMIA', body: 0xffffff, tail: 0x223b69, text: '#223b69'},
   {k: 'ZG', name: 'ZIPAIR', body: 0xffffff, tail: 0x276245, text: '#245138'},
   {k: 'WS', name: 'WESTJET', body: 0xffffff, tail: 0x077e87, text: '#15545b'},
-  {k: 'WN', name: 'SOUTHWEST', body: 0x3449ad, tail: 0xc92333, text: '#ffffff'});
+  {k: 'WN', name: 'SOUTHWEST', body: 0x3449ad, tail: 0xc92333, text: '#ffffff'},
+  {k: 'SQ', name: 'SINGAPORE AIRLINES', body: 0xf7f7f5, tail: 0x102347, text: '#112853'},
+  {k: 'QF', name: 'QANTAS', body: 0xffffff, tail: 0xc51d2c, text: '#202125'});
 for (const A of AIRPORTS) A.carriers = airportAirlines(A);
 
 /* ---------- 크루즈선 (the cruise ship) to Canada Place ---------- */
@@ -13185,6 +13487,8 @@ const HOTELS = [
   ['gb', 'London', '런던', -108680, -10310],
   ['de', 'Frankfurt', '프랑크푸르트', -91980, -1250],
   ['ke', 'Nairobi', '나이로비', -88240, 27710],
+  ['sg', 'Singapore', '싱가포르', 68430, 49570],
+  ['au', 'Sydney', '시드니', 76080, 69190],
 ].map(([country, city, ko, x, z], i) => ({
   country, k: city.toLowerCase().replace(/\s/g, '') + 'hotel', ko: ko + ' 호텔', en: city + ' Hotel',
   x, z, hu: 18, hv: 16, entry: [0, 14], pitch: .12, col(u, v, put) { hotelColumn(u, v, put, i); }
@@ -13325,7 +13629,9 @@ const ZOOS = [
   {city: 'London', k: 'londonzoo', ko: '런던 동물원', en: 'London Zoo', x: -109230, z: -10200, color: BRICK},
   {city: 'Frankfurt', k: 'frankfurtzoo', ko: '프랑크푸르트 동물원', en: 'Frankfurt Zoo', x: -92360, z: -1200, color: B2.quartz},
   {city: 'Nairobi', k: 'nairobizoo', ko: '나이로비 동물원', en: 'Nairobi Zoo', x: -88300, z: 28180, color: B2.terracotta},
-  {city: 'Honolulu', k: 'honoluluzoo', ko: '호놀룰루 동물원', en: 'Honolulu Zoo', x: 70080, z: 24680, color: B2.sandstone}
+  {city: 'Honolulu', k: 'honoluluzoo', ko: '호놀룰루 동물원', en: 'Honolulu Zoo', x: 70080, z: 24680, color: B2.sandstone},
+  {city: 'Singapore', k: 'singaporezoo', ko: '싱가포르 동물원', en: 'Singapore Zoo', x: 68370, z: 49090, color: B2.darkoak_log},
+  {city: 'Sydney', k: 'tarongazoo', ko: '타롱가 동물원', en: 'Taronga Zoo', al: ['sydney zoo', '시드니동물원'], x: 76520, z: 68830, color: B2.sandstone}
 ].map(Z => ({...Z, hu: 90, hv: 73, col(u, v, put) { zooCol(u, v, put, Z.color); }}));
 const SEOUL_ZOO = ZOOS[1];
 const seoulAttractionNear = (L, x, z, pad) => Math.abs(x - L.x) <= L.hu + pad && Math.abs(z - L.z) <= L.hv + pad;
@@ -13492,9 +13798,9 @@ function updateZone() {
 // left, in China on the right. They keep their distance from the car in front and stop for you.
 const fTraffic = [], F_TRAFFIC_MAX = 16;
 let fTrafficT = 0;
-const F_TAXI = {jp: [4, 0], cn: [16, 11], ca: [16, 4], us: [16, 16], fr: [4, 0], gb: [4, 4], de: [16, 0], ke: [4, 16]};
+const F_TAXI = {jp: [4, 0], cn: [16, 11], ca: [16, 4], us: [16, 16], fr: [4, 0], gb: [4, 4], de: [16, 0], ke: [4, 16], sg: [0, 2], au: [16, 16]};
 // a street's middle (they run every 48 blocks from the city's centre and are 6 wide) and a car's lane on it
-const fLane = (C, axis, dir) => { const left = ['jp', 'gb', 'ke'].includes(C.c), side = (axis === 'x' ? 1 : -1) * dir * (left ? -1 : 1); return 2.5 + side * 1.3; };
+const fLane = (C, axis, dir) => { const left = COUNTRY[C.c].left, side = (axis === 'x' ? 1 : -1) * dir * (left ? -1 : 1); return 2.5 + side * 1.3; };
 function spawnFTraffic(C) {
   const axis = Math.random() < .5 ? 'x' : 'z', across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z, c0 = axis === 'x' ? C.z : C.x, a0 = axis === 'x' ? C.x : C.z;
   const line = c0 + 48 * Math.round((across + (Math.random() - .5) * 200 - c0) / 48);
@@ -13529,17 +13835,16 @@ function updateForeignTraffic(dt) {
     for (const o of fTraffic) if (o !== t && o.axis === t.axis && o.line === t.line && o.dir === t.dir) { const gap = (o.a - t.a) * t.dir; if (gap > 0 && gap < 30) room = Math.min(room, gap - (t.c.m.L + o.c.m.L) / 2 - 1.5); }
     const across = t.line + fLane(t.C, t.axis, t.dir), yAc = t.axis === 'x' ? me.z : me.x, gap = ((t.axis === 'x' ? me.x : me.z) - t.a) * t.dir;
     if (Math.abs(yAc - across) < (driving ? 2.4 : 1.6) && gap > 0 && gap < 16 && Math.abs(me.y - t.c.y) < 3) room = Math.min(room, gap - t.c.m.L / 2 - (driving ? 3.5 : 1.5));
-    const want = Math.min(t.cruise, Math.max(0, room) * 1.1);
-    t.v = Math.max(0, t.v + Math.max(-14 * dt, Math.min(4 * dt, want - t.v)));
-    if (room < .05) t.v = 0;
-    t.a += t.v * t.dir * dt;
     const a0 = t.axis === 'x' ? t.C.x : t.C.z;
-    if (Math.abs(t.a - a0) > t.C.R - 8) t.dir = -t.dir, t.c.yaw = laneYaw(t.axis, t.dir); // the city's edge: turn round
-    fPlace(t);
-    if (flmAt(t.c.x + (t.axis === 'x' ? 6 * t.dir : 0), t.c.z + (t.axis === 'z' ? 6 * t.dir : 0), 1)) { t.dir = -t.dir; t.c.yaw = laneYaw(t.axis, t.dir); fPlace(t); } // and at a landmark
-    t.c.speed = t.v; t.c.brake = want < t.v - .5;
+    const landmark = flmAt(t.c.x + (t.axis === 'x' ? 6 * t.dir : 0), t.c.z + (t.axis === 'z' ? 6 * t.dir : 0), 1);
+    if ((t.a - a0) * t.dir > t.C.R - 8 || landmark) {
+      t.dir = -t.dir;
+      t.c.yaw = laneYaw(t.axis, t.dir); t.c.steer = 0;
+    }
+    moveTrafficCar(t, dt, t.line + fLane(t.C, t.axis, t.dir), room);
     syncCar(t.c, dt);
   }
+  sendTrafficThroughPortals(fTraffic);
 }
 /* ---------- subways in Japan and China ---------- */
 // Real lines under the city streets, with their real stations in order and real transfer stations where two lines
@@ -14581,7 +14886,7 @@ function updateTransfers(dt) {
 /* ---------- more jobs: taxi driver, bus driver, pilot ---------- */
 // /job taxi: you get an orange 택시 (or use the car you're in); pick up the waving passenger, drive them to their
 // address and get the meter fare (₩4,800 to start), then the next one. /job bus: you drive a Seoul city bus along
-// its route, stopping at the next four bus stops (₩3,000 a stop and a bonus at the end). /job pilot: at an airport,
+// its route, stopping at the next four bus stops (₩6,000 a stop and a bonus at the end). /job pilot: at an airport,
 // fly a little jet to the other airport and land on its runway (₩150,000 to 김포, ₩600,000 to 제주).
 function spawnJobCar(key, color) {
   const r = roadPointNear(P.x, P.z, ''), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), dir = (r.axis === 'x' ? fx : fz) >= 0 ? 1 : -1;
@@ -14655,7 +14960,7 @@ function startPilot(q) {
   jet.scale.setScalar(size); jet.rotation.y = Math.PI / 2; jet.position.y = size * PLANE_H; pl.g.add(jet);
   if (longHaul) pl.maxSpeed = 190;
   board(pl);
-  const pay = longHaul ? 3000000 : (A.intl || B.intl) ? 1500000 : (A.key === 'cju' || B.key === 'cju') ? 600000 : (A.key === 'pus' || B.key === 'pus') ? 450000 : PILOT_PAY[B.key];
+  const pay = JOB_PAY_RATE * (longHaul ? 3000000 : (A.intl || B.intl) ? 1500000 : (A.key === 'cju' || B.key === 'cju') ? 600000 : (A.key === 'pus' || B.key === 'pus') ? 450000 : PILOT_PAY[B.key]);
   job = {kind: 'pilot', to: B, plane: pl, pay, x: (B.rwX0 + B.rwX1) / 2, z: B.rwZ, y: ROAD_Y + 1, label: lang === 'en' ? `✈ Fly to ${apName(B)} and land on its runway` : `✈ ${apName(B)}까지 비행해서 활주로에 착륙하세요`};
   toast(lang === 'en' ? `✈ Captain! Take off and fly to ${apName(B)} (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m). W speeds up, arrows steer` : `✈ 기장님! ${apName(B)}까지 비행하세요 (${Math.round(Math.hypot(job.x - P.x, job.z - P.z))} m). W 가속, 방향키 조종`, 4500);
   return null;
@@ -14687,16 +14992,16 @@ function updateJobs(dt) {
       toast(lang === 'en' ? `"${s.addr}, please!"` : `"${s.addr}로 가주세요!"`, 3000); tone(700, 900, .1, .05, 'sine');
     } else if (job.stage === 'ride' && near(8, 1.2)) {
       const d = Math.hypot(job.x - job.from[0], job.z - job.from[1]), fare = 4800 + 100 * Math.floor(d / 40), tip = Math.random() < .4 ? 1000 * (1 + Math.floor(Math.random() * 3)) : 0;
-      addWon(fare + tip, lang === 'en' ? `🚕 Fare${tip ? ' and a tip' : ''}! "Thank you!"` : `🚕 택시 요금${tip ? ' + 팁' : ''}! "감사합니다!"`);
+      addWon(JOB_PAY_RATE * (fare + tip), lang === 'en' ? `🚕 Fare${tip ? ' and a tip' : ''}! "Thank you!"` : `🚕 택시 요금${tip ? ' + 팁' : ''}! "감사합니다!"`);
       if (!nextTaxiFare()) { endJob(); return; }
     }
   }
   if (!job) return;
   if (job.kind === 'bus' && driving && driving.m.city && near(7, 1)) {
     const n = 2 + Math.floor(Math.random() * 6);
-    addWon(3000, lang === 'en' ? `🚌 Stop ${job.i + 1}: ${n} passengers got on` : `🚌 정류장 ${job.i + 1}: 승객 ${n}명 탑승`);
+    addWon(JOB_PAY_RATE * 3000, lang === 'en' ? `🚌 Stop ${job.i + 1}: ${n} passengers got on` : `🚌 정류장 ${job.i + 1}: 승객 ${n}명 탑승`);
     tone(1046, 1046, .1, .05, 'sine'); tone(784, 784, .12, .05, 'sine', null, .12);
-    if (++job.i >= job.stops.length) { addWon(10000, lang === 'en' ? '🚌 Route finished! Bonus' : '🚌 운행 완료! 보너스'); endJob(); return; }
+    if (++job.i >= job.stops.length) { addWon(JOB_PAY_RATE * 10000, lang === 'en' ? '🚌 Route finished! Bonus' : '🚌 운행 완료! 보너스'); endJob(); return; }
     busTarget();
   }
   if (!job) return;
@@ -14777,7 +15082,7 @@ function driveTrain(dt) {
     J.a += J.dir * J.v * dt;
     const S = J.at(J.next), off = J.dir * (J.a - S);
     if (J.v === 0 && Math.abs(off) <= 4) { // stopped at the platform
-      const mark = Math.abs(off) <= 1.5, pay = J.pay + (mark ? J.pay / 2 : 0), n = 3 + Math.floor(Math.random() * (J.sub ? 30 : 60));
+      const mark = Math.abs(off) <= 1.5, pay = JOB_PAY_RATE * J.pay * (mark ? 1.5 : 1), n = 3 + Math.floor(Math.random() * (J.sub ? 30 : 60));
       J.stops++; J.earned += pay;
       addWon(pay, lang === 'en' ? `${J.icon} ${J.name(J.next)}${mark ? ': right on the mark! Bonus' : ''} · ${n} passengers got on` : `${J.icon} ${J.name(J.next)}${mark ? ' 정위치 정차! 보너스' : ''} · 승객 ${n}명 탑승`);
       [784, 988, 1175].forEach((f, i) => tone(f, f, .25, .05, 'triangle', null, i * .2));
@@ -14896,7 +15201,7 @@ function updateEmergency(dt) {
     } else if ((t.pullT -= dt) <= 0) {
       if (t.mark) t.c.g.remove(t.mark);
       t.suspect = false; t.pulled = false; t.cruise = t.oldCruise || 10; job.caught++;
-      addWon(30000, lang === 'en' ? '🚓 Speeder caught! Ticket written' : '🚓 단속 완료! 범칙금 발부');
+      addWon(JOB_PAY_RATE * 30000, lang === 'en' ? '🚓 Speeder caught! Ticket written' : '🚓 단속 완료! 범칙금 발부');
       job.sus = null; job.wait = 4; job.label = lang === 'en' ? '🚓 Patrolling…' : '🚓 순찰 중…';
     }
   } else if (job.fire) {
@@ -14910,7 +15215,7 @@ function updateEmergency(dt) {
       job.hp -= dt;
       if (job.hp <= 0) {
         scene.remove(job.fire); scene.remove(job.hose); job.fire = null; job.hose = null; job.out++;
-        addWon(50000, lang === 'en' ? '🚒 Fire out! Everyone is safe' : '🚒 진화 완료! 모두 무사해요');
+        addWon(JOB_PAY_RATE * 50000, lang === 'en' ? '🚒 Fire out! Everyone is safe' : '🚒 진화 완료! 모두 무사해요');
         if (!nextFire()) endJob();
       }
     } else if (job.hose) { scene.remove(job.hose); job.hose = null; }
@@ -15236,8 +15541,15 @@ function loop(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; frame++;
   if (playing) {
     if (riding && !dead) flyPlane(dt);
-    else if (driving && !dead) driveCar(dt);
-    else if (passenger && !dead) rideSeat(dt);
+    else if (driving && !dead) {
+      const c = driving, x = c.x, z = c.z;
+      driveCar(dt);
+      if (driving === c && !dead) vehicleTravel(c, vehiclePortalAt(c, x, z));
+    } else if (passenger && !dead) {
+      rideSeat(dt);
+      const t = passenger?.t;
+      if (t) vehicleTravel(t.c, t.portal, t);
+    }
     else if (subRide && !dead) rideTrain(dt);
     else if (flight && !dead) rideFlight(dt);
     else if (ktxRide && !dead) rideKTX(dt);
@@ -15258,6 +15570,7 @@ function loop(now) {
       try { updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateLandmarkSigns(dt); updateRiverSigns(dt); updateCruise(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); updateTraffic(dt); updatePeds(dt); } finally { dim = d0; }
     }
     if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b); held.t = .22; } }
+    deliverTrafficThroughPortals(dt);
     updateMobs(dt); updatePets(dt); updateClones(dt); secretLife(dt); updateTNT(dt); updatePlanes(dt); updateCars(dt); updateEnd(dt); updateArrows(dt); updateBow(dt); mpTick(dt);
     if (dim === 'b' && frame % 30 === 0 && getBlock(0, OB_Y, 0) === AIR) nextOneBlock();
   } else if (!everPlayed && !reduceMotion) {
