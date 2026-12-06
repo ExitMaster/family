@@ -7,7 +7,7 @@ build on it, fly over it. The world saves in the browser.
 > <https://unimai.net/blockwood/>
 
 The title screen and `/version` show the running release. Update the title-screen version with each release.
-Version **1.0.0** introduces helicopters and the name **unimai block**.
+Version **15.5** introduces helicopters and the name **unimai block**.
 
 ## Controls
 
