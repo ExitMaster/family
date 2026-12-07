@@ -7,6 +7,7 @@ build on it, fly over it. The world saves in the browser.
 > <https://unimai.net/blockwood/>
 
 The title screen and `/version` show the running release. Increase the title-screen version by 0.5 with each release (for example, 15.5, 16.0, 16.5).
+Version **18.0** adds Sydney opera performances, North American stadiums and regions, icy Whistler runs with other skiers, autumn salmon, coastal wildlife, visible flyovers, and car turn signals.
 Version **17.5** adds helicopter passenger seats, a shorter Tesla Motorhome with a walk-in cabin, electric cooktops, refrigerators, campgrounds, road tunnels, improved Tesla Autopilot, and cruise control for other cars.
 Version **17.0** adds driving time trials, all 17 Tōkaidō Shinkansen stations, Hikari service, and a taxi to Odawara Castle.
 Version **16.5** adds Singapore, Australia, the Tesla Motorhome, traffic physics, car portals, and higher job pay.
@@ -324,6 +325,8 @@ Version **15.5** introduced helicopters and the name **unimai block**.
   flat grass. In Survival, bring light blue wool, four beds, and a glowstone block. Press **Ctrl+S** again or tap **Drive** to return to the driver's seat.
   Three friends can ride along by right-clicking the occupied motorhome. From outside, right-click the rear hatch
   to open the 2×3 trunk with six storage slots.
+  Use **[** and **]** (touch: **←** and **→**) for turn signals. A Tesla shows its live side camera on the tablet
+  and driving display while a signal is on. Autopilot signals for navigation turns and highway lane changes.
   In the driver's seat, the two side mirrors and the center rear-view mirror show live traffic behind the car.
   It works up on the highways too (올림픽대로 and 경부고속도로):
   it keeps to the lane you're in, goes faster (from 100 km/h) and has no traffic lights to stop for. Tap A or D to
@@ -511,6 +514,17 @@ Version **15.5** introduced helicopters and the name **unimai block**.
 - **🇦🇺 호주 (Australia)**: use `/tp sydney`, `/tp sydney opera house`, or `/tp taronga zoo`. Take
   `/flight sydney` from Incheon on Korean Air or from Singapore on Singapore Airlines or Qantas. Traffic keeps
   left in both new countries, and both cities have hotels for visitors.
+- **Sydney Opera House**. Walk up the steps into the opera hall and select **Watch opera** or press **E**.
+  Use `/opera` to go straight to your seat for *A Song for Sydney Harbour*, an original sung-style performance.
+- **North America**. All 50 U.S. states, 10 Canadian provinces, and 3 Canadian territories have their capitals,
+  with additional major cities, NHL arena cities, MLB ballpark cities, and Washington, D.C. Visit with
+  `/state Oregon`, `/province British Columbia`, `/territory Nunavut`, or `/tp Seattle`.
+  Use `/cities British Columbia` to see its destinations.
+- **Hockey and baseball**. Watch players skate, pass, and shoot at any of the 32 NHL arenas, or pitch, hit, and run bases
+  at any of the 30 MLB home ballparks. Try `/arena Rogers Arena` or `/ballpark Petco Park`.
+- **Pacific coast**. `/tp La Jolla` visits the palm-lined San Diego shore and its sea lions. San Diego gets rain
+  instead of snow, and California has far fewer rainy spells than Vancouver. In fall, use `/salmon` for the Capilano
+  River or `/salmon seymour` for the Seymour River. `/season fall` starts autumn. Airliners pass overhead near cities.
 - **Kitchen appliances**. Place an electric cooktop and right-click it to cook raw meat or fish without coal.
   A refrigerator takes up two blocks vertically. Right-click either half to open the same storage. Both are in
   the Creative backpack and have Survival crafting recipes.
@@ -537,8 +551,9 @@ Version **15.5** introduced helicopters and the name **unimai block**.
   into the pool with a splash. Then it sails out, turns, crosses the Pacific (the days at sea go by in a deep-blue
   fade) and sails in to the other port, where you step off onto the pier. Shift gets off before departure. `/ship`,
   `/tp 크루즈터미널`, `/tp 부산항`.
-- **⛷ 휘슬러 스키장 (Whistler ski resort)**: north of 밴쿠버, across Burrard Inlet, is a huge snowy mountain. At its
-  foot is the village: a wooden lodge with a snowy roof and a chimney, snowmen and lamps. Step on the yellow pad to ride
+- **⛷ 휘슬러 스키장 (Whistler ski resort)**: Use `/tp Whistler Village` to visit the village in British Columbia.
+  Skiers share the slalom course, and icy patches have less grip than the snow. The village is at the foot of the
+  mountain north of Vancouver, with a wooden lodge, snowy shops, snowmen, and lamps. Step on the yellow pad to ride
   the **chairlift** to the top (₩30,000): red chairs going up and down past the towers, with Vancouver behind you. Up on
   the top are a Canadian flag 🇨🇦 and an **inukshuk**. Step on the red start pad and ski down: **W** pushes, **S**
   brakes, **A D** (or the mouse) turn. Ski through the 12 red and blue **slalom gates** (₩5,000 each, ₩20,000 more for
