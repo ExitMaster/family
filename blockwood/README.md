@@ -7,6 +7,7 @@ build on it, fly over it. The world saves in the browser.
 > <https://unimai.net/blockwood/>
 
 The title screen and `/version` show the running release. Increase the title-screen version by 0.5 with each release (for example, 15.5, 16.0, 16.5).
+Version **18.5** adds named San Diego beaches and lobster reefs in Mission Bay, and the Grouse Mountain Skyride with a clear view of Vancouver’s nighttime lights.
 Version **18.0** adds Sydney opera performances, North American stadiums and regions, icy Whistler runs with other skiers, autumn salmon, coastal wildlife, visible flyovers, and car turn signals.
 Version **17.5** adds helicopter passenger seats, a shorter Tesla Motorhome with a walk-in cabin, electric cooktops, refrigerators, campgrounds, road tunnels, improved Tesla Autopilot, and cruise control for other cars.
 Version **17.0** adds driving time trials, all 17 Tōkaidō Shinkansen stations, Hikari service, and a taxi to Odawara Castle.
@@ -522,8 +523,11 @@ Version **15.5** introduced helicopters and the name **unimai block**.
   Use `/cities British Columbia` to see its destinations.
 - **Hockey and baseball**. Watch players skate, pass, and shoot at any of the 32 NHL arenas, or pitch, hit, and run bases
   at any of the 30 MLB home ballparks. Try `/arena Rogers Arena` or `/ballpark Petco Park`.
-- **Pacific coast**. `/tp La Jolla` visits the palm-lined San Diego shore and its sea lions. San Diego gets rain
-  instead of snow, and California has far fewer rainy spells than Vancouver. In fall, use `/salmon` for the Capilano
+- **San Diego beaches**. Use `/beaches 1` through `/beaches 5` for the names, then `/tp` and the beach name.
+  `/tp La Jolla Cove` takes you to the palm-lined cove with sea lions. `/tp La Jolla Shores` lands at a separate
+  sandy beach. Go to `/tp Mission Bay` and swim out to see groups of California spiny lobsters around
+  the shallow rocky reefs.
+- **Pacific coast**. San Diego gets rain instead of snow, and California has far fewer rainy spells than Vancouver. In fall, use `/salmon` for the Capilano
   River or `/salmon seymour` for the Seymour River. `/season fall` starts autumn. Airliners pass overhead near cities.
 - **Kitchen appliances**. Place an electric cooktop and right-click it to cook raw meat or fish without coal.
   A refrigerator takes up two blocks vertically. Right-click either half to open the same storage. Both are in
@@ -551,6 +555,9 @@ Version **15.5** introduced helicopters and the name **unimai block**.
   into the pool with a splash. Then it sails out, turns, crosses the Pacific (the days at sea go by in a deep-blue
   fade) and sails in to the other port, where you step off onto the pier. Shift gets off before departure. `/ship`,
   `/tp 크루즈터미널`, `/tp 부산항`.
+- **Grouse Mountain**. Use `/tp Grouse Mountain` to go to the North Vancouver base station. Step on the yellow pad
+  or type `/skyride` at either station to ride to the snowy summit or back down. Look over Vancouver at night
+  to see the words **WE LOVE VANCOUVER!** lit up. Distance fog is off throughout the game.
 - **⛷ 휘슬러 스키장 (Whistler ski resort)**: Use `/tp Whistler Village` to visit the village in British Columbia.
   Skiers share the slalom course, and icy patches have less grip than the snow. The village is at the foot of the
   mountain north of Vancouver, with a wooden lodge, snowy shops, snowmen, and lamps. Step on the yellow pad to ride

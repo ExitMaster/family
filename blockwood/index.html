@@ -335,7 +335,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <div id="overlay">
   <div class="card" id="card">
     <h1>unimai block</h1>
-    <p class="lede" id="gameVersion">v18.0</p>
+    <p class="lede" id="gameVersion">v18.5</p>
     <p class="lede">An endless voxel world of hills, lakes and oak forests. Dig it up, build on it, fly over it. Your world saves in this browser.</p>
     <p id="timeUp" class="lede" hidden style="color:var(--gold);font-weight:600"></p>
     <button id="play" class="btn primary" type="button">Play</button>
@@ -362,6 +362,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Island ferries</dt><dd>Go to Mukho Port (<code>/tp mukho port</code>) and type <code>/ferry ulleungdo</code> or <code>/ferry dokdo</code>.</dd>
       <dt>Airport</dt><dd><code>/tp incheon airport</code>, then <code>/flight jeju</code> (or 김포) buys a ticket and flies you there</dd>
       <dt>Subway</dt><dd>Take the stairs down from the street (or type <code>/subway</code>), wait on the platform and right-click the train to get on. <kbd>W</kbd>/<kbd>S</kbd> walk inside, <kbd>Shift</kbd> gets off at a station</dd>
+      <dt>San Diego beaches</dt><dd>Use <code>/beaches</code> for a list or try <code>/tp la jolla shores</code> and <code>/tp mission bay</code>.</dd>
       <dt>Shows and sports</dt><dd><code>/opera</code> plays an aria at Sydney Opera House. Try <code>/arena rogers arena</code> for hockey or <code>/ballpark petco park</code> for baseball.</dd>
       <dt>Turn signals</dt><dd><kbd>[</kbd> and <kbd>]</kbd> signal left and right. Teslas show the camera on the signaling side.</dd>
       <dt>Camping</dt><dd><code>/camp pine</code> and <code>/camp gumtree</code> take you to camp and park your motorhome if you’re driving it.</dd>
@@ -1332,9 +1333,8 @@ try {
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
 const scene = new THREE.Scene();
-const cam = new THREE.PerspectiveCamera(75, 1, .05, 700);
+const cam = new THREE.PerspectiveCamera(75, 1, .05, 2000);
 cam.rotation.order = 'YXZ';
-scene.fog = new THREE.Fog(0x87b9f0, 40, 90);
 const tex = new THREE.CanvasTexture(atlas);
 tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
 const matOpaque = new THREE.MeshBasicMaterial({map: tex, vertexColors: true, alphaTest: .5});
@@ -1637,7 +1637,6 @@ function computeOffsets() {
   OFFS = [];
   for (let dz = -RD; dz <= RD; dz++) for (let dx = -RD; dx <= RD; dx++) if (dx * dx + dz * dz <= RD * RD + RD) OFFS.push([dx, dz, dx * dx + dz * dz]);
   OFFS.sort((a, b) => a[2] - b[2]);
-  scene.fog.near = RD * CS * .5; scene.fog.far = RD * CS * .95;
 }
 function updateChunks() {
   for (const c of urgent) if (c.dirty) buildChunk(c);
@@ -1664,7 +1663,7 @@ function resetWorld() {
 }
 
 /* ---------- sky ---------- */
-const ASMR_SKY = new THREE.Color(0xf4cde6), SKY_DAY = new THREE.Color(0x8cc0f2), SKY_NIGHT = new THREE.Color(0x0b1028), SKY_DUSK = new THREE.Color(0xf0935c), WATER_FOG = new THREE.Color(0x1d3f8a);
+const ASMR_SKY = new THREE.Color(0xf4cde6), SKY_DAY = new THREE.Color(0x8cc0f2), SKY_NIGHT = new THREE.Color(0x0b1028), SKY_DUSK = new THREE.Color(0xf0935c), UNDERWATER_SKY = new THREE.Color(0x1d3f8a), waterSky = new THREE.Color();
 const sky = new THREE.Color(), sunDir = new THREE.Vector3(), SKY_GREY = new THREE.Color(0x7d8794), GLOOM = new THREE.Color(), BOLT_SKY = new THREE.Color(0xe8ecff);
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let headInWater = false, skyLight = 1, dayAmt = 1;
@@ -1673,19 +1672,19 @@ function updateSky() {
   if (dim === 'a') { // ASMR mode: a soft pastel sky, always calm and bright
     sky.copy(ASMR_SKY); dayU.value = 1; minU.value = .72; skyLight = 1; dayAmt = 1; matWater.color.setScalar(1);
     lightA.intensity = .7; lightD.intensity = .45;
-    scene.fog.color.copy(sky); scene.background = sky; scene.fog.near = RD * CS * .6; scene.fog.far = RD * CS * 1.1;
+    scene.background = sky;
     return;
   }
   if (dim === 'e') { // the End: a dark violet void with a flat, pale light
     sky.copy(END_SKY); dayU.value = .85; minU.value = .5; skyLight = .85; dayAmt = 0; matWater.color.setScalar(.7);
     lightA.intensity = .65; lightD.intensity = .35;
-    scene.fog.color.copy(sky); scene.background = sky; scene.fog.near = RD * CS * .45; scene.fog.far = RD * CS * 1.1;
+    scene.background = sky;
     return;
   }
   if (dim === 'n') { // no sun down here: a dim red haze and glowing rocks
     sky.copy(NETHER_SKY); dayU.value = 0; minU.value = .45; skyLight = .8; dayAmt = 0; matWater.color.setScalar(.6);
     lightA.intensity = .6; lightD.intensity = .25;
-    scene.fog.color.copy(sky); scene.background = sky; scene.fog.near = RD * CS * .2; scene.fog.far = RD * CS * .8;
+    scene.background = sky;
     return;
   }
   minU.value = .1;
@@ -1696,13 +1695,7 @@ function updateSky() {
   if (flash > 0) sky.lerp(BOLT_SKY, flash * .6);
   dayU.value = light; skyLight = light; dayAmt = day * (1 - .7 * sAmt); matWater.color.setScalar(Math.min(1, light));
   lightA.intensity = .5 * light; lightD.intensity = .55 * light;
-  if (headInWater) {
-    scene.fog.color.copy(WATER_FOG).multiplyScalar(light); scene.background = scene.fog.color;
-    scene.fog.near = 1; scene.fog.far = 20;
-  } else {
-    scene.fog.color.copy(sky); scene.background = sky;
-    scene.fog.near = RD * CS * (.5 - .3 * wAmt); scene.fog.far = RD * CS * (.95 - .3 * wAmt);
-  }
+  scene.background = headInWater ? waterSky.copy(UNDERWATER_SKY).multiplyScalar(light) : sky;
   sunDir.set(Math.cos(a), sh, .25).normalize();
   sun.position.copy(cam.position).addScaledVector(sunDir, 400); sun.lookAt(cam.position);
   moon.position.copy(cam.position).addScaledVector(sunDir, -400); moon.lookAt(cam.position);
@@ -2075,7 +2068,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (e.code === 'KeyF') toggleFly();
   if (e.code === 'KeyM') toggleSound();
-  if (e.code === 'KeyE' && !startOpera()) openInv();
+  if (e.code === 'KeyE' && !startOpera() && !startGrouseRide()) openInv();
   if (e.code === 'KeyK') killKey();
   if (e.code === 'KeyY' && tradeAsk) askYes();
   if (e.code === 'KeyN' && tradeAsk) askNo();
@@ -11229,10 +11222,8 @@ function renderTopView() {
   const span = hudBig ? 12 : 22;
   topCam.left = -span / 2; topCam.right = span / 2; topCam.top = span / 2 * r.height / r.width; topCam.bottom = -topCam.top; topCam.updateProjectionMatrix();
   topCam.position.set(c.x, c.vis + 40, c.z); topCam.up.set(-Math.sin(c.yaw), 0, -Math.cos(c.yaw)); topCam.lookAt(c.x, c.vis, c.z);
-  const fog = scene.fog; scene.fog = null;
   renderer.render(scene, topCam);
   renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
-  scene.fog = fog;
 }
 // Autopilot (U): keeps to your lane on the road or highway at the set speed, slows for cars ahead and stops at red lights.
 // W/S change the set speed; steering (A/D) or getting out turns it off.
@@ -13324,11 +13315,11 @@ function operaAudience() {
   return dim === 'o' && Math.abs(P.x - OPERA.x - OPERA.hallX) < 10.5 && v >= -13 && v < OPERA.door
     && P.y >= CITY_Y + 5 && P.y < CITY_Y + 11;
 }
-function showSign(group, text, bg, width, height, x, y, z) {
+function showSign(group, text, bg, width, height, x, y, z, yaw = 0) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({
     map: hangulTex(text, bg, 1024, 128), side: THREE.DoubleSide
   }));
-  m.position.set(x, y, z); group.add(m);
+  m.position.set(x, y, z); m.rotation.y = yaw; group.add(m);
 }
 function makeOperaStage() {
   const g = new THREE.Group();
@@ -14671,6 +14662,15 @@ function endSki(force, msg) {
   if (S.g) scene.remove(S.g);
   P.vx = P.vy = P.vz = 0; st.fallY = null;
   if (force) return;
+  if (S.mode === 'grouse') {
+    const arrived = S.s >= GROUSE_RIDE_TIME, v = arrived ? S.to : S.from;
+    P.x = GROUSE.x + 7.5; P.z = GROUSE.z + v + 2.5;
+    P.y = CITY_Y + grouseFloor(7, v + 2) + 1;
+    P.yaw = v === GROUSE_TOP ? Math.atan2(P.x - VAN_VIEW.x, P.z - VAN_VIEW.signZ) : Math.PI;
+    P.pitch = -.07;
+    toast(arrived && v === GROUSE_TOP ? 'Grouse Mountain summit · Vancouver lookout' : 'Grouse Mountain base station', 3000);
+    return;
+  }
   if (S.mode === 'lift') {
     if (S.s >= SKI_LEN) { P.x = SKI_LX - 1.5; P.z = SKI_ZT - 6.5; P.y = SKI_TOPY + 1; P.yaw = Math.PI / 2; toast(msg || (lang === 'en' ? '🏔 The top of Whistler! Walk west to the red start pad and ski down' : '🏔 휘슬러 정상이에요! 서쪽 빨간 출발 발판에서 스키를 타고 내려가요'), 4000); }
     else { P.x = SKI_LX - 6.5; P.z = SKI_ZB + 6.5; P.y = CITY_Y + 1; toast(lang === 'en' ? 'You got off the chairlift' : '리프트에서 내렸어요', 2000); }
@@ -14681,13 +14681,22 @@ function endSki(force, msg) {
 }
 function leaveSki() {
   if (!ski) return;
-  if (ski.mode === 'lift' && ski.s > 6) { toast(lang === 'en' ? "We're up in the air! Wait for the top" : '공중이에요! 정상까지 기다려요', 2000); return; }
+  if (ski.mode === 'lift' && ski.s > 6 || ski.mode === 'grouse' && ski.s > 1) { toast(lang === 'en' ? "We're up in the air! Wait for the top" : '공중이에요! 정상까지 기다려요', 2000); return; }
   endSki(false);
 }
 const skiBest = () => { try { return +localStorage.getItem('blockwood-ski-best') || 0; } catch (e) { return 0; } };
 function rideSki(dt) {
   const S = ski, en = lang === 'en';
   if (dim !== 'o') { endSki(true); return; }
+  if (S.mode === 'grouse') {
+    S.s += dt;
+    const p = smooth(0, GROUSE_RIDE_TIME, S.s), v = S.from + (S.to - S.from) * p;
+    S.g.position.set(GROUSE.x + .5, grouseCableY(v), GROUSE.z + v);
+    P.x = S.g.position.x; P.y = S.g.position.y - 2.91; P.z = S.g.position.z;
+    P.vx = P.vy = P.vz = 0; st.fallY = null;
+    if (S.s >= GROUSE_RIDE_TIME) endSki(false);
+    return;
+  }
   if (S.mode === 'lift') {
     S.s += SKI_V * dt;
     const p = skiLiftPt(S.s, -1);
@@ -14748,6 +14757,7 @@ function rideSki(dt) {
   if (S.still > 1.2 && skiVillage(P.x, P.z)) endSki(false);
 }
 function skiAddr() {
+  if (ski?.mode === 'grouse') return '  · Grouse Mountain Skyride';
   if (ski && ski.mode === 'lift') return `  · 🚡 ${lang === 'en' ? 'Whistler chairlift' : '휘슬러 리프트'}`;
   if (ski) return `  · ⛷ ${(ski.fin ?? ski.t).toFixed(1)}${lang === 'en' ? 's' : '초'} · 🚩 ${ski.ok}/${SKI_GATES.length} · ${Math.round(Math.hypot(ski.vx, ski.vz) * 3.6)} km/h`;
   return null;
@@ -14768,10 +14778,172 @@ CMDS.tp = arg => {
   if (/^(휘슬러정상|whistlersummit|whistlertop|스키장정상)$/.test(q)) return CMDS.ski('top');
   return CMDS.tpSki(arg);
 };
+/* ---------- Grouse Mountain and the Skyride ---------- */
+const GROUSE = {en: 'Grouse Mountain', ko: '그라우스 산', k: 'grouse mountain', al: ['grouse', 'grouse mountain skyride'],
+  x: 81380, z: 12800, hu: 165, hv: 174, entry: [8, 167], yaw: 0, pitch: .05, col: grouseColumn};
+const GROUSE_BASE = 164, GROUSE_TOP = 0, GROUSE_RIDE_TIME = 16;
+FLM.push(GROUSE);
+const grouseHeight = (u, v) => Math.max(0, Math.min(78, 98 * (1 - Math.hypot(u / 151, v / 158))));
+const grouseFloor = (u, v) => Math.round(grouseHeight(u, v));
+function grouseColumn(u, v, put) {
+  const y = grouseFloor(u, v), a = Math.abs(u);
+  const plaza = a <= 16 && v >= 156 || a <= 17 && v >= -12 && v <= 15;
+  for (let h = 1; h < y; h++) put(h, STONE);
+  put(y, plaza ? B2.spruce_planks : y > 35 ? B2.snow_block : GRASS);
+  if (u >= 5 && u <= 16 && v >= 8 && v <= 24) {
+    const deck = Math.min(4, Math.floor((v - 6) / 2));
+    for (let h = 1; h <= deck; h++) put(y + h, B2.spruce_planks);
+  }
+  if (a <= 1 && (Math.abs(v - GROUSE_BASE) <= 1 || Math.abs(v - GROUSE_TOP) <= 1)) put(y, B2.yellow_wool);
+  if (plaza || y < 7 || y > 49 || a < 8) return;
+  const x = 12 * Math.floor((u + 6) / 12), z = 12 * Math.floor((v + 6) / 12);
+  if (a < 12 || hash2(x, z, 305) < .57) return;
+  const d = Math.abs(u - x) + Math.abs(v - z);
+  if (!d) for (let h = 1; h <= 6; h++) put(y + h, B2.spruce_log);
+  if (d <= 2) {
+    put(y + 7 - d, B2.spruce_leaves);
+    put(y + 8 - d, B2.snow_block);
+  }
+}
+const grouseCableY = v => CITY_Y + grouseHeight(0, v) + 11;
+let grouseScene = null, grouseCool = false;
+function makeSkyrideCar() {
+  const g = new THREE.Group();
+  const red = cMat('grouseCabin', () => new THREE.MeshLambertMaterial({color: 0xc42c32}));
+  const metal = cMat('grouseCable', () => new THREE.MeshLambertMaterial({color: 0x25333d}));
+  const glass = cMat('grouseGlass', () => new THREE.MeshPhongMaterial({color: 0x98cddc, transparent: true, opacity: .23, depthWrite: false}));
+  pBox(g, metal, .19, .85, .19, 0, -.42, 0);
+  pBox(g, red, 3.45, .22, 3.3, 0, -.9, 0);
+  pBox(g, red, 3.45, .26, 3.3, 0, -3.04, 0);
+  for (const x of [-1.63, 1.63]) for (const z of [-1.58, 1.58]) pBox(g, red, .16, 2.12, .16, x, -1.98, z);
+  for (const s of [-1, 1]) {
+    pBox(g, glass, .04, 1.65, 3.13, s * 1.63, -1.94, 0);
+    pBox(g, glass, 3.2, 1.65, .04, 0, -1.94, s * 1.58);
+  }
+  return g;
+}
+function makeGrouseScene() {
+  const group = new THREE.Group(), metal = cMat('grouseCable', () => new THREE.MeshLambertMaterial({color: 0x25333d}));
+  for (let z = GROUSE_TOP; z < GROUSE_BASE; z += 8) {
+    const next = Math.min(GROUSE_BASE, z + 8), y = grouseCableY(z), ny = grouseCableY(next);
+    const cable = pBox(group, metal, .19, .19, Math.hypot(ny - y, next - z) + .2,
+      GROUSE.x + .5, (y + ny) / 2, GROUSE.z + (z + next) / 2);
+    cable.rotation.x = -Math.atan2(ny - y, next - z);
+  }
+  for (const v of [GROUSE_TOP, 45, 92, GROUSE_BASE]) {
+    const floor = CITY_Y + grouseFloor(0, v) + 1, y = grouseCableY(v);
+    for (const side of [-1, 1]) pBox(group, metal, .48, y - floor, .66, GROUSE.x + .5 + side * 3, (y + floor) / 2, GROUSE.z + v);
+    pBox(group, metal, 6.6, .29, .58, GROUSE.x + .5, y, GROUSE.z + v);
+  }
+  showSign(group, 'GROUSE MOUNTAIN · SKYRIDE', '#36566a', 12, 1.55, GROUSE.x + 7, CITY_Y + 4.4, GROUSE.z + 157);
+  showSign(group, 'GROUSE MOUNTAIN · VANCOUVER LOOKOUT', '#36566a', 15, 1.55,
+    GROUSE.x - 9, CITY_Y + grouseFloor(0, 0) + 4, GROUSE.z + 12, Math.PI);
+  scene.add(group);
+  return group;
+}
+function grouseStation() {
+  if (dim !== 'o' || Math.abs(P.x - GROUSE.x) > 16) return null;
+  for (const v of [GROUSE_BASE, GROUSE_TOP]) {
+    if (Math.abs(P.z - GROUSE.z - v) < 13 && Math.abs(P.y - CITY_Y - grouseFloor(0, v) - 1) < 5) return v;
+  }
+  return null;
+}
+function startGrouseRide() {
+  const from = grouseStation();
+  if (from === null || ski || dead || sleeping || driving || passenger || riding || flight || voyage || subRide || fRide || fhRide || ktxRide || coach || mount) return false;
+  const to = from === GROUSE_BASE ? GROUSE_TOP : GROUSE_BASE;
+  const g = makeSkyrideCar();
+  g.position.set(GROUSE.x + .5, grouseCableY(from), GROUSE.z + from);
+  scene.add(g);
+  ski = {mode: 'grouse', g, from, to, s: 0};
+  grouseCool = true; P.fly = false; P.yaw = Math.PI; P.pitch = -.07; held = null;
+  toast('Grouse Mountain Skyride', 2600);
+  return true;
+}
+function updateGrouse() {
+  const close = dim === 'o' && Math.hypot(P.x - GROUSE.x, P.z - GROUSE.z) < 245;
+  if (close && !grouseScene) grouseScene = makeGrouseScene();
+  if (grouseScene) grouseScene.visible = close;
+  const from = close ? grouseStation() : null;
+  const pad = from !== null && Math.abs(P.x - GROUSE.x - .5) < 1.4 && Math.abs(P.z - GROUSE.z - from - .5) < 1.4 && !P.fly;
+  if (!pad) grouseCool = false;
+  else if (playing && !grouseCool) startGrouseRide();
+}
+CMDS.grouse = () => CMDS.tp('Grouse Mountain');
+CMDS.skyride = () => startGrouseRide() ? 'Skyride departing.' : 'Go to a Grouse Mountain Skyride station first. Try /tp grouse mountain.';
+
+/* ---------- Vancouver skyline, seen from Grouse Mountain ---------- */
+const VAN_VIEW = {x: 82000, z: 13905, signZ: 13625};
+const VAN_MESSAGE = 'WE LOVE VANCOUVER!';
+const VAN_GLYPHS = {
+  W: [17,17,17,21,21,21,10], E: [31,16,16,30,16,16,31], L: [16,16,16,16,16,16,31],
+  O: [14,17,17,17,17,17,14], V: [17,17,17,17,17,10,4], A: [14,17,17,31,17,17,17],
+  N: [17,25,25,21,19,19,17], C: [14,17,16,16,16,17,14], U: [17,17,17,17,17,17,14],
+  R: [30,17,17,30,20,18,17], '!': [4,4,4,4,4,0,4]
+};
+let vanVista = null;
+function makeVancouverVista() {
+  const skyline = new THREE.Group(), sign = new THREE.Group();
+  const water = cMat('burrardDistanceWater', () => new THREE.MeshLambertMaterial({color: 0x3f7aa3}));
+  const ground = cMat('vancouverDistanceLand', () => new THREE.MeshLambertMaterial({color: 0x60756b}));
+  const glass = cMat('vancouverDistanceGlass', () => new THREE.MeshLambertMaterial({color: 0xffffff}));
+  pBox(skyline, water, 2300, .8, 440, VAN_VIEW.x - 200, WATER - .4, 13370);
+  pBox(skyline, ground, 1920, 2, 225, VAN_VIEW.x - 230, WATER - 1, 13043);
+  pBox(skyline, ground, 1350, 4, 760, VAN_VIEW.x, CITY_Y - 2, VAN_VIEW.z + 65);
+  const districts = new THREE.InstancedMesh(boxG, glass, 62);
+  const windows = new THREE.InstancedMesh(boxG,
+    cMat('vancouverRoofWindow', () => new THREE.MeshBasicMaterial({color: 0xffbd72})), districts.count * 3);
+  const dummy = new THREE.Object3D(), color = new THREE.Color();
+  for (let i = 0; i < districts.count; i++) {
+    const x = (i % 15 - 7) * 59, z = Math.floor(i / 15) * 63, center = 1 - Math.abs(x) / 520;
+    const h = 15 + Math.floor(hash2(i, 404, 13) * (22 + 61 * center));
+    dummy.position.set(VAN_VIEW.x + x, CITY_Y + h / 2, VAN_VIEW.z + z);
+    dummy.scale.set(18 + hash2(i, 6, 62) * 22, h, 16 + hash2(i, 218, 26) * 24);
+    dummy.updateMatrix();
+    districts.setMatrixAt(i, dummy.matrix);
+    districts.setColorAt(i, color.setHex([0x7ea4ad, 0x567888, 0xb2c0be, 0xa3a6a1][i % 4]));
+    const windowZ = dummy.position.z - dummy.scale.z / 2 - .3;
+    for (let w = 0; w < 3; w++) {
+      dummy.position.set(VAN_VIEW.x + x + (w - 1) * 5, CITY_Y + h * (.39 + .17 * w), windowZ);
+      dummy.scale.set(3.8, 4.2, .8); dummy.updateMatrix();
+      windows.setMatrixAt(i * 3 + w, dummy.matrix);
+    }
+  }
+  skyline.add(districts, windows);
+  const spacing = 5.6;
+  // The lookout faces south, so west-to-east world coordinates read right-to-left on its screen.
+  const left = VAN_VIEW.x + (VAN_MESSAGE.length * 6 - 1) * spacing / 2;
+  let count = 0;
+  const lamps = new THREE.InstancedMesh(boxG,
+    cMat('vancouverCityLights', () => new THREE.MeshBasicMaterial({color: 0xffda76})), VAN_MESSAGE.length * 35);
+  VAN_MESSAGE.split('').forEach((ch, i) => (VAN_GLYPHS[ch] || []).forEach((bits, row) => {
+    for (let col = 0; col < 5; col++) {
+      if (!(bits & (16 >> col))) continue;
+      dummy.position.set(left - (i * 6 + col) * spacing, CITY_Y + 57 + (6 - row) * spacing, VAN_VIEW.signZ);
+      dummy.scale.set(5.1, 5.1, 1.3); dummy.updateMatrix();
+      lamps.setMatrixAt(count++, dummy.matrix);
+    }
+  }));
+  lamps.count = count;
+  sign.add(lamps);
+  scene.add(skyline, sign);
+  return {skyline, sign, windows};
+}
+function updateVancouverVista() {
+  const onGrouse = dim === 'o' && Math.hypot(P.x - GROUSE.x, P.z - GROUSE.z) < 235 && P.y > CITY_Y + 38;
+  const inVancouver = dim === 'o' && Math.abs(P.x - VAN_VIEW.x) < 725 && Math.abs(P.z - VAN_VIEW.signZ) < 720;
+  if (!vanVista && (onGrouse || inVancouver)) vanVista = makeVancouverVista();
+  if (!vanVista) return;
+  const night = Math.sin(tod * 2 * Math.PI) < -.09;
+  vanVista.skyline.visible = onGrouse;
+  vanVista.sign.visible = night && (onGrouse || inVancouver);
+  vanVista.windows.visible = night;
+}
+
 /* ---------- Pacific coasts and autumn salmon ---------- */
 const SD_SHORE = {x: 99480, z: 27520, hu: 65, hv: 155, k: 'la jolla', en: 'La Jolla Cove', ko: '라호야 코브',
-  al: ['san diego beach', 'san diego shore'], entry: [6, 12], yaw: Math.PI / 2, pitch: -.11, col(u, v, put) {
-    const coast = -14 + Math.round(Math.sin(v / 39) * 6);
+  al: ['san diego beach', 'san diego shore', 'la jola cove', 'la jola coce', 'la jolla coce'], entry: [6, 12], yaw: Math.PI / 2, pitch: -.11, col(u, v, put) {
+    const coast = sanDiegoBank(v);
     if (u < coast) {
       for (let y = -5; y <= -2; y++) put(y, WATERB);
       put(-6, SAND); put(-1, AIR); put(0, AIR);
@@ -14788,8 +14960,174 @@ const SD_SHORE = {x: 99480, z: 27520, hu: 65, hv: 155, k: 'la jolla', en: 'La Jo
         (Math.abs(dx) + Math.abs(dz) <= 5)) put(height + 2 - Math.floor(Math.max(Math.abs(dx), Math.abs(dz)) / 2), B2.jungle_leaves);
     }
   }};
-FLM.push(SD_SHORE);
-const sanDiegoMild = (x, z) => Math.abs(x - 100000) < 1800 && Math.abs(z - 27500) < 1800;
+const SD_BREAKERS = [
+  ['Torrey Pines State Beach', '토리 파인스 주립 해변', 'cliffs', ['torrey pines beach']],
+  ["Black's Beach", '블랙스 해변', 'cliffs', ['blacks beach']],
+  ['Scripps Beach', '스크립스 해변', 'sand', ['scripps pier beach']],
+  ['La Jolla Shores', '라호야 쇼어스', 'sand', ['la jolla shore', 'la jola shore', 'la jola shores', 'la jolla shores beach']],
+  SD_SHORE,
+  ['Boomer Beach', '부머 해변', 'reef'],
+  ['Shell Beach', '셸 해변', 'reef', ['la jolla shell beach']],
+  ["Children's Pool Beach", '어린이 풀 해변', 'reef', ['childrens pool', 'children’s pool', 'casa beach']],
+  ['South Casa Beach', '사우스 카사 해변', 'reef'],
+  ['Wipeout Beach', '와이프아웃 해변', 'reef'],
+  ['Marine Street Beach', '마린 스트리트 해변', 'sand', ['marine street']],
+  ['Windansea Beach', '윈든시 해변', 'reef', ['windansea']],
+  ['Big Rock Beach', '빅 록 해변', 'reef'],
+  ['Bird Rock', '버드 록', 'reef', ['bird rock beach']],
+  ['Tourmaline Surfing Park', '투멀린 서핑 공원', 'sand', ['tourmaline beach', 'tourmaline surf park']],
+  ['Law Street Beach', '로 스트리트 해변', 'sand', ['north pacific beach', 'law street']],
+  ['Pacific Beach', '퍼시픽 해변', 'sand', ['crystal pier', 'crystal pier beach']],
+  ['Mission Beach', '미션 해변', 'sand'],
+  ['South Mission Beach', '사우스 미션 해변', 'sand'],
+  ['Ocean Beach Dog Beach', '오션 해변 도그 비치', 'sand', ['dog beach', 'ocean beach dog park']],
+  ['Ocean Beach', '오션 해변', 'sand', ['ocean beach pier']],
+  ['No Surf Beach', '노 서프 해변', 'cliffs'],
+  ['Garbage Beach', '가비지 해변', 'cliffs', ['sunset cliffs', 'sunset cliffs beach']],
+  ['Border Field State Park Beach', '보더 필드 주립공원 해변', 'sand', ['border field state park', 'border field beach']]
+];
+const SD_OCEAN_BEACHES = [];
+const coveIndex = SD_BREAKERS.indexOf(SD_SHORE);
+for (const [i, beach] of SD_BREAKERS.entries()) {
+  if (beach === SD_SHORE) { SD_OCEAN_BEACHES.push(beach); continue; }
+  const [en, ko, style, al = []] = beach;
+  const d = i - coveIndex;
+  const z = SD_SHORE.z + Math.sign(d) * (210 + (Math.abs(d) - 1) * 109);
+  SD_OCEAN_BEACHES.push({en, ko, k: en, al, style, x: SD_SHORE.x, z, hu: SD_SHORE.hu, hv: 54,
+    entry: [6, 0], yaw: Math.PI / 2, pitch: -.11,
+    col(u, v, put) { sanDiegoOceanColumn(u, v + z - SD_SHORE.z, style, put); }});
+}
+const SD_BAY = {en: 'Mission Bay', ko: '미션 베이', k: 'mission bay', al: ['mission bay park', 'san diego mission bay'],
+  x: SD_SHORE.x + 168, z: SD_OCEAN_BEACHES.find(B => B.en === 'South Mission Beach').z + 55,
+  hu: 102, hv: 142, entry: [81, 3], yaw: Math.PI / 2, pitch: -.17, col: missionBayColumn};
+const SD_BAY_BEACHES = [
+  ['Ventura Cove', '벤투라 코브', -64, -63, -Math.PI / 2, ['ventura cove beach']],
+  ['Bonita Cove', '보니타 코브', -77, -36, -Math.PI / 2, ['bonita cove beach']],
+  ["Mariner's Point", '매리너스 포인트', -77, 30, -Math.PI / 2, ['mariners point beach']],
+  ['Sail Bay', '세일 베이', 28, -122, Math.PI, ['sail bay beach']],
+  ['Fanuel Street Park', '파누엘 스트리트 공원', 51, -89, Math.PI / 2, ['fanuel street beach']],
+  ['Crown Point', '크라운 포인트', 72, -49, Math.PI / 2, ['crown point beach', 'crown point park']],
+  ['Playa Pacifica', '플라야 퍼시피카', 78, -24, Math.PI / 2, ['playa pacifica beach']],
+  ['De Anza Cove', '데 안자 코브', 80, 39, Math.PI / 2, ['de anza cove beach']],
+  ['Fiesta Island', '피에스타섬', -15, 44, Math.PI / 2, ['fiesta island beach']],
+  ['Ski Beach', '스키 해변', 55, 89, Math.PI / 2, ['ski beach park']],
+  ['South Shores Park', '사우스 쇼어스 공원', 21, 125, 0, ['south shores beach']]
+].map(([en, ko, u, v, yaw, al]) => ({en, ko, al, x: SD_BAY.x + u, z: SD_BAY.z + v, yaw, pitch: -.16}));
+const SD_DESTINATIONS = [...SD_OCEAN_BEACHES, SD_BAY, ...SD_BAY_BEACHES];
+FLM.push(...SD_OCEAN_BEACHES, SD_BAY);
+const sanDiegoBank = v => -14 + Math.round(Math.sin(v / 39) * 6);
+const missionBayChannel = z => Math.abs(z - SD_BAY.z) <= 9;
+function sdWater(put, bottom, rock) {
+  put(bottom, rock ? B2.andesite : SAND);
+  for (let y = bottom + 1; y <= 0; y++) put(y, y <= -2 ? WATERB : AIR);
+}
+function sanDiegoOceanColumn(u, v, style, put) {
+  const bank = sanDiegoBank(v), channel = missionBayChannel(SD_SHORE.z + v);
+  if (u < bank || channel) {
+    sdWater(put, style === 'reef' && u > bank - 17 && Math.abs(v % 11) <= 2 ? -3 : -6, style === 'reef' || channel);
+    return;
+  }
+  put(0, u > 18 ? B2.sandstone : SAND);
+  if (u >= 13 && u <= 18) put(0, B2.smooth_stone);
+  if (style === 'cliffs' && u > 23) {
+    const height = Math.min(7, Math.floor((u - 24) / 2)) + Math.floor(Math.abs(Math.sin(v / 12)) * 3);
+    for (let h = 1; h <= height; h++) put(h, h === height ? SAND : B2.sandstone);
+  } else if (style === 'sand') {
+    sanDiegoPalm(u, v, 29, -4, put);
+    sanDiegoPalm(u, v, 7, 4, put);
+  }
+}
+function sanDiegoPalm(u, v, x, shift, put) {
+  const rootZ = Math.floor((v + 8 - shift) / 16) * 16 + shift;
+  const dx = u - x, dz = v - rootZ, span = Math.max(Math.abs(dx), Math.abs(dz)), height = 7 + Math.abs(rootZ % 3);
+  if (!span) for (let h = 1; h <= height; h++) put(h, B2.jungle_log);
+  if (span <= 4 && Math.abs(dx) + Math.abs(dz) <= 5 && (dx === 0 || dz === 0 || Math.abs(dx) === Math.abs(dz))) {
+    put(height + 2 - Math.floor(span / 2), B2.jungle_leaves);
+  }
+}
+function missionBayFloor(u, v) {
+  const reef = Math.hypot(u - 14, v - 18) < 11 || Math.hypot(u + 20, v + 27) < 10 || Math.hypot(u - 25, v + 43) < 10;
+  return reef ? -5 + Math.abs(u * 5 + v * 3) % 2 : -7;
+}
+function missionBayColumn(u, v, put) {
+  const radius = Math.hypot(u / 75, v / 119), island = Math.hypot((u + 13) / 15, (v - 49) / 19);
+  const inlet = Math.abs(v) <= 9 && u < -48;
+  if (inlet || radius < 1 && island > 1) {
+    const bottom = radius > .94 && !inlet ? -3 : missionBayFloor(u, v);
+    sdWater(put, bottom, bottom > -7 && bottom < -3);
+    return;
+  }
+  put(0, radius > 1.23 ? GRASS : SAND);
+  if (radius > 1.08 && radius < 1.14) put(0, B2.smooth_stone);
+}
+const SD_BEACH_PAGES = [
+  SD_OCEAN_BEACHES.slice(0, 8), SD_OCEAN_BEACHES.slice(8, 16), SD_OCEAN_BEACHES.slice(16),
+  [SD_BAY, ...SD_BAY_BEACHES.slice(0, 5)], SD_BAY_BEACHES.slice(5)
+];
+CMDS.beaches = (arg = '') => {
+  const page = Number(arg.trim().replace(/^san diego\s*/i, '')) || 1;
+  const beaches = SD_BEACH_PAGES[page - 1];
+  if (!beaches) return 'Use /beaches 1 through /beaches 5 to see San Diego’s beaches.';
+  return `San Diego beaches (${page}/5) · ${beaches.map(B => B.en).join(' · ')}. Use /tp and the beach name.`;
+};
+let sdSign = null, bayLobsters = null;
+function updateSanDiegoShore(t) {
+  const near = dim === 'o' && Math.abs(P.x - SD_SHORE.x) < 280 && P.z >= SD_OCEAN_BEACHES[0].z - 160
+    && P.z <= SD_OCEAN_BEACHES.at(-1).z + 60;
+  const shore = near ? flmAt(P.x, P.z) : null;
+  let B = SD_OCEAN_BEACHES.includes(shore) ? shore : null;
+  if (shore === SD_BAY) B = SD_BAY_BEACHES.find(S => Math.hypot(P.x - S.x, P.z - S.z) < 17) || SD_BAY;
+  if (B !== (sdSign?.beach ?? null)) {
+    if (sdSign) { scene.remove(sdSign.mesh); sdSign.mesh.geometry.dispose(); sdSign.mesh.material.dispose(); sdSign = null; }
+    if (B) {
+      const [u, v] = B.entry || [0, 0], yaw = B.yaw ?? Math.PI / 2;
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.25), new THREE.MeshBasicMaterial({map: hangulTex(B.en, '#176572')}));
+      const post = cMat('beachSignPost', () => new THREE.MeshLambertMaterial({color: 0x6c4f36}));
+      for (const side of [-1, 1]) pBox(mesh, post, .19, 3.35, .22, side * 2.8, -2.18, -.1);
+      mesh.rotation.y = yaw;
+      mesh.position.set(B.x + u + .5 - Math.sin(yaw) * 5, CITY_Y + 3.9, B.z + v + .5 - Math.cos(yaw) * 5);
+      scene.add(mesh);
+      sdSign = {beach: B, mesh};
+    }
+  }
+  if (shore === SD_BAY && !bayLobsters) bayLobsters = makeBayLobsters();
+  if (!bayLobsters) return;
+  bayLobsters.group.visible = shore === SD_BAY;
+  if (!bayLobsters.group.visible) return;
+  for (const [i, L] of bayLobsters.lobsters.entries()) {
+    const phase = t * .6 + i, u = L.u + Math.sin(phase) * .9, v = L.v + Math.cos(phase * .83) * .9;
+    const bx = Math.floor(SD_BAY.x + u), bz = Math.floor(SD_BAY.z + v);
+    const h = missionBayFloor(bx - SD_BAY.x, bz - SD_BAY.z);
+    if (Math.hypot(P.x - bx, P.z - bz) > 57) { L.body.visible = false; continue; }
+    L.body.visible = IS_WATER[getBlock(bx, CITY_Y + h + 1, bz)] && SOLID[getBlock(bx, CITY_Y + h, bz)];
+    L.body.position.set(u, h + 1, v);
+    L.body.rotation.y = phase * .27;
+    L.legs.forEach((leg, j) => { leg.rotation.y = Math.sin(phase * 6 + j) * .37; });
+  }
+}
+function makeBayLobsters() {
+  const group = new THREE.Group(), lobsters = [];
+  group.position.set(SD_BAY.x, CITY_Y, SD_BAY.z);
+  for (const [x, z] of [[14, 18], [-20, -27], [25, -43], [54, 3]]) {
+    for (let i = 0; i < 9; i++) {
+      const body = new THREE.Group(), c = i % 2 ? 0xac6136 : 0x793c2d, legs = [];
+      part(body, c, .57, .32, .59, 0, .29, -.15);
+      for (let j = 0; j < 4; j++) part(body, c, .43 - j * .055, .22, .17, 0, .22, .16 + j * .145);
+      part(body, c, .47, .09, .26, 0, .14, .7);
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < 4; j++) legs.push(part(body, 0xcf8147, .35, .055, .063, side * .36, .13, -.35 + j * .14));
+        const antenna = part(body, 0xe0aa5f, .048, .048, .95, side * .27, .42, -.74);
+        antenna.rotation.y = side * -.25;
+        part(body, 0x201a18, .075, .075, .075, side * .17, .46, -.42);
+      }
+      group.add(body);
+      lobsters.push({body, legs, u: x + (i % 3 - 1) * 2.7, v: z + (Math.floor(i / 3) - 1) * 2.55});
+    }
+  }
+  scene.add(group);
+  return {group, lobsters};
+}
+const sanDiegoMild = (x, z) => Math.abs(x - 100000) < 1800 && z >= 25700 && z <= SD_OCEAN_BEACHES.at(-1).z + 100;
 const SALMON_STREAMS = [{x: 81840, z: 13012, en: 'Capilano River', ko: '카필라노강', al: ['salmon run']},
   {x: 82960, z: 13012, en: 'Seymour River', ko: '시모어강', al: ['seymour salmon run']}]
   .map(S => ({...S, k: S.en, hu: 22, hv: 108, entry: [10, 24], yaw: Math.PI / 2, pitch: -.2, col: salmonColumn}));
@@ -14855,11 +15193,12 @@ function makeStreamWildlife(stream) {
 }
 function updateCoastLife() {
   const t = serverNow() / 1000;
+  updateSanDiegoShore(t);
   const coast = dim === 'o' && Math.abs(P.x - SD_SHORE.x) < 100 && Math.abs(P.z - SD_SHORE.z) < 170;
   if (coast && !coastWildlife) coastWildlife = makeCoastWildlife();
   if (coastWildlife) coastWildlife.g.visible = coast;
   if (coast) coastWildlife.seaLions.forEach(({g, fins}, i) => {
-    const z = (i % 7 - 3) * 5 + (i < 7 ? -21 : 25), bank = -14 + Math.round(Math.sin(z / 39) * 6);
+    const z = (i % 7 - 3) * 5 + (i < 7 ? -21 : 25), bank = sanDiegoBank(z);
     const water = i % 3 === 0, phase = t * .9 + i;
     g.position.set(bank + (water ? -4 + Math.sin(phase) * 2.5 : 1.15 + i % 3 * 1.26),
       water ? -1.96 + Math.sin(phase * 2) * .21 : 1, z + Math.cos(phase) * (water ? 2.1 : .39));
@@ -15456,10 +15795,12 @@ function foreignAddr(z0) {
   { const fm = fmAddr() || fhAddr(); if (fm) return fm; }
   if (z0 === 'sea') return `  · 🌊 ${seaName(P.x)}`;
   const K = COUNTRY[z0], C = CITIES.find(C => C.c === z0 && Math.hypot(P.x - C.x, P.z - C.z) < C.R * 1.6), L = flmAt(P.x, P.z) || FLM.find(L => Math.hypot(P.x - L.x, P.z - L.z) < Math.max(L.hu, L.hv) + 40);
+  const baySpot = L === SD_BAY && SD_BAY_BEACHES.find(B => Math.hypot(P.x - B.x, P.z - B.z) < 17);
   const north = C?.region || (z0 === 'us' || z0 === 'ca' ? northRegionAt(P.x, P.z) : null);
-  const region = north ? ' · ' + north.name : '';
+  const sanDiegoShore = L === SD_BAY || SD_OCEAN_BEACHES.includes(L);
+  const region = north ? ' · ' + north.name : sanDiegoShore ? ' · California' : '';
   const wall = z0 === 'cn' && Math.abs(P.z - wallZ(P.x)) < 40 ? (lang === 'en' ? 'Great Wall' : '만리장성') : null, fuji = z0 === 'jp' && Math.hypot(P.x - FUJI.x, P.z - FUJI.z) < FUJI.r + 40 ? (lang === 'en' ? 'Mt Fuji' : '후지산') : z0 === 'ca' && skiNear(P.x, P.z, 40) ? (lang === 'en' ? 'Whistler ski resort' : '휘슬러 스키장') : null;
-  return `  · ${K.flag} ${lang === 'en' ? K.en : K.ko}${C ? ' ' + (lang === 'en' ? C.en : C.ko) : ''}${region}${L ? ' · ' + (lang === 'en' ? L.en : L.ko) : wall ? ' · ' + wall : fuji ? ' · ' + fuji : ''}`;
+  return `  · ${K.flag} ${lang === 'en' ? K.en : K.ko}${C ? ' ' + (lang === 'en' ? C.en : C.ko) : sanDiegoShore ? ' ' + (lang === 'en' ? 'San Diego' : '샌디에이고') : ''}${region}${L ? ' · ' + (lang === 'en' ? L.en : L.ko) + (baySpot ? ' · ' + (lang === 'en' ? baySpot.en : baySpot.ko) : '') : wall ? ' · ' + wall : fuji ? ' · ' + fuji : ''}`;
 }
 let wasZone = null;
 function updateZone() {
@@ -16007,10 +16348,11 @@ CMDS.tp = arg => {
   }
   if (is('zoo', '동물원')) return CMDS.zoo();
   if (is('safari', 'africa', '아프리카', '사파리', 'nairobi national park')) return go(-88000, NaN, 28800, '🦒 나이로비 국립공원', 'Nairobi National Park');
-  const L = FLM.find(L => is(L.ko, L.en, L.k, ...(L.al || [])));
+  const L = FLM.find(L => is(L.ko, L.en, L.k, ...(L.al || []))) ||
+    SD_DESTINATIONS.find(B => [B.en, B.ko, ...B.al].some(name => northName(name) === northName(arg || '')));
   if (L) {
     if (dim !== 'o') switchDim('o');
-    const [u, v] = L.entry || [0, L.hv + 12];
+    const [u, v] = L.entry || [0, L.hv === undefined ? 0 : L.hv + 12];
     const message = go(L.x + u, L.entryY ?? CITY_Y + 1, L.z + v, L.ko, L.en, L.yaw);
     if (L.pitch !== undefined) P.pitch = L.pitch;
     return message;
@@ -17274,6 +17616,7 @@ function loop(now) {
   updateOpera(dt);
   updateSports();
   updateCoastLife();
+  updateGrouse();
   updateFlyovers();
   updateWhistlerSkiers();
   updateChunks();
@@ -17299,6 +17642,7 @@ function loop(now) {
   if (hl !== headInLava) { headInLava = hl; tintEl.classList.toggle('lava', hl); tintEl.hidden = !hw && !hl; }
   updateTarget();
   updateSky();
+  updateVancouverVista();
   if (frame % 2 === 0) updateFriendMarks();
   for (const m of parts) {
     if (!m.visible) continue;
