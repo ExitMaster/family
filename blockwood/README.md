@@ -36,7 +36,7 @@ Version **15.5** introduced helicopters and the name **unimai block**.
 | Ender pearl | right click to teleport to where you look |
 | Sleep | right click a bed at night to skip to morning (also sets your respawn point) |
 | Pick block | `1`–`9` or mouse wheel |
-| Mute | `M` (or the Sound button in the pause menu) |
+| Mute or unmute | `/mute` in chat, or the Sound button in the pause menu |
 | Pause | `ESC` |
 | Phone / tablet | left stick moves, drag on the right to look, tap to break or place (switch with the Break / Place button), Jump and Fly buttons |
 

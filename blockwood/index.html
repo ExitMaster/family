@@ -378,7 +378,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Sleep</dt><dd>Right click a bed at night to skip to morning. It also sets where you respawn.</dd>
       <dt>Kill</dt><dd><kbd>K</kbd> instantly kills the animal or monster you look at (or the nearest one)</dd>
       <dt>Chat</dt><dd><kbd>T</kbd> or <kbd>Enter</kbd> to talk (to everyone in a multiplayer room). Commands: <kbd>/help</kbd>, <kbd>/find</kbd>, <kbd>/tp NAME</kbd> (go to a friend), <kbd>/day</kbd>, <kbd>/night</kbd>, <kbd>/seed</kbd>, <kbd>/spawn</kbd>, <kbd>/fly</kbd></dd>
-      <dt>Sound</dt><dd><kbd>M</kbd> mutes</dd>
+      <dt>Sound</dt><dd><code>/mute</code> toggles sound</dd>
       <dt>Pause</dt><dd><kbd>Esc</kbd></dd>
     </dl>
     <dl class="keys" id="keysTouch" hidden>
@@ -1981,7 +1981,6 @@ addEventListener('keydown', e => {
     if (driving.rig && e.code === 'KeyV' && !e.repeat) { rvAccess(); return; }
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { exitCar(); return; }
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-    if (e.code === 'KeyM' && !e.repeat) toggleSound();
     if (e.code === 'KeyC' && !e.repeat) toggleCarView();
     if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && !e.repeat) signalTurn(driving, e.code === 'BracketLeft' ? -1 : 1);
     if (e.code === 'KeyH') honk();
@@ -2001,21 +2000,18 @@ addEventListener('keydown', e => {
   if (coach) { if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); } return; }
   if (ski) {
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { leaveSki(); return; }
-    if (e.code === 'KeyM' && !e.repeat) toggleSound();
     if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); return; }
     keys[e.code] = true;
     return;
   }
   if (voyage) {
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { leaveVoyage(); return; }
-    if (e.code === 'KeyM' && !e.repeat) toggleSound();
     if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); return; }
     keys[e.code] = true;
     return;
   }
   if (ktxRide || fhRide) {
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { if (fhRide) leaveFH(); else leaveKTX(); return; }
-    if (e.code === 'KeyM' && !e.repeat) toggleSound();
     if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); return; }
     keys[e.code] = true;
     return;
@@ -2023,13 +2019,11 @@ addEventListener('keydown', e => {
   if (flight) {
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) toast(lang === 'en' ? 'The seatbelt sign is on: stay in your seat until we land' : '안전벨트 표시등이 켜져 있어요. 착륙할 때까지 앉아 계세요', 2000);
     if (e.code === 'KeyC' && !e.repeat) toggleAirView();
-    if (e.code === 'KeyM' && !e.repeat) toggleSound();
     if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); }
     return;
   }
   if (subRide || fRide) {
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { if (fRide) leaveFTrain(); else leaveTrain(); return; }
-    if (e.code === 'KeyM' && !e.repeat) toggleSound();
     if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); return; }
     keys[e.code] = true;
     return;
@@ -2040,7 +2034,6 @@ addEventListener('keydown', e => {
       if (passenger.heli) toggleAirView();
       else { seatView = 1 - seatView; toast(seatView ? 'Your seat' : 'Chase camera', 1200); }
     }
-    if (e.code === 'KeyM' && !e.repeat) toggleSound();
     if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); return; }
     return;
   }
@@ -2048,7 +2041,6 @@ addEventListener('keydown', e => {
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { exitPlane(); return; }
     if (e.code === 'KeyC' && !e.repeat) { toggleAirView(); return; }
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-    if (e.code === 'KeyM' && !e.repeat) toggleSound();
     if (e.code === 'KeyV' && !e.repeat && !riding.heli) autoLand();
     if (e.code === 'KeyN' && !e.repeat && riding.heli) nextHeliWaypoint();
     if (e.code === 'KeyF' && !e.repeat && riding.heli) tryHeliFire(riding);
@@ -2067,7 +2059,6 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.repeat) return;
   if (e.code === 'KeyF') toggleFly();
-  if (e.code === 'KeyM') toggleSound();
   if (e.code === 'KeyE' && !startOpera() && !startGrouseRide()) openInv();
   if (e.code === 'KeyK') killKey();
   if (e.code === 'KeyY' && tradeAsk) askYes();
@@ -4650,7 +4641,8 @@ function closeChat() { chatIn.hidden = true; chatLog.classList.remove('open'); c
 const myName = () => mp.on ? mp.name : (mpName.value.trim() || 'You').slice(0, 12);
 const CMDS = {
   version: () => `unimai block ${$('#gameVersion').textContent}`,
-  help: () => 'Admin commands: type /admin. Hold the knife and right-click a block to cut it open. Commands: /find  /tp NAME  /tp X Y Z  /tp CAR MODEL  /nav PLACE or X Z  /smart summon  /summon garage  /spawn  /set room spawn point  /trade NAME  /pvp on|off  /kick NAME  /kill  /life NAME  /clone  /unclone  /summon 10 NAME  /unsummon  /no more NAME  /mobs  /day  /night  /weather rain|storm|clear  /seed  /fly  /race  /hotel  /camp  /set home  /version  /clear',
+  mute: () => toggleSound(),
+  help: () => 'Admin commands: type /admin. Hold the knife and right-click a block to cut it open. Commands: /find  /tp NAME  /tp X Y Z  /tp CAR MODEL  /nav PLACE or X Z  /smart summon  /summon garage  /spawn  /set room spawn point  /trade NAME  /pvp on|off  /kick NAME  /kill  /life NAME  /clone  /unclone  /summon 10 NAME  /unsummon  /no more NAME  /mobs  /day  /night  /weather rain|storm|clear  /mute  /seed  /fly  /race  /hotel  /camp  /set home  /version  /clear',
   day: () => { setTod(.1); return 'The sun comes up'; },
   night: () => { setTod(.6); return 'Night falls… watch out for monsters'; },
   seed: () => 'World seed: ' + SEED,
