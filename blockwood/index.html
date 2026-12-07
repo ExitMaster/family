@@ -73,6 +73,9 @@ body{
 #toast.on{opacity:1;transition:none}
 #raceHud{position:fixed;z-index:3;left:50%;transform:translateX(-50%);top:48px;padding:6px 14px;border:1px solid #4cfde0;border-radius:7px;background:#071c24ec;color:#d9fff7;text-align:center;pointer-events:none;font:600 13px var(--display);white-space:nowrap}
 #raceHud[hidden]{display:none}
+#rvHint{position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:6px 12px;border-radius:6px;background:#142029eb;color:#fff;font:600 14px var(--display);pointer-events:none;white-space:nowrap;z-index:3}
+@media(pointer:coarse){#rvHint{bottom:calc(214px + env(safe-area-inset-bottom,0px))}}
+body.rvLiving #teslaHud,body.rvLiving #touch :is(#bCarView,#bMode,#bFly,#bJump,#bAssist){display:none}
 body.racing #teslaHud .view,body.racing #touch :is(#bBag,#bMode,#bFly,#bDown,#bJump){display:none}
 #raceClock{display:block;color:#69ffe2;font:700 21px ui-monospace,monospace;font-variant-numeric:tabular-nums}
 @media(max-width:620px){#raceHud{top:70px}}
@@ -105,6 +108,7 @@ body.racing #teslaHud .view,body.racing #touch :is(#bBag,#bMode,#bFly,#bDown,#bJ
 #tradeAsk[hidden]{display:none}
 .tlabel{margin:10px 0 4px}
 .tgrid{margin-bottom:4px}
+.trunk-grid{grid-template-columns:repeat(3,max-content);width:max-content}
 #recipes .tgrid .slot{--s:clamp(24px,3.9vw,38px)}
 #tradeGo{margin-top:6px}
 
@@ -127,7 +131,7 @@ body.racing #teslaHud .view,body.racing #touch :is(#bBag,#bMode,#bFly,#bDown,#bJ
 }
 .tb.on{background:rgba(98,162,57,.6);border-color:var(--grass)}
 #bJump{grid-column:2}
-#touch.heli #bBag,#touch.heli #bMode,#touch.heli #bFly{display:none}
+#touch.heli #bBag,#touch.heli #bMode,#touch.heli #bFly,#touch.heliPassenger :is(#joy,#bBag,#bMode,#bFly,#bDown,#bJump){display:none}
 @media (orientation:portrait) {
   #touch.heli #tbtns{grid-template-columns:repeat(2,54px);gap:8px}
   #touch.heli #tbtns .tb{width:54px;height:54px}
@@ -268,6 +272,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <div id="friendMarks" aria-hidden="true"></div>
 <input id="chatIn" type="text" maxlength="80" autocomplete="off" placeholder="Say something, or /help · Enter sends · Esc cancels" hidden>
 <div id="toast" role="status"></div>
+<div id="rvHint" hidden></div>
 <div id="raceHud" hidden><span id="raceHead"></span><b id="raceClock"></b></div>
 <div id="teslaHud" hidden><div class="view"><canvas id="parkCv"></canvas></div><div class="bar"><span id="hudGear"></span><span class="sp"><b id="hudSpeed">0</b> km/h</span><span class="bat"><i id="hudBatBar"></i></span><span id="hudBat"></span></div><div id="hudAp"></div></div>
 <div id="elevPick" hidden><b>Which floor?</b><span id="elevNow"></span><div id="elevBtns"></div><div class="row2"><input id="elevIn" type="text" maxlength="3" autocomplete="off" placeholder="Floor"><button id="elevClose" class="btn small" type="button">Close</button></div><small>Type a floor and press Enter (B1 is the car park), or click one</small></div>
@@ -284,6 +289,9 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
   <div id="joy" aria-label="Move stick"><div id="knob"></div></div>
   <div id="tbtns">
     <button class="tb" id="bExit" type="button" hidden>Exit</button>
+    <button class="tb" id="bAssist" type="button" hidden>Cruise</button>
+    <button class="tb" id="bRvCabin" type="button" hidden>Cabin</button>
+    <button class="tb" id="bRvUse" type="button" hidden>Use</button>
     <button class="tb" id="bCarView" type="button" hidden>View</button>
     <button class="tb" id="bLand" type="button" hidden>Land</button>
     <button class="tb" id="bAirView" type="button" hidden>View</button>
@@ -321,7 +329,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <div id="overlay">
   <div class="card" id="card">
     <h1>unimai block</h1>
-    <p class="lede" id="gameVersion">v17.0</p>
+    <p class="lede" id="gameVersion">v17.5</p>
     <p class="lede">An endless voxel world of hills, lakes and oak forests. Dig it up, build on it, fly over it. Your world saves in this browser.</p>
     <p id="timeUp" class="lede" hidden style="color:var(--gold);font-weight:600"></p>
     <button id="play" class="btn primary" type="button">Play</button>
@@ -338,6 +346,8 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Eat</dt><dd>Right click while holding food (Survival)</dd>
       <dt>Villagers</dt><dd>Right click a villager to trade for emeralds (Survival)</dd>
       <dt>Taxi</dt><dd><code>/taxi 강남역</code> (or school, mart, maple xi, X Z): a 택시 drives you there and you pay the meter</dd>
+      <dt>Motorhome</dt><dd>Right-click a friend’s motorhome to take one of three passenger seats. When parked, the driver presses <kbd>Ctrl</kbd>+<kbd>S</kbd> or taps Cabin. Walk up to the cooktop, refrigerator, storage, bunks, or tent kit and press <kbd>E</kbd> or tap Use. Right-click the rear hatch from outside to open the trunk.</dd>
+      <dt>Driver assist</dt><dd><kbd>U</kbd> toggles Tesla Autopilot or cruise control in other cars. With cruise control, you steer and braking cancels it. Use <code>/nav X Z</code> for Tesla routes on Korean town roads.</dd>
       <dt>Time trials</dt><dd><code>/race singapore</code> or <code>/race sydney</code>. Drive through the glowing gates and try for gold.</dd>
       <dt>Money</dt><dd><code>/money</code> shows your ₩. <code>/job</code> gives you a delivery, <code>/job taxi</code>, <code>/job bus</code>, <code>/job pilot</code> (at an airport), <code>/job police</code>, <code>/job fire</code>, <code>/job ktx</code> (or srt, itx, arex, subway: drive the train), <code>/buy</code> and <code>/sell</code> at a store, <code>/buy car tesla model y l</code>, <code>/pay NAME 5000</code></dd>
       <dt>KTX · SRT · ITX</dt><dd><code>/tp ktx 서울</code>, <code>/tp 수서</code> (SRT), <code>/tp 강릉</code>, <code>/tp itx 춘천</code>, <code>/tp 인천공항1터미널</code> (공항철도). 환승 gates on the platforms take you to the other lines at real transfer stations, wait on the platform and right-click the train. Each stretch is paid as it leaves; <kbd>Shift</kbd> gets off at a station</dd>
@@ -346,6 +356,9 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Island ferries</dt><dd>Go to Mukho Port (<code>/tp mukho port</code>) and type <code>/ferry ulleungdo</code> or <code>/ferry dokdo</code>.</dd>
       <dt>Airport</dt><dd><code>/tp incheon airport</code>, then <code>/flight jeju</code> (or 김포) buys a ticket and flies you there</dd>
       <dt>Subway</dt><dd>Take the stairs down from the street (or type <code>/subway</code>), wait on the platform and right-click the train to get on. <kbd>W</kbd>/<kbd>S</kbd> walk inside, <kbd>Shift</kbd> gets off at a station</dd>
+      <dt>Camping</dt><dd><code>/camp pine</code> and <code>/camp gumtree</code> take you to camp and park your motorhome if you’re driving it.</dd>
+      <dt>Appliances</dt><dd>Right-click the electric cooktop to cook raw food without coal. Right-click either door of a refrigerator to open it. The refrigerator needs two blocks of height.</dd>
+      <dt>Road tunnels</dt><dd><code>/tp hakone tunnel</code> or <code>/tp sydney tunnel</code>.</dd>
       <dt>Helicopter</dt><dd><kbd>Space</kbd>/<kbd>↓</kbd> climb and descend, <kbd>W</kbd>/<kbd>S</kbd> move forward and back, <kbd>←</kbd>/<kbd>→</kbd> turn, <kbd>C</kbd> opens the cockpit view, <kbd>N</kbd> changes the airport waypoint, and <kbd>F</kbd> fires the arcade rifles at monsters. <kbd>Shift</kbd> gets out.</dd>
       <dt>Airplane</dt><dd>Place it, right click to get in. <kbd>W</kbd>/<kbd>S</kbd> speed up and slow down, arrow keys steer (<kbd>↑</kbd> climb, <kbd>↓</kbd> dive, <kbd>←</kbd><kbd>→</kbd> turn), <kbd>C</kbd> changes the view, <kbd>V</kbd> autopilots to the nearest villager's house, <kbd>Shift</kbd> to get out</dd>
       <dt>Nether</dt><dd>Build an obsidian frame 4 wide and 5 tall, light it with flint and steel, and walk in. Piglins there trade for gold ingots.</dd>
@@ -805,6 +818,24 @@ one('road_yellow', 'Road line (yellow)', plainT([236, 190, 40], 12, [200, 160, 3
   const sign = tileOf(() => (x, y, r) => { for (const [ch, x0] of [['G', 1], ['A', 6], ['S', 11]]) { const row = L[ch][y - 4]; if (row && x >= x0 && x < x0 + 4 && row[x - x0] === '#') return [255, 255, 255]; } return J([200, 30, 36], r, 8); });
   nb('gas_sign', 'GAS sign', sign, sign, sign, 'light');
 }
+// Appliance ids follow the shaped blocks (31–54) and keep existing block ids stable.
+const COOKTOP = 55, FRIDGE = 56, FRIDGE_TOP = 57;
+{
+  const steel = tileOf(metalT([173, 184, 189]));
+  const hob = tileOf(() => (x, y) => {
+    const d = Math.hypot(x % 8 - 3.5, y % 8 - 3.5);
+    if (x === 0 || x === 15 || y === 0 || y === 15) return [100, 111, 120];
+    return d >= 2.2 && d < 3.1 ? [183, 71, 50] : [34, 41, 46];
+  });
+  const fridgeDoor = upper => tileOf(() => (x, y, r) => {
+    if (x === 0 || x === 15 || y === (upper ? 15 : 0)) return [79, 92, 101];
+    if (x >= 3 && x <= 4 && (upper ? y >= 8 && y <= 13 : y >= 2 && y <= 7)) return [67, 82, 92];
+    return J([184, 197, 204], r, 8);
+  });
+  def(COOKTOP, 'Electric cooktop', hob, steel, steel);
+  def(FRIDGE, 'Refrigerator', steel, steel, fridgeDoor(false));
+  def(FRIDGE_TOP, 'Refrigerator top', steel, steel, fridgeDoor(true));
+}
 const WAKPPU = [B2.wakppu_pink, B2.wakppu_mint, B2.wakppu_purple], ASMR_BLOCKS = [B2.butter_squishy, B2.asmr_keyboard, ...WAKPPU];
 const asmrKind = b => b === B2.butter_squishy ? 'butter' : b === B2.asmr_keyboard ? 'keys' : WAKPPU.includes(b) ? 'ball' : null;
 // keyboards go clack-thock, butter squishies squish slowly, 왁뿌볼s squelch and bloop
@@ -1106,8 +1137,8 @@ function genData(cx, cz) {
   if (ulleungdo) buildUlleungdo(ox, oz, put);
   buildMainlandFerryPier(ox, oz, put);
   const korea = zoneAt(ox + CS / 2, oz + CS / 2) === 'kr';
-  if (korea) { buildSeoulAttraction(d, ox, oz, SEOUL_ZOO); buildSeoulAttraction(d, ox, oz, SEOUL_HOTEL); }
-  if (!dokdo && !ulleungdo && !seoulAttractionNear(SEOUL_ZOO, ox + 8, oz + 8, 48) && !seoulAttractionNear(SEOUL_HOTEL, ox + 8, oz + 8, 48) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
+  if (korea) { buildSeoulAttraction(d, ox, oz, SEOUL_ZOO); buildSeoulAttraction(d, ox, oz, SEOUL_HOTEL); buildSeoulAttraction(d, ox, oz, RV_CAMPS[0], 0); }
+  if (!dokdo && !ulleungdo && !seoulAttractionNear(SEOUL_ZOO, ox + 8, oz + 8, 48) && !seoulAttractionNear(SEOUL_HOTEL, ox + 8, oz + 8, 48) && !seoulAttractionNear(RV_CAMPS[0], ox + 8, oz + 8, 48) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
   // Riverbanks, plazas and villages can clear blocks above street level. Lay the elevated deck after them.
   if (korea) buildHighways(cx, cz, d, put);
   const e = edits.get(ck(cx, cz));
@@ -1135,7 +1166,7 @@ function setBlock(x, y, z, b) {
   const cx = Math.floor(x / CS), cz = Math.floor(z / CS), lx = x - cx * CS, lz = z - cz * CS;
   const c = getChunk(cx, cz), i = idxOf(lx, y, lz), old = c.data[i];
   if (old === b) return false;
-  if (old === CHEST && !mp.applying) chestBroken(x, y, z);
+  if ((old === CHEST || old === FRIDGE) && !mp.applying) chestBroken(x, y, z);
   if (!mp.applying) signsLose(x, y, z, b);
   c.data[i] = b;
   if (LIGHT[old] || LIGHT[b]) {
@@ -1152,6 +1183,10 @@ function setBlock(x, y, z, b) {
   if (dx && dz) markDirty(cx + dx, cz + dz);
   saveDirty = true;
   if (mp.on && !mp.applying) mpSendEdit(x, y, z, b);
+  if (!mp.applying) {
+    if (old === FRIDGE && getBlock(x, y + 1, z) === FRIDGE_TOP) setBlock(x, y + 1, z, AIR);
+    if (old === FRIDGE_TOP && getBlock(x, y - 1, z) === FRIDGE) setBlock(x, y - 1, z, AIR);
+  }
   lavaPoke(x, y, z, old, b);
   if (dim === 'b' && b === AIR && x === 0 && y === OB_Y && z === 0 && !mp.applying) nextOneBlock();
   return true;
@@ -1490,6 +1525,10 @@ function updateTarget() {
 }
 function act(button) {
   noiseAt = performance.now();
+  if (rvLiving) {
+    if (!dead && (button === 2 || TOUCH)) useRvCabin();
+    return;
+  }
   if (dead || sleeping || riding || driving || passenger || subRide || flight || ktxRide || fhRide || voyage || ski || coach || signEditing) return;
   if (button === 2 && inv[sel] && inv[sel].id === BOW) { drawBow(); return; }
   if (button === 0 || button === 2) {
@@ -1497,6 +1536,7 @@ function act(button) {
     const sg = signHit(Math.min(5, far));
     if (sg) { if (button === 2) editSign(sg, signs.get(sg), false); else breakSign(sg); return; }
     if (button === 2 && (boardKTX() || boardTrain() || boardFTrain() || boardFH())) return;
+    if (button === 2 && openMotorhomeTrunk(far)) return;
     const car = carHit(Math.min(5, far));
     if (car) { if (button === 2) enterCar(car); else pickCar(car); return; }
     const ped = pedHit(Math.min(5, far));
@@ -1506,7 +1546,14 @@ function act(button) {
     const fcar = mp.on && carHit(Math.min(5, far), friendCarList());
     if (fcar) { if (button === 2) { if (fcar.parked) borrowCar(fcar); else takeSeat(fcar); } else toast(`That's ${ownerName(fcar.owner)}'s car. Right-click to ${fcar.parked ? 'drive' : 'ride in'} it`); return; }
     const pl = planeHit(Math.min(5, far));
-    if (pl) { if (button === 2) board(pl); else pickPlane(pl); return; }
+    if (pl) {
+      if (pl.owner) {
+        if (button === 2 || TOUCH) takeHeliSeat(pl);
+        else toast('Right-click to ride in your friend’s helicopter.');
+      } else if (button === 2) board(pl);
+      else pickPlane(pl);
+      return;
+    }
     const fr = mp.on && avatarHit(Math.min(5, far));
     if (fr) { const fp = avatars.get(fr).p; if (button === 2 && fp && fp.k) { const msg = giveLife(fr); showChat(null, msg); toast(msg); } else if (button === 2) startTrade(fr); else hitPlayer(fr); return; }
   }
@@ -1519,6 +1566,12 @@ function act(button) {
     if (m && RIDE[m.kind] && !holdingTreat()) { mountUp(m); return; }
     if (m && LAND.includes(m.kind)) { togglePet(m); return; }
     if (!m && gv && LAND.includes(gv.kind)) { toast(`That ${gv.kind} lives in a friend's game`); return; }
+  }
+  if (button === 2 && target?.b === COOKTOP) { openInv(ELECTRIC_COOKTOP); return; }
+  if (button === 2 && (target?.b === FRIDGE || target?.b === FRIDGE_TOP)) {
+    const {x, y, z, b} = target;
+    if (b === FRIDGE || getBlock(x, y - 1, z) === FRIDGE) openChestAtKey(chestKey(x, b === FRIDGE ? y : y - 1, z), 'Refrigerator');
+    return;
   }
   if (button === 2 && target && target.b === BED) { useBed(target.x, target.y, target.z); return; }
   if (button === 2 && target && target.b === CHEST && !(inv[sel] && inv[sel].id === KNIFE)) { openChest(target.x, target.y, target.z); return; }
@@ -1549,15 +1602,23 @@ function act(button) {
     if (s && s.id === ENDEYE) { useEye(); return; }
     if (!s || !isBlock(s.id)) return;
     const {px, py, pz} = target, b = s.id;
-    if (py < 0 || py >= H) return;
-    if (SOLID[b] && px + 1 > P.x - HW && px < P.x + HW && pz + 1 > P.z - HW && pz < P.z + HW && py + 1 > P.y && py < P.y + PHGT) return;
+    const height = b === FRIDGE ? 2 : 1;
+    if (py < 0 || py + height > H || b === FRIDGE_TOP) return;
+    if (b === FRIDGE && getBlock(px, py + 1, pz) !== AIR) { toast('The refrigerator needs two clear blocks.'); return; }
+    if (SOLID[b] && px + 1 > P.x - HW && px < P.x + HW && pz + 1 > P.z - HW && pz < P.z + HW && py + height > P.y && py < P.y + PHGT) return;
     if (b === TORCH && !SOLID[getBlock(px, py - 1, pz)]) { toast('Torches need a block under them'); return; }
-    if (setBlock(px, py, pz, b)) { blockSfx('place', b, px, py, pz); if (mode === 's') use1(sel); liquidsMeet(px, py, pz); }
+    if (setBlock(px, py, pz, b)) {
+      if (b === FRIDGE) setBlock(px, py + 1, pz, FRIDGE_TOP);
+      blockSfx('place', b, px, py, pz);
+      if (mode === 's') use1(sel);
+      liquidsMeet(px, py, pz);
+    }
   } else if (button === 1) {
     if (target.b === BEDROCK) return;
-    const at = inv.slice(0, 9).findIndex(t => t && t.id === target.b);
+    const pick = target.b === FRIDGE_TOP ? FRIDGE : target.b;
+    const at = inv.slice(0, 9).findIndex(t => t && t.id === pick);
     if (at >= 0) selectSlot(at);
-    else if (mode === 'c') { inv[sel] = {id: target.b, n: 1}; renderHotbar(); selectSlot(sel); saveDirty = true; }
+    else if (mode === 'c') { inv[sel] = {id: pick, n: 1}; renderHotbar(); selectSlot(sel); saveDirty = true; }
   }
 }
 
@@ -1673,7 +1734,7 @@ function clock() {
 }
 function updateInfo() {
   const f = Math.floor;
-  infoEl.textContent = `X ${f(P.x)}  Y ${f(P.y)}  Z ${f(P.z)}\n${mode === 's' ? 'Survival · ' : ''}${clock()}${addrLine()}${limitedName() ? `  · ${Math.ceil(limitLeft() / 60)} min left today` : ''}${godMode ? '  · god mode' : ''}${speedMul > 1 ? `  · speed ×${speedMul}` : ''}${jumpMul > 1 ? `  · jump ×${jumpMul}` : ''}${P.fly ? (flyLeft > 0 ? `  · flying (${Math.ceil(flyLeft)}s left)` : '  · flying') : ''}${mount ? `  · riding a ${kindName(mount.kind).toLowerCase()} (${TOUCH ? 'Exit button' : 'Shift'} to get off)` : ''}${passenger ? `  · riding in ${passenger.t ? 'a ' + passenger.t.c.m.name : ownerName(passenger.owner) + "'s " + (seatCar(passenger) || {m: {name: 'car'}}).m.name} (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${driving && autoPark ? '  · AUTOPARK' : ''}${driving ? `  · ${driving.borrow ? ownerName(driving.borrow.owner) + "'s " : ''}${driving.m.name} ${Math.round(Math.abs(driving.speed) * 3.6)} km/h (${lang === 'en' ? 'limit' : '제한'} ${speedLimitAt(driving.x, driving.y, driving.z)}) · battery ${Math.ceil(driving.bat ?? 100)}%${driving.speed < -.3 ? ' (reverse)' : ''} (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${riding ? `  · ${riding.heli ? "helicopter" : "airplane"} ${Math.round(Math.abs(riding.speed) * 3.6)} km/h (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${dim === 'n' ? '  · the Nether' : dim === 'e' ? '  · the End' : dim === 'w' ? `  · a world made of ${nameOf(dreamMat).toLowerCase()}` : dim === 'b' ? `  · OneBlock: ${obPhase(obN).n}, ${obN} broken` : dim === 'a' ? `  · ASMR mode${P.y > 3 ? ` · ${Math.floor(P.y - 2)} blocks up` : ''}` : Math.abs(P.x) > FAR / 4 && zoneAt(P.x, P.z) === 'kr' ? '  · other side of the world' : ''}${S.on ? '' : '  · muted'}${mp.on ? `  · room ${mp.room} (${avatars.size + 1})` : ''}${typeof won === 'number' ? walletLine() : ''}`;
+  infoEl.textContent = `X ${f(P.x)}  Y ${f(P.y)}  Z ${f(P.z)}\n${mode === 's' ? 'Survival · ' : ''}${clock()}${addrLine()}${limitedName() ? `  · ${Math.ceil(limitLeft() / 60)} min left today` : ''}${godMode ? '  · god mode' : ''}${speedMul > 1 ? `  · speed ×${speedMul}` : ''}${jumpMul > 1 ? `  · jump ×${jumpMul}` : ''}${P.fly ? (flyLeft > 0 ? `  · flying (${Math.ceil(flyLeft)}s left)` : '  · flying') : ''}${mount ? `  · riding a ${kindName(mount.kind).toLowerCase()} (${TOUCH ? 'Exit button' : 'Shift'} to get off)` : ''}${passenger?.heli ? `  · helicopter passenger (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : passenger ? `  · riding in ${passenger.t ? 'a ' + passenger.t.c.m.name : ownerName(passenger.owner) + "'s " + (seatCar(passenger) || {m: {name: 'car'}}).m.name} (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${driving && autoPark ? '  · AUTOPARK' : ''}${driving ? `  · ${driving.borrow ? ownerName(driving.borrow.owner) + "'s " : ''}${driving.m.name} ${Math.round(Math.abs(driving.speed) * 3.6)} km/h (${lang === 'en' ? 'limit' : '제한'} ${speedLimitAt(driving.x, driving.y, driving.z)}) · battery ${Math.ceil(driving.bat ?? 100)}%${driving.speed < -.3 ? ' (reverse)' : ''} (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${riding ? `  · ${riding.heli ? "helicopter" : "airplane"} ${Math.round(Math.abs(riding.speed) * 3.6)} km/h (${TOUCH ? 'Exit button' : 'Shift'} to get out)` : ''}${dim === 'n' ? '  · the Nether' : dim === 'e' ? '  · the End' : dim === 'w' ? `  · a world made of ${nameOf(dreamMat).toLowerCase()}` : dim === 'b' ? `  · OneBlock: ${obPhase(obN).n}, ${obN} broken` : dim === 'a' ? `  · ASMR mode${P.y > 3 ? ` · ${Math.floor(P.y - 2)} blocks up` : ''}` : Math.abs(P.x) > FAR / 4 && zoneAt(P.x, P.z) === 'kr' ? '  · other side of the world' : ''}${S.on ? '' : '  · muted'}${mp.on ? `  · room ${mp.room} (${avatars.size + 1})` : ''}${typeof won === 'number' ? walletLine() : ''}`;
 }
 
 /* ---------- save / load ---------- */
@@ -1712,7 +1773,7 @@ function applySave(s) {
   dreamPortals.clear();
   if (s && s.dreams && typeof s.dreams === 'object') for (const [k, v] of Object.entries(s.dreams)) if (Number.isInteger(v) && (v === -1 || isBlock(v))) dreamPortals.set(k, v);
   signs = new Map(s && s.signs && typeof s.signs === 'object' ? Object.entries(s.signs).map(([k, v]) => [k, okSign(v)]).filter(e => e[1]) : []); refreshSigns();
-  chests = new Map(s && s.chests && typeof s.chests === 'object' ? Object.entries(s.chests).map(([k, v]) => [k, unpackChest(v)]) : []);
+  chests = new Map(s && s.chests && typeof s.chests === 'object' ? Object.entries(s.chests).map(([k, v]) => [k, unpackChest(v, chestCapacity(k))]) : []);
   clonesWanted = s && s.clones > 0 ? Math.min(CLONE_MAX, s.clones | 0) : 0;
   petKinds = s && Array.isArray(s.pets) ? s.pets.filter(k => LAND.includes(k)).slice(0, PET_MAX) : [];
   edits.clear(); dim = 'o'; planeStash = {}; endState = freshEnd(); obN = 0;
@@ -1863,6 +1924,22 @@ addEventListener('keydown', e => {
   if (dead && !ghost) return;
   if (mount && e.code.startsWith('Shift') && !e.repeat) { dismount(); return; }
   if (driving) {
+    if (driving.rig && (e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
+      e.preventDefault();
+      if (!e.repeat) rvAccess();
+      return;
+    }
+    if (rvLiving) {
+      if (sleeping) return;
+      if (!e.repeat && e.code === 'KeyV') { rvAccess(); return; }
+      if (!e.repeat && e.code === 'KeyE') { useRvCabin(); return; }
+      if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { exitCar(); return; }
+      if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); return; }
+      if (e.code.startsWith('Arrow')) e.preventDefault();
+      keys[e.code] = true;
+      return;
+    }
+    if (driving.rig && e.code === 'KeyV' && !e.repeat) { rvAccess(); return; }
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { exitCar(); return; }
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if (e.code === 'KeyM' && !e.repeat) toggleSound();
@@ -1871,7 +1948,7 @@ addEventListener('keydown', e => {
     if (!e.repeat && PAINT_KEYS[e.code] !== undefined) paintCar(driving, PAINT_KEYS[e.code]);
     if (e.code === 'KeyG' && !e.repeat) startAutoPark();
     if (e.code === 'KeyO' && !e.repeat) toggleDoors(driving);
-    if (e.code === 'KeyU' && !e.repeat && !taxiRide) toggleAutopilot(driving);
+    if (e.code === 'KeyU' && !e.repeat && !taxiRide) toggleDriveAssist(driving);
     if (e.code === 'KeyN' && !e.repeat) lightShow(driving);
     if (e.code === 'KeyF' && !e.repeat) fart(driving);
     if (e.code === 'KeyK' && !e.repeat && driving.m.spacex) thrusters(driving);
@@ -1919,7 +1996,10 @@ addEventListener('keydown', e => {
   }
   if (passenger) {
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { leaveSeat(); return; }
-    if (e.code === 'KeyC' && !e.repeat) { seatView = 1 - seatView; toast(seatView ? 'Your seat' : 'Chase camera', 1200); }
+    if (e.code === 'KeyC' && !e.repeat) {
+      if (passenger.heli) toggleAirView();
+      else { seatView = 1 - seatView; toast(seatView ? 'Your seat' : 'Chase camera', 1200); }
+    }
     if (e.code === 'KeyM' && !e.repeat) toggleSound();
     if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); return; }
     return;
@@ -2413,7 +2493,7 @@ const SHAPES = [['curve', 'curved slope'], ['pillar', 'round pillar'], ['ball', 
 const SHAPE_MATS = [['stone', 'Stone', STONE], ['quartz', 'Quartz', B2.quartz], ['wood', 'Wooden', PLANKS], ['brick', 'Brick', BRICK], ['sandstone', 'Sandstone', B2.sandstone], ['slate', 'Slate', B2.slate]];
 { let id = 31;
   for (const [mk, mn, m] of SHAPE_MATS) SHAPES.forEach(([sk, sn], s) => { const t = BLOCKS[m].t; def(id, `${mn} ${sn}`, t[0], t[1], t[2]); B2[mk + '_' + sk] = id; SHAPE[id] = s + 1; SHAPE_MAT[id] = m; TRANSP[id] = 1; AOS[id] = 0; id++; }); }
-const PALETTE = [...BLOCKS.keys()].filter(i => BLOCKS[i] && !IS_FLOW[i] && !IS_LAVA[i]).concat(Object.keys(ITEMS).map(Number));
+const PALETTE = [...BLOCKS.keys()].filter(i => BLOCKS[i] && i !== FRIDGE_TOP && !IS_FLOW[i] && !IS_LAVA[i]).concat(Object.keys(ITEMS).map(Number));
 function outline(c) {
   const g = c.getContext('2d'), im = g.getImageData(0, 0, 16, 16), d = im.data, a = i => d[i * 4 + 3];
   const add = [];
@@ -2558,9 +2638,9 @@ function renderInv() {
   const grid = $('#invGrid'), hot = $('#invHot'), rec = $('#recipes'), surv = mode === 's';
   grid.textContent = ''; hot.textContent = ''; rec.textContent = '';
   $('#invTitle').textContent = curTrades ? curTrades.name : surv ? 'Backpack' : 'All blocks and items';
-  $('#craft h3').textContent = curTrades ? 'Trades' : 'Crafting';
-  $('#craft').hidden = !surv;
-  $('#invHint').textContent = curTrades ? 'Pick a trade. Villagers pay emeralds for food and supplies, and sell tools, food and beds.' : surv
+  $('#craft h3').textContent = curTrades?.kitchen ? 'Cook' : curTrades ? 'Trades' : 'Crafting';
+  $('#craft').hidden = !surv && !curTrades?.kitchen;
+  $('#invHint').textContent = curTrades?.kitchen ? 'Choose a recipe. The electric cooktop uses raw food from your backpack.' : curTrades ? 'Pick a trade. Villagers pay emeralds for food and supplies, and sell tools, food and beds.' : surv
     ? 'Click to pick up and put down · right-click takes half · shift-click moves between hotbar and backpack. Start by punching a tree for logs.'
     : 'Click anything to put it in the selected hotbar slot. Click a hotbar slot below to choose it.';
   if (surv) for (let i = 9; i < INV; i++) grid.append(mkSlot(i));
@@ -2570,7 +2650,7 @@ function renderInv() {
     grid.append(b);
   }
   for (let i = 0; i < 9; i++) hot.append(mkSlot(i));
-  if (surv) {
+  if (surv || curTrades?.kitchen) {
     const list = (curTrades ? curTrades.list : RECIPES).map(r => [r, r[2].every(([id, k]) => countOf(id) >= k)]).sort((a, b) => b[1] - a[1]);
     for (const [[out, n, ing], ok] of list) {
       const b = document.createElement('button');
@@ -2940,9 +3020,12 @@ function useBed(x, y, z) {
 }
 function sleepInBed(x, y, z, onWake) {
   if (mobs.some(m => KINDS[m.kind].hostile && Math.hypot(m.x - x, m.y - y, m.z - z) < 10)) { toast("You can't sleep now, monsters are nearby", 2600); return; }
+  P.x = x + .5; P.z = z + .5; P.y = y + BEDH; P.vx = P.vy = P.vz = 0;
+  restThroughNight(onWake);
+}
+function restThroughNight(onWake) {
   sleeping = true; mine.on = false; held = null;
   for (const k in keys) keys[k] = false;
-  P.x = x + .5; P.z = z + .5; P.y = y + BEDH; P.vx = P.vy = P.vz = 0;
   sleepEl.classList.add('on');
   [392, 330, 262].forEach((f, i) => tone(f, f * .99, .7, .12, 'sine', null, i * .55));
   setTimeout(() => {
@@ -3186,7 +3269,8 @@ function rayBox(mn, mx, maxD) {
 }
 function planeHit(maxD) {
   let best = null, bt = maxD;
-  for (const pl of planes) {
+  const visible = mp.on ? [...planes, ...[...avatars.values()].map(a => a.heli).filter(Boolean)] : planes;
+  for (const pl of visible) {
     const t = rayBox([pl.x - 1.6, pl.y, pl.z - 1.6], [pl.x + 1.6, pl.y + (pl.heli ? 2.4 : 1.6), pl.z + 1.6], bt);
     if (t >= 0 && t < bt) { bt = t; best = pl; }
   }
@@ -3205,7 +3289,11 @@ function board(pl) {
   riding = pl; pl.forwardView = false; P.fly = false; P.yaw = pl.yaw; P.pitch = -.1;
   mine.on = false; held = null;
   $('#bExit').hidden = $('#bAirView').hidden = false; $('#bLand').hidden = !!pl.heli;
-  if (pl.heli) boardHelicopter(pl);
+  if (pl.heli) {
+    pl.flightId = Math.floor(performance.now() * 1000) + Date.now() * 1000; pl.crew = HELI_SEATS.map(() => '');
+    if (mp.on) mp.sendT = 0;
+    boardHelicopter(pl);
+  }
   else toast(TOUCH ? 'Push the stick up to speed up, look up to take off' : 'W/S speed · Arrows steer · C view · V lands at a village house · Shift gets out', 4500);
   engineOn();
 }
@@ -3216,6 +3304,7 @@ function exitPlane() {
   if (pl.heli) {
     pl.speed = pl.pitch = pl.vy = 0;
     pl.tablet.material = heliTabletOff;
+    if (mp.on) mp.sendT = 0;
     heliTouch(false);
   }
   P.x = pl.x + Math.cos(pl.yaw) * 2.8; P.z = pl.z - Math.sin(pl.yaw) * 2.8; P.y = pl.y + .1;
@@ -3259,13 +3348,19 @@ heliNavCanvas.width = 512; heliNavCanvas.height = 288;
 const heliNavCtx = heliNavCanvas.getContext('2d'), heliNavTexture = new THREE.CanvasTexture(heliNavCanvas);
 const heliTabletOn = new THREE.MeshBasicMaterial({map: heliNavTexture, toneMapped: false});
 const heliScreen = new THREE.PlaneGeometry(1.12, .63);
-function addHelicopter(x, y, z, yaw) {
+const HELI_SEATS = [-.46, .46], HELI_SEAT_Z = .86;
+function addHelicopter(x, y, z, yaw, remote = false) {
   const g = new THREE.Group(), amber = 0xf3a739, gray = 0x263845, dark = 0x192630;
   const box = (c, w, h, d, px, py, pz) => part(g, c, w, h, d, px, py, pz);
   box(amber, 1.94, .47, 3.48, 0, .65, .08);
   box(amber, 1.65, .40, .74, 0, .76, -1.87);
   box(gray, 1.92, .17, 2.62, 0, 2.18, .14);
-  box(amber, 1.94, 1.35, 1.22, 0, 1.27, .92);
+  box(amber, 1.94, .3, 1.22, 0, .99, .92);
+  box(amber, 1.93, 1.19, .12, 0, 1.51, 1.47);
+  for (const x of HELI_SEATS) {
+    box(dark, .65, .16, .47, x, 1.14, HELI_SEAT_Z);
+    box(dark, .65, .64, .11, x, 1.4, 1.1);
+  }
   box(gray, 1.93, .21, .41, 0, 1.14, -1.51);
   const glass = box(gray, 1.72, .87, .045, 0, 1.67, -1.52);
   glass.material = heliWindow; glass.rotation.x = -.24;
@@ -3274,6 +3369,8 @@ function addHelicopter(x, y, z, yaw) {
     box(gray, .1, 1.07, .11, px, 1.65, -1.45).rotation.x = -.24;
     box(gray, .10, 1.11, .11, px, 1.60, -.25);
     box(gray, .08, .84, 1.25, px, 1.63, -.86).material = heliWindow;
+    box(gray, .075, .90, 1.60, px, 1.61, .63).material = heliWindow;
+    box(gray, .10, 1.14, .10, px, 1.56, 1.35);
     box(dark, .14, .18, 3.64, side * 1.13, .11, .10);
     for (const pz of [-.94, .97]) box(gray, .09, .46, .13, side * 1.06, .37, pz).rotation.z = side * .18;
     box(dark, .27, .24, .73, side * 1.23, .81, -1.08);
@@ -3296,7 +3393,8 @@ function addHelicopter(x, y, z, yaw) {
   tablet.position.set(0, 1.30, -1.16); tablet.rotation.x = tabletMount.rotation.x = -.24;
   g.add(prop, tail, tablet); g.rotation.order = 'YXZ'; scene.add(g);
   const pl = {g, prop, tail, tablet, x, y, z, yaw, pitch: 0, roll: 0, speed: 0, vy: 0, heli: true};
-  planes.push(pl); syncPlane(pl);
+  if (!remote) planes.push(pl);
+  syncPlane(pl);
   return pl;
 }
 function heliTouch(active) {
@@ -3546,6 +3644,16 @@ function updatePlanes(dt) {
   }
 }
 function toggleAirView() {
+  if (passenger?.heli) {
+    seatView = 1 - seatView;
+    if (seatView) {
+      const pl = passengerHelicopter(passenger);
+      if (pl && passenger.seat >= 0) P.yaw = pl.yaw - Math.sign(HELI_SEATS[passenger.seat]) * .35;
+      P.pitch = -.12;
+    }
+    toast(seatView ? 'Cabin view' : 'Trailing view', 1200);
+    return;
+  }
   const plane = flight || riding;
   if (!plane) return;
   plane.forwardView = !plane.forwardView;
@@ -3565,6 +3673,10 @@ function planeCam() {
     cam.position.set(pl.x + hx * nose, Math.max(pl.y + 1, pl.y + 1.5 + Math.sin(pl.pitch) * nose), pl.z + hz * nose);
     return;
   }
+  planeChaseCam(pl);
+}
+function planeChaseCam(pl) {
+  const hx = -Math.sin(pl.yaw), hz = -Math.cos(pl.yaw);
   const back = pl.maxSpeed ? 19 : pl.job ? 14 : 9, side = pl.job ? 4 : 2;
   cam.position.set(pl.x - hx * back - hz * side, pl.y + (pl.maxSpeed ? 8 : pl.job ? 6 : 4), pl.z - hz * back + hx * side);
   cam.lookAt(pl.x + hx * 3, pl.y + 1, pl.z + hz * 3);
@@ -4389,7 +4501,7 @@ function mpLeave() {
   quiet(fb.remove(R('/players/' + mp.uid))); quiet(fb.remove(R('/mobs/' + mp.uid))); quiet(fb.remove(R('/cars/' + mp.uid)));
   clearFriendCars(); mp.carSig = ''; quiet(fb.remove(R('/traffic/' + mp.uid))); clearRemoteTraffic(); quiet(fb.remove(R('/peds/' + mp.uid))); clearRemotePeds(); mp.spawn = null;
   mp.on = false; mp.sky = null; mp.owner = null; clearGhosts();
-  for (const a of avatars.values()) { scene.remove(a.g); if (a.car) scene.remove(a.car.g); }
+  for (const a of avatars.values()) { scene.remove(a.g); if (a.car) scene.remove(a.car.g); clearFriendHeli(a); }
   avatars.clear(); marksEl.textContent = ''; mpFriends.textContent = '';
   resetWorld(); clearMobs(); applySave(loadSaved()); // back to your own world, exactly as you left it
   mpJoin.textContent = 'Join'; mpRoom.disabled = mpName.disabled = false;
@@ -4401,7 +4513,7 @@ mpJoin.addEventListener('click', () => mp.on ? mpLeave() : mpJoinRoom());
 for (const el of [mpName, mpRoom]) el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') mpJoin.click(); });
 
 function hashStr(t) { let h = 0; for (const ch of t || '') h = Math.imul(h, 31) + ch.codePointAt(0) | 0; return h; }
-const mpMe = () => ({tx: job && job.kind === 'taxi' && driving ? (job.real ? 2 : 1) : 0, n: mp.name, c: mp.color, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(2), pitch: +P.pitch.toFixed(2), d: here(), s: mode === 's' && !dead ? 1 : 0, v: pvp ? 1 : 0, k: dead ? (ghost ? 2 : 1) : 0, r: mount ? +rideOff().toFixed(2) : 0, cb: driving && driving.borrow ? driving.borrow.owner : 0, cv: driving ? [driving.color, +driving.yaw.toFixed(2), +driving.steer.toFixed(2), +driving.speed.toFixed(1), driving.brake ? 1 : 0, +driving.y.toFixed(2), driving.id, driving.mi, doorMask(driving), driving.lightsOff ? 1 : 0] : 0, rc: passenger && !passenger.t ? [passenger.owner, passenger.id, passenger.seat] : 0, t: mp.fb.serverTimestamp()});
+const mpMe = () => ({tx: job && job.kind === 'taxi' && driving ? (job.real ? 2 : 1) : 0, n: mp.name, c: mp.color, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(2), pitch: +P.pitch.toFixed(2), d: here(), s: mode === 's' && !dead ? 1 : 0, v: pvp ? 1 : 0, k: dead ? (ghost ? 2 : 1) : 0, r: mount ? +rideOff().toFixed(2) : 0, cb: driving && driving.borrow ? driving.borrow.owner : 0, cv: driving ? [driving.color, +driving.yaw.toFixed(2), +driving.steer.toFixed(2), +driving.speed.toFixed(1), driving.brake ? 1 : 0, +driving.y.toFixed(2), driving.id, driving.mi, doorMask(driving), driving.lightsOff ? 1 : 0, ...(driving.rig ? [driving.x, driving.z, ...driving.bends, rvLiving ? 1 : 0] : [])] : 0, rc: passenger && !passenger.t && !passenger.heli ? [passenger.owner, passenger.id, passenger.seat] : 0, hv: pilotHelicopter(), rh: passenger?.heli ? [passenger.owner, passenger.id] : 0, t: mp.fb.serverTimestamp()});
 // every block change in a shared world goes to the room (called from setBlock)
 function mpSendEdit(x, y, z, b) { quiet(mp.fb.set(R(`/edits/${here()}_${x}_${y}_${z}`), b)); }
 function mpApplyEdit(key, v) {
@@ -4424,7 +4536,7 @@ function mpPlayers(all) {
     if (!a) { a = buildAvatar(String(p.n || '?').slice(0, 12), SHIRTS.includes(p.c) ? p.c : SHIRTS[0]); a.uid = id; a.x = p.x; a.y = p.y; a.z = p.z; a.yaw = p.yaw || 0; avatars.set(id, a); if (Date.now() - mp.joinedAt > 3000) toast(`${p.n} joined`); }
     a.p = p; a.seen = Date.now();
   }
-  for (const [id, a] of avatars) if (!all[id]) { carBack(id, a); scene.remove(a.g); if (a.car) scene.remove(a.car.g); avatars.delete(id); toast(`${a.name} left`); }
+  for (const [id, a] of avatars) if (!all[id]) { carBack(id, a); scene.remove(a.g); if (a.car) scene.remove(a.car.g); clearFriendHeli(a); avatars.delete(id); toast(`${a.name} left`); }
   mpStatus.textContent = `Room ${mp.room} · ${names.length} playing: ${names.join(', ')}`;
   renderFriendButtons();
 }
@@ -4438,16 +4550,17 @@ function buildAvatar(name, col) {
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), depthTest: false}));
   tag.material.fog = false; tag.scale.set(2, .5, 1); tag.position.y = 2.05; tag.renderOrder = 5; g.add(tag);
   scene.add(g);
-  return {g, head, arms, legs, name, x: 0, y: 0, z: 0, yaw: 0, ph: 0, p: null, seen: 0};
+  return {g, head, arms, legs, tag, name, x: 0, y: 0, z: 0, yaw: 0, ph: 0, p: null, seen: 0};
 }
 function mpTick(dt) {
   if (!mp.on) return;
   updateGhosts(dt);
   for (const f of friendParked.values()) for (const c of f.list) c.g.visible = f.d === here() && !(driving && driving.borrow && driving.id === c.id);
   if ((mp.mobT -= dt) <= 0) { mp.mobT = .25; mpPublishMobs(); }
+  for (const a of avatars.values()) updateFriendHeli(a, dt);
   for (const a of avatars.values()) {
     const p = a.p, vis = !!p && p.d === here() && Date.now() - a.seen < 60000;
-    a.g.visible = vis;
+    a.g.visible = vis; a.tag.visible = true;
     if (a.car) a.car.g.visible = vis;
     if (a.car && p && p.tx && !a.car.taxiSign) { a.car.taxiSign = true; taxiSign(a.car); }
     if (!vis) continue;
@@ -4461,15 +4574,19 @@ function mpTick(dt) {
     a.g.position.set(a.x, a.y, a.z); a.g.rotation.y = a.yaw;
     avatarState(a, p.k || 0);
     friendCar(a, p, dt);
-    if (a.car || seatFriend(a, p)) continue;
+    if (a.car || seatFriendInHeli(a) || seatFriend(a, p)) continue;
     if (p.r > 0) { a.g.position.y += p.r - .55; a.legs[0].rotation.set(-1.2, 0, .3); a.legs[1].rotation.set(-1.2, 0, -.3); }
     else { a.legs[0].rotation.z = a.legs[1].rotation.z = 0; }
   }
   if ((mp.sendT -= dt) > 0) return;
   mp.sendT = .15;
-  const me = mpMe(), sig = [me.x, me.y, me.z, me.yaw, me.pitch, me.d, me.s, me.v, me.k, me.r, me.cv, me.rc].join();
+  const me = mpMe(), sig = [me.x, me.y, me.z, me.yaw, me.pitch, me.d, me.s, me.v, me.k, me.r, me.cv, me.rc, me.hv, me.rh].join();
   mpPublishCars();
-  if (sig !== mp.last) { mp.last = sig; quiet(mp.fb.update(R('/players/' + mp.uid), me)); }
+  const heartbeat = (me.hv || me.rh) && Date.now() - (mp.heliPing || 0) > 4000;
+  if (sig !== mp.last || heartbeat) {
+    mp.last = sig; mp.heliPing = Date.now();
+    quiet(mp.fb.update(R('/players/' + mp.uid), me));
+  }
 }
 /* ---------- chat ---------- */
 // T, Enter or / opens it. In a multiplayer room messages go to everyone; on your own they just show here.
@@ -4492,7 +4609,7 @@ function closeChat() { chatIn.hidden = true; chatLog.classList.remove('open'); c
 const myName = () => mp.on ? mp.name : (mpName.value.trim() || 'You').slice(0, 12);
 const CMDS = {
   version: () => `unimai block ${$('#gameVersion').textContent}`,
-  help: () => 'Admin commands: type /admin. Hold the knife and right-click a block to cut it open. Commands: /find  /tp NAME  /tp X Y Z  /tp CAR MODEL  /nav PLACE or X Z  /smart summon  /summon garage  /spawn  /set room spawn point  /trade NAME  /pvp on|off  /kick NAME  /kill  /life NAME  /clone  /unclone  /summon 10 NAME  /unsummon  /no more NAME  /mobs  /day  /night  /weather rain|storm|clear  /seed  /fly  /race  /hotel  /set home  /version  /clear',
+  help: () => 'Admin commands: type /admin. Hold the knife and right-click a block to cut it open. Commands: /find  /tp NAME  /tp X Y Z  /tp CAR MODEL  /nav PLACE or X Z  /smart summon  /summon garage  /spawn  /set room spawn point  /trade NAME  /pvp on|off  /kick NAME  /kill  /life NAME  /clone  /unclone  /summon 10 NAME  /unsummon  /no more NAME  /mobs  /day  /night  /weather rain|storm|clear  /seed  /fly  /race  /hotel  /camp  /set home  /version  /clear',
   day: () => { setTod(.1); return 'The sun comes up'; },
   night: () => { setTod(.6); return 'Night falls… watch out for monsters'; },
   seed: () => 'World seed: ' + SEED,
@@ -4673,7 +4790,7 @@ function updateFriendMarks() {
     let el = marksEl.querySelector(`[data-id="${CSS.escape(id)}"]`);
     if (!el) { el = document.createElement('div'); el.className = 'fmark'; el.dataset.id = id; el.innerHTML = '<span class="arr">▲</span><span class="lab"></span>'; marksEl.append(el); }
     const p = a.p;
-    if (!p || p.d !== here()) { el.hidden = true; continue; }
+    if (!p || p.d !== here() || !a.tag.visible) { el.hidden = true; continue; }
     const d = Math.hypot(p.x - P.x, p.y - P.y, p.z - P.z);
     fv.set(a.x, a.y + 2.7, a.z).applyMatrix4(cam.matrixWorldInverse); // camera space: x right, y up, in front means z < 0
     const lx = fv.x, ly = fv.y, ahead = fv.z < -.1;
@@ -5643,14 +5760,20 @@ CMDS.unsummon = a => {
 // chest to take them out (in Creative, clicking any block puts 64 of it in). Breaking a chest gives you what was inside.
 // Chests are saved with your world; in a multiplayer room they live at rooms/{CODE}/blockwood/chests, shared by everyone.
 const CHEST_N = 54;
+const chestCapacity = key => key.startsWith('rv_trunk_') ? 6 : CHEST_N;
 let chests = new Map(), chestF = null;
 HARD[CHEST] = 1.5; MAT[CHEST] = 'wood';
-RECIPES.push([CHEST, 1, [[PLANKS, 8]]]);
+RECIPES.push([CHEST, 1, [[PLANKS, 8]]],
+  [COOKTOP, 1, [[IRONI, 4], [GLASS, 1]]], [FRIDGE, 1, [[IRONI, 8], [CHEST, 1]]]);
+DROP[FRIDGE_TOP] = FRIDGE;
+const ELECTRIC_COOKTOP = {name: 'Electric cooktop', kitchen: true, list: [
+  [CPORK, 1, [[PORK, 1]]], [STEAK, 1, [[BEEF, 1]]], [CCHICK, 1, [[RCHICK, 1]]], [CFISH, 1, [[RFISH, 1]]]
+]};
 const chestKey = (x, y, z) => `${here()}_${x}_${y}_${z}`;
 const packChest = a => a.some(Boolean) ? a.map(s => s ? [s.id, s.n] : 0) : null;
-function unpackChest(a) {
-  const out = Array(CHEST_N).fill(null);
-  (Array.isArray(a) ? a : a ? Object.values(a) : []).slice(0, CHEST_N).forEach((s, i) => { if (Array.isArray(s) && validId(s[0])) out[i] = {id: s[0], n: Math.max(1, Math.min(1e5, s[1] | 0))}; });
+function unpackChest(a, capacity = CHEST_N) {
+  const out = Array(capacity).fill(null);
+  (Array.isArray(a) ? a : a ? Object.values(a) : []).slice(0, capacity).forEach((s, i) => { if (Array.isArray(s) && validId(s[0])) out[i] = {id: s[0], n: Math.max(1, Math.min(1e5, s[1] | 0))}; });
   return out;
 }
 function storeChest() { // the open chest changed
@@ -5661,10 +5784,10 @@ function storeChest() { // the open chest changed
   renderInv(); renderHotbar();
   tone(600, 700, .04, .06, 'sine');
 }
-function openChest(x, y, z) {
+function openChest(x, y, z) { openChestAtKey(chestKey(x, y, z)); }
+function openChestAtKey(key, name = 'Chest') {
   if (invOpen) return;
-  const key = chestKey(x, y, z);
-  chestF = {key, items: (chests.get(key) || Array(CHEST_N).fill(null)).slice()};
+  chestF = {key, name, items: (chests.get(key) || Array(chestCapacity(key)).fill(null)).slice()};
   openInv();
   if (!invOpen) { chestF = null; return; }
   noise(.25, 'lowpass', 500, 2, .35); tone(180, 140, .2, .12, 'triangle');
@@ -5672,8 +5795,8 @@ function openChest(x, y, z) {
 function closeChest() { chestF = null; noise(.15, 'lowpass', 400, 2, .3); }
 function addToChest(id, n) {
   const a = chestF.items;
-  for (let i = 0; i < CHEST_N && n > 0; i++) { const s = a[i]; if (s && s.id === id && s.n < maxOf(id)) { const k = Math.min(n, maxOf(id) - s.n); s.n += k; n -= k; } }
-  for (let i = 0; i < CHEST_N && n > 0; i++) if (!a[i]) { const k = Math.min(n, maxOf(id)); a[i] = {id, n: k}; n -= k; }
+  for (let i = 0; i < a.length && n > 0; i++) { const s = a[i]; if (s && s.id === id && s.n < maxOf(id)) { const k = Math.min(n, maxOf(id) - s.n); s.n += k; n -= k; } }
+  for (let i = 0; i < a.length && n > 0; i++) if (!a[i]) { const k = Math.min(n, maxOf(id)); a[i] = {id, n: k}; n -= k; }
   return n;
 }
 function toChest(i) { // a backpack slot clicked while the chest is open
@@ -5696,12 +5819,13 @@ function fromChest(j) {
 }
 function renderChest() {
   const rec = $('#recipes');
-  $('#invTitle').textContent = 'Chest';
+  $('#invTitle').textContent = chestF.name;
   $('#craft h3').textContent = 'In the chest';
   $('#craft').hidden = false; rec.textContent = '';
   $('#invHint').textContent = (mode === 's' ? 'Click things in your backpack to put them in the chest' : 'Click any block to put 64 of it in the chest') +
     '. Click things in the chest to take them out.';
   const g = document.createElement('div'); g.className = 'grid tgrid';
+  if (chestF.items.length === 6) g.classList.add('trunk-grid');
   chestF.items.forEach((e, j) => {
     const b = mkBtn(e && e.id, e ? e.n : 0);
     if (e && e.n === 1) { const c = document.createElement('span'); c.className = 'cnt'; c.textContent = '1'; b.append(c); }
@@ -5723,8 +5847,8 @@ function chestBroken(x, y, z) {
   toast(lost ? 'Your backpack is full: some things from the chest were lost' : 'You picked up everything in the chest', 2200);
 }
 function mpChests(all) {
-  chests = new Map(Object.entries(all || {}).filter(([k]) => /^([oneba]|w\d{1,3})_-?\d+_\d+_-?\d+$/.test(k)).map(([k, v]) => [k, unpackChest(v)]));
-  if (chestF) { chestF.items = (chests.get(chestF.key) || Array(CHEST_N).fill(null)).slice(); if (invOpen) renderInv(); }
+  chests = new Map(Object.entries(all || {}).filter(([k]) => /^(?:rv_(?:(?:fridge|trunk)_)?\d+|([oneba]|w\d{1,3})_-?\d+_\d+_-?\d+)$/.test(k)).map(([k, v]) => [k, unpackChest(v, chestCapacity(k))]));
+  if (chestF) { chestF.items = (chests.get(chestF.key) || Array(chestCapacity(chestF.key)).fill(null)).slice(); if (invOpen) renderInv(); }
 }
 
 /* ---------- the secret life of animals ---------- */
@@ -6921,6 +7045,10 @@ const CAR_COLORS = [['Pearl White', 0xf3f3f1], ['Stealth Grey', 0x4a4e55], ['Qui
 // top: the painted outline from the bottom of the front bumper round to the bottom of the back (,1 = a sharp corner)
 const H_ = (pts, k = 1, ky = 1) => pts.map(p => [p[0] * k, p[1] * ky, p[2]]);
 const sedanTop = L => [[-L / 2 + .06, .3, 1], [-L / 2 + .02, .5], [-L / 2 + .07, .68], [-L / 2 + .55, .79], [-.95, .9, 1], [1.45, .97], [L / 2 - .24, .97], [L / 2 - .05, .86], [L / 2, .5], [L / 2 - .05, .3, 1]];
+// The motorhome is 2.12 Tesla Semis long across three articulated sections.
+const RV_SCALE = 2.12 / 3, RV_LENGTH = 6.6 * RV_SCALE;
+const rvZ = z => z * RV_SCALE;
+const RV_REAR_SEATS = [2, 3.95];
 const MODELS = [
   {key: 'yl', name: 'Tesla Model Y L', item: CAR, L: 4.98, W: 1.88, r: .37, axles: [-1.52, 1.52], badge: 'T', fy: .74, ry: .99,
     top: [[-2.44, .3, 1], [-2.5, .52], [-2.52, .74], [-2.36, .8], [-1.7, .9], [-.95, 1.03, 1], [1.9, 1.1], [2.36, 1.08], [2.52, .8], [2.5, .55], [2.44, .3, 1]],
@@ -7263,15 +7391,15 @@ const MODELS = [
   {key: 'citybus', name: 'Seoul City Bus', item: 325, L: 11.0, W: 2.5, r: .5, axles: [-3.4, 2.7], yb: .45, badge: '', fy: 1.0, ry: 1.1, vmax: 25, big: true, city: true, color: 17,
     top: [[-5.5, .45, 1], [-5.54, 3.1, 1], [5.48, 3.1, 1], [5.5, .45, 1]], glass: null, cabin: null, floor: .7, eye: 2.1, doors: [[-5.1, -4.1], [.1, 1.2]], doorY: [.5, 2.7],
     seats: [[-.6, -4.5], [.55, -3.2], [-.55, -2.0], [.55, -2.0], [-.55, -.8], [.55, -.8], [-.55, 2.2], [.55, 2.2], [-.55, 3.4], [.55, 3.4], [-.55, 4.5], [.55, 4.5]]},
-  {key: 'motorhome', name: 'Tesla Motorhome', item: 327, L: 19.8, W: 2.4, r: .49, axles: [-6.65, -.2, 3.85, 6.1],
+  {key: 'motorhome', name: 'Tesla Motorhome', item: 327, L: 3 * RV_LENGTH, W: 2.4, r: .49, axles: [-6.65, -.2, 3.85, 6.1].map(rvZ),
     yb: .45, badge: 'T', fy: 1.05, ry: 1.35, vmax: 28, big: true, rv: true, color: 4,
     top: [[-9.9, .45, 1], [-9.85, 1.25, 1], [-8.8, 1.6, 1], [-6.1, 1.8, 1], [-5.6, 2.9, 1],
-      [-3.3, 2.9, 1], [-3.3, .45, 1]],
-    glass: [[-8.82, 1.6, 1], [-7.2, 2.92, 1], [-5.62, 2.92, 1], [-6.1, 1.8, 1]],
-    cabin: [-8.72, -5.75], floor: 1.05, eye: 2.26, seats: [[-.56, -7.22], [.56, -7.22]],
-    doors: [[-8.15, -6.2]], doorY: [.48, 1.77]},
+      [-3.3, 2.9, 1], [-3.3, .45, 1]].map(([z, y, curve]) => [rvZ(z), y, curve]),
+    glass: [[-8.82, 1.6, 1], [-7.2, 2.92, 1], [-5.62, 2.92, 1], [-6.1, 1.8, 1]].map(([z, y, curve]) => [rvZ(z), y, curve]),
+    cabin: [-8.72, -5.75].map(rvZ), floor: 1.05, eye: 2.26, seats: [[-.56, rvZ(-7.22)], [.56, rvZ(-7.22)], ...RV_REAR_SEATS.map(z => [.84, rvZ(z) - RV_LENGTH / 2])],
+    doors: [[rvZ(-8.15), rvZ(-6.2)]], doorY: [.48, 1.77]},
 ];
-MODELS.forEach((m, i) => { m.i = i; m.wb = m.rv ? 3.7 : m.axles[m.axles.length - 1] - m.axles[0]; m.yb = m.yb || .28; m.vmax = m.vmax || 56; m.Ht = Math.max(...m.top.map(p => p[1]), ...(m.glass || []).map(p => p[1])); });
+MODELS.forEach((m, i) => { m.i = i; m.tesla = m.name.startsWith('Tesla '); m.wb = m.rv ? rvZ(3.7) : m.axles[m.axles.length - 1] - m.axles[0]; m.yb = m.yb || .28; m.vmax = m.vmax || 56; m.Ht = Math.max(...m.top.map(p => p[1]), ...(m.glass || []).map(p => p[1])); });
 const MODEL_BY_ITEM = {}; MODELS.forEach(m => { MODEL_BY_ITEM[m.item] = m; });
 const modelOf = i => MODELS[Math.max(0, Math.min(MODELS.length - 1, i | 0))] || MODELS[0];
 // a little side-view picture of each model for the hotbar, drawn from its outline
@@ -7309,7 +7437,7 @@ function bodyShape(m, cabinCut) {
   }
   outlinePath(sh, top);
   // the underside, with an arch over every axle
-  for (const a of m.axles.filter(a => !m.rv || a < -3.3).sort((p, q) => q - p)) { sh.lineTo(a + m.r + .1, m.yb); sh.absarc(a, m.r, m.r + .1, 0, Math.PI, false); }
+  for (const a of m.axles.filter(a => !m.rv || a < -RV_LENGTH / 2).sort((p, q) => q - p)) { sh.lineTo(a + m.r + .1, m.yb); sh.absarc(a, m.r, m.r + .1, 0, Math.PI, false); }
   sh.lineTo(top[0][0], top[0][1]);
   return sh;
 }
@@ -7366,7 +7494,7 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
   const hw = m.W / 2;
   for (const part of G.body) mesh(part, paint);
   if (G.glass) mesh(G.glass, glassM);
-  if (m.cabin) box(seatM, m.W - .3, .02, m.cabin[1] - m.cabin[0] - .1, 0, m.floor + .01, (m.cabin[0] + m.cabin[1]) / 2);
+  if (m.cabin) box(m.rv ? silver : seatM, m.W - .3, .02, m.cabin[1] - m.cabin[0] - .1, 0, m.floor + .01, (m.cabin[0] + m.cabin[1]) / 2);
   // lights: front and back, as light bars (or Hyundai's little square "pixel" lights)
   const fz = noseAt(m, m.fy) - .03, rz = noseAt(m, m.ry, true) + .03;
   if (m.rv) {
@@ -7450,7 +7578,7 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
     tablet = box(screenM, .42, .25, .02, 0, m.floor + .43, dz + .15);
     tablet.rotation.x = -.25;
     if (!m.noWheel) { const w = mesh(G.wheelRing, black, d0[0], m.floor + .27, d0[1] - .4); w.rotation.x = -.35; }
-    for (const [sx, sz] of m.seats) { box(seatM, .5, .12, .5, sx, m.floor + .1, sz); box(seatM, .5, .5, .1, sx, m.floor + .38, sz + .26); box(seatM, .26, .14, .08, sx, m.floor + .7, sz + .27); }
+    for (const [sx, sz] of (m.rv ? m.seats.slice(0, 2) : m.seats)) { box(seatM, .5, .12, .5, sx, m.floor + .1, sz); box(seatM, .5, .5, .1, sx, m.floor + .38, sz + .26); box(seatM, .26, .14, .08, sx, m.floor + .7, sz + .27); }
   }
   // wheels: tyre, rim with five spokes, centre cap; the front ones steer
   const wheels = [], track = hw - .09;
@@ -7464,34 +7592,85 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
   const rig = m.rv ? [] : null;
   const coachPaint = [];
   if (m.rv) {
-    const rvGlass = cMat('rvWindow', () => new THREE.MeshPhongMaterial({color: 0x28455b, shininess: 82}));
-    let parent = body;
+    const rvGlass = cMat('rvWindow', () => new THREE.MeshPhongMaterial({color: 0x86bed2, transparent: true, opacity: .28, depthWrite: false}));
+    const oak = cMat('rvOak', () => new THREE.MeshLambertMaterial({color: 0x795844}));
+    const ivory = cMat('rvIvory', () => new THREE.MeshLambertMaterial({color: 0xdac5a6}));
+    const teal = cMat('rvTeal', () => new THREE.MeshLambertMaterial({color: 0x328e85}));
+    const lit = cMat('rvLight', () => new THREE.MeshBasicMaterial({color: 0xffe7bb}));
+    let parent = body, coach;
     for (let i = 0; i < 2; i++) {
       const hinge = new THREE.Group();
-      hinge.position.z = i ? 6.6 : -3.3; parent.add(hinge); parent = hinge; rig.push(hinge);
-      box(black, 1.8, .13, .85, 0, .75, .05, hinge);
-      coachPaint.push(box(paint, m.W - .04, 2.42, 6.06, 0, 1.68, 3.32, hinge));
+      hinge.position.z = i ? RV_LENGTH : -RV_LENGTH / 2;
+      parent.add(hinge); parent = hinge; rig.push(hinge);
+      coach = new THREE.Group(); coach.scale.z = RV_SCALE; hinge.add(coach);
+      box(black, 1.8, .13, .85, 0, .58, .05, coach);
+      box(silver, 2.30, .06, 6.44, 0, .65, 3.3, coach);
+      for (const z of [2.2, 4.4]) box(black, 2.26, .007, .035, 0, .683, z, coach);
+      coachPaint.push(box(paint, 2.37, .15, 6.06, 0, 2.82, 3.32, coach));
+      if (!i) coachPaint.push(box(paint, 2.34, 2.1, .13, 0, 1.72, .32, coach));
       for (const side of [-1, 1]) {
-        for (const z of [1.45, 3.35, 5.25]) {
-          box(black, .05, .82, 1.55, side * hw, 2.06, z, hinge);
-          box(rvGlass, .058, .65, 1.36, side * (hw + .01), 2.06, z, hinge);
+        const x = side * (hw - .08);
+        coachPaint.push(box(paint, .12, 1.09, 6.06, x, 1.19, 3.32, coach));
+        coachPaint.push(box(paint, .12, .37, 6.06, x, 2.59, 3.32, coach));
+        for (const z of [.38, 1.4, 3.35, 5.3, 6.27]) coachPaint.push(box(paint, .13, .72, .22, x, 2.08, z, coach));
+        for (const z of [.89, 2.38, 4.33, 5.79]) box(rvGlass, .08, .68, z === .89 || z === 5.79 ? .88 : 1.79, x, 2.08, z, coach);
+        box(black, .035, .14, 6.01, side * hw, 1.46, 3.32, coach);
+      }
+      for (const z of [1.65, 3.3, 4.95]) box(lit, .54, .035, .22, 0, 2.72, z, coach);
+      if (!i) { // Galley, dinette, and a locking storage chest.
+        box(oak, .5, .81, 2.45, -.83, 1.05, 2.35, coach);
+        box(ivory, .58, .08, 2.48, -.80, 1.48, 2.35, coach);
+        box(black, .43, .025, 1.02, -.80, 1.535, 1.78, coach);
+        box(silver, .35, .04, .55, -.81, 1.535, 2.93, coach);
+        box(silver, .04, .2, .04, -.96, 1.65, 2.98, coach);
+        const burner = cMat('rvBurner', () => new THREE.MeshBasicMaterial({color: 0xad533e}));
+        for (const z of [1.58, 1.97]) {
+          const ring = mesh(G.wheelRing, burner, -.80, 1.558, z, coach);
+          ring.rotation.x = Math.PI / 2;
+          ring.scale.set(.65, 1.25, .26);
         }
-        box(black, .035, .14, 6.01, side * hw, 1.46, 3.32, hinge);
-        box(silver, .05, .37, .84, side * hw, .68, 1.0, hinge);
+        box(silver, .53, 2, 1.12, .82, 1.68, 5.89, coach);
+        box(black, .025, .03, 1.09, .546, 1.68, 5.89, coach);
+        for (const y of [1.44, 1.92]) box(black, .06, .19, .12, .525, y, 5.62, coach);
+        for (const z of RV_REAR_SEATS) {
+          box(teal, .49, .38, 1.48, .85, .87, z, coach);
+          box(teal, .49, .51, .26, .85, 1.27, z + .61, coach);
+        }
+        box(oak, .56, .60, .95, -.80, .94, 5.05, coach);
+        box(silver, .03, .19, .18, -.51, 1.11, 5.05, coach);
+      } else { // Two bunks at the back, next to the kit for pitching a four-person tent.
+        for (const y of [1.04, 1.91]) {
+          box(oak, 1.91, .15, 2.26, 0, y - .16, 5.28, coach);
+          box(teal, 1.88, .16, 2.21, 0, y, 5.28, coach);
+          box(ivory, .46, .09, 1.48, -.65, y + .12, 5.28, coach);
+        }
+        for (const x of [-.89, .89]) box(silver, .07, 1.45, .09, x, 1.39, 4.17, coach);
+        for (const y of [1, 1.31, 1.62]) box(silver, .28, .06, .12, .75, y, 4.14, coach);
+        box(oak, .47, .67, 1.51, .85, .98, 2.06, coach);
+        box(ivory, .49, .07, 1.54, .85, 1.33, 2.06, coach);
+        box(teal, .34, .23, .98, .81, 1.48, 2.06, coach);
       }
       for (const z of [1.8, 4.6]) {
-        box(black, 1.72, .06, 2.11, 0, 2.92, z, hinge);
-        for (const x of [-.62, -.21, .21, .62]) box(rvGlass, .38, .025, 1.95, x, 2.96, z, hinge);
+        box(black, 1.72, .06, 2.11, 0, 2.92, z, coach);
+        for (const x of [-.62, -.21, .21, .62]) box(rvGlass, .38, .025, 1.95, x, 2.96, z, coach);
       }
       for (const w of wheels) {
         const az = w.steerG.position.z;
-        if (i === 0 ? az < -3.3 || az >= 3.3 : az < 3.3) continue;
+        if (i === 0 ? az < -RV_LENGTH / 2 || az >= RV_LENGTH / 2 : az < RV_LENGTH / 2) continue;
+        box(black, .33, .38, (m.r * 2 + .14) / RV_SCALE,
+          Math.sign(w.steerG.position.x) * 1.05, .87, (az - (i ? RV_LENGTH / 2 : -RV_LENGTH / 2)) / RV_SCALE, coach);
         hinge.add(w.steerG);
-        w.steerG.position.z -= i ? 3.3 : -3.3;
+        w.steerG.position.z -= i ? RV_LENGTH / 2 : -RV_LENGTH / 2;
       }
     }
-    box(rvGlass, 1.53, .66, .045, 0, 2.03, 6.37, parent);
-    box(tailM, m.W - .25, .05, .03, 0, 1.35, 6.38, parent);
+    coachPaint.push(box(paint, 2.34, 1.07, .13, 0, 1.18, 6.37, coach));
+    coachPaint.push(box(paint, 2.34, .38, .13, 0, 2.59, 6.37, coach));
+    box(rvGlass, 2.32, .72, .07, 0, 2.06, 6.37, coach);
+    box(tailM, m.W - .25, .05, .03, 0, 1.35, 6.46, coach);
+    box(black, 2, .48, 3 / RV_SCALE, 0, .36, (RV_LENGTH - 1.52) / RV_SCALE, coach);
+    box(black, 1.74, .56, .11, 0, .94, 6.46, coach);
+    box(silver, 1.66, .49, .10, 0, .94, 6.54, coach);
+    box(black, .31, .07, .18, 0, 1.04, 6.62, coach);
   }
   // extras some models need
   if (m.key === 'semi') { const ws = box(glassM, m.W - .5, 1.15, .05, 0, 2.45, -2.86); ws.rotation.x = .62; box(black, 1.3, .1, 1.3, 0, 1.26, 1.9); box(paint, .05, 1.2, 2.2, -hw + .02, 1.6, -2.1); box(paint, .05, 1.2, 2.2, hw - .02, 1.6, -2.1); }
@@ -7688,6 +7867,7 @@ function carHit(maxD, list = cars) { // the car you're pointing at: test the ray
   return best;
 }
 function pickCar(c) {
+  if (c.rig && (chests.has('rv_' + c.id) || chests.has('rv_fridge_' + c.id) || chests.has('rv_trunk_' + c.id))) { toast('Empty the motorhome storage, fridge and trunk before picking it up.'); return; }
   if (c.jobCar) { toast(lang === 'en' ? "That's your job's car: it goes back when the job ends (/job quit)" : '일할 때 쓰는 차예요. 일이 끝나면 돌려줘요 (/job quit)', 2500); return; }
   removeCar(c); blockSfx('break', IRON, Math.floor(c.x), Math.floor(c.y), Math.floor(c.z));
   if (mode === 's') give(c.m.item, 1);
@@ -7701,16 +7881,19 @@ function enterCar(c, quietEntry = false) {
   c.lightsOn = true;
   openDoor(c, 0);
   $('#bExit').hidden = false;
-  $('#bCarView').hidden = false;
-  if (quietEntry) return;
-  toast(TOUCH ? 'Push the stick up to drive, left and right to steer · tap View to change cameras' : 'W drive · S brake/reverse · A/D steer · U autopilot · G autopark · O doors · L lights · N light show · C view · H horn · 1–9/P paint · Shift out', 6500);
+  $('#bCarView').hidden = false; RV_CABIN.hidden = !c.rig;
+  $('#bAssist').hidden = !!taxiRide; $('#bAssist').textContent = c.m.tesla ? 'Auto' : 'Cruise';
+  if (c.rig && !quietEntry) toast(TOUCH ? 'Park and tap Cabin to go inside.' : 'Park and press Ctrl+S to go inside the motorhome.', 4000);
+  if (quietEntry || c.rig) return;
+  toast(TOUCH ? 'Push the stick up to drive, left and right to steer · tap View to change cameras' : 'W drive · S brake/reverse · A/D steer · U ' + (c.m.tesla ? 'autopilot' : 'cruise') + ' · C view · H horn · Shift out', 6500);
   tone(660, 660, .08, .08, 'sine'); tone(990, 990, .1, .08, 'sine', null, .1); // the welcome chime
 }
 function exitCar() {
   const c = driving;
   if (!c) return;
-  driving = null; autoPark = null; autopilot = null; c.brake = false; c.lightsOn = false; c.show = 0; c.lightsOff = false; c.allOpen = false; $('#teslaHud').hidden = true; $('#bExit').hidden = true; humOff();
-  $('#bCarView').hidden = true;
+  driving = null; autoPark = null; autopilot = null; cruiseSpeed = null; c.brake = false; c.lightsOn = false; c.show = 0; c.lightsOff = false; c.allOpen = false; $('#teslaHud').hidden = true; $('#bExit').hidden = true; humOff();
+  $('#bCarView').hidden = true; $('#bAssist').hidden = true; RV_CABIN.hidden = true;
+  leaveRvCabin();
   openDoor(c, 0);
   const sw = c.m.W / 2 + .75, sl = c.m.L / 2 + .8, side = [[-sw, c.m.seats[0][1]], [sw, c.m.seats[0][1]], [0, -sl], [0, sl]], co = Math.cos(c.yaw), si = Math.sin(c.yaw);
   for (const [lx, lz] of side) {
@@ -7742,6 +7925,7 @@ function honk() {
   for (const m of mobs) if (Math.hypot(m.x - driving.x, m.z - driving.z) < 10 && !KINDS[m.kind].hostile) { m.flee = 2; m.walk = true; }
 }
 function driveCar(dt) {
+  if (rvLiving) { updateRvCabin(dt); return; }
   const c = driving, fl = Math.floor, x0 = c.x, z0 = c.z;
   if (race?.car === c && race.countdown > 0) return;
   hornT -= dt;
@@ -7767,9 +7951,11 @@ function driveCar(dt) {
     autopilotStep(c, dt); carBattery(c, dt);
   } else {
   // electric: quick off the line, strong regenerative braking, gently coasts down when you let go
+  if (cruiseSpeed !== null && thr < -.2) { cruiseSpeed = null; toast('Cruise control off', 1200); }
   c.brake = thr < -.2 && c.speed > .5;
   if (thr > .2) c.speed += (c.speed < 0 ? 16 : Math.max(1.5, 8.5 - Math.max(0, c.speed - 20) * .16)) * dt;
   else if (thr < -.2) c.speed -= (c.speed > .5 ? 16 : 4) * dt;
+  else if (cruiseSpeed !== null) regulateSpeed(c, cruiseSpeed, dt);
   else c.speed -= Math.sign(c.speed) * Math.min(Math.abs(c.speed), 1.6 * dt);
   c.speed = Math.max(-7, Math.min(c.m.vmax, c.speed));
   carBattery(c, dt);
@@ -7779,15 +7965,19 @@ function driveCar(dt) {
   if (c.show > 0) showStep(c, dt);
   const oldYaw = c.yaw, oldBends = c.bends;
   const impact = moveCar(c, dt);
+  if (impact && cruiseSpeed !== null) { cruiseSpeed = null; toast('Cruise control off', 1200); }
+  if (impact && autopilot) { c.speed = 0; c.brake = true; }
   if (impact > 7) {
     noise(.25, 'lowpass', 350, 1, .9); shake = Math.min(1, impact / 25);
     if (impact > 14) hurtPlayer(Math.floor(impact / 7));
   }
-  if (trafficHit(c)) { // crashed into another car
+  if (trafficHit(c) || autopilot && cars.some(other => carsOverlap(c, other))) {
+    if (cruiseSpeed !== null) { cruiseSpeed = null; toast('Cruise control off', 1200); }
     c.x = x0; c.z = z0;
     if (c.rig) { c.yaw = oldYaw; c.bends = oldBends; }
     if (Math.abs(c.speed) > 4) { noise(.3, 'lowpass', 350, 1, .9); shake = Math.min(1, Math.abs(c.speed) / 25); }
-    c.speed *= -.3;
+    if (autopilot) { c.speed = 0; c.brake = true; }
+    else c.speed *= -.3;
   }
   checkHighwayToll(c, x0, z0);
   carFall(c, dt);
@@ -7815,13 +8005,13 @@ function bumpCarMobs(c, byPlayer = false) {
     c.speed *= .85;
   }
 }
-const RV_SECTION = {L: 6.6, W: 2.4};
+const RV_SECTION = {L: RV_LENGTH, W: 2.4};
 function rvSections(x, z, yaw, bends) {
-  const sections = [[x - Math.sin(yaw) * 6.6, z - Math.cos(yaw) * 6.6, yaw]];
-  let hx = x - Math.sin(yaw) * 3.3, hz = z - Math.cos(yaw) * 3.3;
+  const sections = [[x - Math.sin(yaw) * RV_LENGTH, z - Math.cos(yaw) * RV_LENGTH, yaw]];
+  let hx = x - Math.sin(yaw) * (RV_LENGTH / 2), hz = z - Math.cos(yaw) * (RV_LENGTH / 2);
   for (const bend of bends) {
     yaw += bend;
-    const dx = Math.sin(yaw) * 3.3, dz = Math.cos(yaw) * 3.3;
+    const dx = Math.sin(yaw) * (RV_LENGTH / 2), dz = Math.cos(yaw) * (RV_LENGTH / 2);
     sections.push([hx + dx, hz + dz, yaw]);
     hx += 2 * dx; hz += 2 * dz;
   }
@@ -7832,13 +8022,13 @@ function rvHits(x, y, z, yaw, bends) {
 }
 function steerRV(c, next, dt) {
   const limit = n => Math.max(-.75, Math.min(.75, n));
-  const relax = Math.min(1, Math.abs(c.speed) * dt / 6.6);
+  const relax = Math.min(1, Math.abs(c.speed) * dt / RV_LENGTH);
   const first = limit((c.yaw + c.bends[0] - next) * (1 - relax));
   const second = limit((c.yaw + c.bends[0] + c.bends[1] - next - first) * (1 - relax));
   const bends = [first, second];
   // Turn around the cab's centre, then let the two coaches trail behind it.
-  const x = c.x + 6.6 * (Math.sin(next) - Math.sin(c.yaw));
-  const z = c.z + 6.6 * (Math.cos(next) - Math.cos(c.yaw));
+  const x = c.x + RV_LENGTH * (Math.sin(next) - Math.sin(c.yaw));
+  const z = c.z + RV_LENGTH * (Math.cos(next) - Math.cos(c.yaw));
   if ([.3, 1.3, 2.3].some(h => rvHits(x, c.y + h, z, next, bends))) return;
   Object.assign(c, {x, z, yaw: next, bends});
 }
@@ -7908,8 +8098,102 @@ function chaseBehind(c) {
   for (let t = 1; t <= D; t += .25) if (SOLID[getBlock(fl(c.x - f[0] * t), fl(c.vis + up - f[1] * t), fl(c.z - f[2] * t))]) { d = Math.max(.5, t - .6); break; }
   cam.position.set(c.x - f[0] * d, c.vis + up - f[1] * d, c.z - f[2] * d);
 }
+/* ---------- living in the Tesla Motorhome ---------- */
+const RV_CABIN = $('#bRvCabin'), RV_USE = $('#bRvUse'), rvHint = $('#rvHint');
+const rvPoint = new THREE.Vector3();
+let rvLiving = null;
+const rvTrunkPoint = new THREE.Vector3();
+function openMotorhomeTrunk(reach) {
+  for (const c of cars) {
+    if (!c.rig || !c.g.visible || c.borrowedBy || Math.abs(c.speed) > .3) continue;
+    const rear = c.rig[1];
+    const local = rear.worldToLocal(rvTrunkPoint.set(P.x, P.y, P.z));
+    if (local.z < RV_LENGTH || local.z > RV_LENGTH + 4.5 || Math.abs(local.x) > 2.4) continue;
+    const hatch = rear.localToWorld(rvTrunkPoint.set(0, 1.04, RV_LENGTH)).sub(cam.position);
+    const dist = hatch.length();
+    if (dist < .05 || dist > reach || hatch.dot(dirV) < .9 * dist) continue;
+    openChestAtKey('rv_trunk_' + c.id, 'Motorhome trunk');
+    return true;
+  }
+  return false;
+}
+const RV_STATIONS = [['Electric cooktop', rvZ(2.35)], ['Storage', rvZ(5.05)], ['Refrigerator', rvZ(6.25)], ['Pitch four-person tent', RV_LENGTH + rvZ(1.35)], ['Bunk beds', RV_LENGTH + rvZ(4.35)]];
+const RV_KITCHEN = {...ELECTRIC_COOKTOP, name: 'Motorhome electric cooktop'};
+function rvPointAt(c, x, y, z) {
+  const rear = z >= RV_LENGTH;
+  return c.rig[rear ? 1 : 0].localToWorld(rvPoint.set(x, y, rear ? z - RV_LENGTH : z));
+}
+function rvAccess() {
+  if (!driving?.rig || sleeping || invOpen) return;
+  if (rvLiving) {
+    leaveRvCabin();
+    P.yaw = driving.yaw; P.pitch = -.18; carView = 1;
+    return;
+  }
+  if (Math.abs(driving.speed) > .3 || Math.abs(driving.vy) > .2 || !carMid(driving.x, driving.y - .07, driving.z, driving.yaw, driving.m)) {
+    toast('Park on solid ground to enter the cabin.');
+    return;
+  }
+  autoPark = null; autopilot = null;
+  driving.speed = driving.steer = 0;
+  rvLiving = {x: 0, z: rvZ(.8)};
+  held = null; mine.on = false;
+  for (const k in keys) keys[k] = false;
+  P.yaw = driving.yaw + driving.bends[0] + Math.PI; P.pitch = -.08;
+  document.body.classList.add('rvLiving');
+  RV_CABIN.textContent = 'Drive';
+  RV_USE.hidden = false; rvHint.hidden = false;
+  updateRvCabin(0);
+}
+function leaveRvCabin() {
+  if (!rvLiving) return;
+  rvLiving = null; rvHint.hidden = true; RV_USE.hidden = true;
+  RV_CABIN.textContent = 'Cabin';
+  document.body.classList.remove('rvLiving');
+  for (const k in keys) keys[k] = false;
+}
+function updateRvCabin(dt) {
+  const v = rvLiving, c = driving;
+  if (!sleeping && !invOpen && chatIn.hidden) {
+    const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + joy.y;
+    const s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
+    const yaw = P.yaw - c.yaw - c.bends[0] - (v.z >= RV_LENGTH ? c.bends[1] : 0), speed = 2.9 * dt / Math.max(1, Math.hypot(f, s));
+    v.x = THREE.MathUtils.clamp(v.x + (s * Math.cos(yaw) - f * Math.sin(yaw)) * speed, -.43, .43);
+    v.z = THREE.MathUtils.clamp(v.z + (-s * Math.sin(yaw) - f * Math.cos(yaw)) * speed, rvZ(.72), RV_LENGTH + rvZ(4.3));
+  }
+  c.speed = c.steer = 0;
+  carFall(c, dt); syncCar(c, dt);
+  const pos = rvPointAt(c, v.x, .68, v.z);
+  P.x = pos.x; P.y = pos.y; P.z = pos.z; P.vx = P.vy = P.vz = 0; st.fallY = null;
+  let reach = .54;
+  v.station = null;
+  for (const [name, z] of RV_STATIONS) {
+    const d = Math.abs(v.z - z);
+    if (d < reach) { v.station = name; reach = d; }
+  }
+  RV_USE.disabled = !v.station;
+  rvHint.textContent = v.station ? (TOUCH ? v.station : 'E · ' + v.station) : (TOUCH ? 'Walk through the cabin' : 'WASD walk · Ctrl+S driver’s seat');
+}
+function useRvCabin() {
+  if (!rvLiving || sleeping || invOpen || !driving) return;
+  switch (rvLiving.station) {
+    case 'Storage': openChestAtKey('rv_' + driving.id, 'Motorhome storage'); break;
+    case 'Electric cooktop': openInv(RV_KITCHEN); break;
+    case 'Refrigerator': openChestAtKey('rv_fridge_' + driving.id, 'Motorhome refrigerator'); break;
+    case 'Pitch four-person tent': pitchRvTent(driving); break;
+    case 'Bunk beds':
+      if (dayAmt > .35) { toast('Use the bed at night.'); return; }
+      if (dim === 'n' || dim === 'e') { toast('Use the motorhome bed outside the Nether and End.'); return; }
+      restThroughNight();
+      break;
+  }
+}
+RV_CABIN.addEventListener('click', rvAccess);
+RV_USE.addEventListener('click', useRvCabin);
+
 function carCam() {
   const c = driving, co = Math.cos(c.yaw), si = Math.sin(c.yaw);
+  if (rvLiving) { cam.position.copy(rvPointAt(c, rvLiving.x, 2.25, rvLiving.z)); return; }
   if (carView === 1) { // the driver's seat
     const [lx, lz] = c.m.seats[0];
     cam.position.set(c.x + lx * co + (lz + .1) * si, c.vis + (c.m.eye || c.m.floor + .61), c.z - lx * si + (lz + .1) * co);
@@ -7978,8 +8262,12 @@ function friendCar(a, p, dt) {
   a.car.id = cv[6] || a.car.id; a.car.owner = typeof p.cb === 'string' && p.cb ? p.cb : a.uid; // p.cb: whose car they borrowed
   const c = a.car;
   let dy = yaw - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); c.yaw += dy * Math.min(1, 10 * dt);
-  c.x = a.x; c.z = a.z; c.y = cy; c.steer = steer; c.speed = speed; c.brake = !!brake;
+  const motorhome = c.rig && cv.length === 15;
+  c.x = motorhome ? cv[10] : a.x; c.z = motorhome ? cv[11] : a.z; c.y = cy;
+  c.steer = steer; c.speed = speed; c.brake = !!brake;
+  if (c.rig) c.bends = motorhome ? cv.slice(12, 14) : [0, 0];
   syncCar(c, dt);
+  if (motorhome && cv[14]) { a.g.scale.setScalar(1); return; }
   // your friend sits in the driver's seat
   const co = Math.cos(c.yaw), si = Math.sin(c.yaw), [dx0, dz0] = c.m.seats[0];
   a.g.position.set(c.x + dx0 * co + (dz0 + .25) * si, c.vis + c.m.floor - .47, c.z - dx0 * si + (dz0 + .25) * co); a.g.rotation.y = c.yaw; a.g.scale.setScalar(.7); // seated, under the glass roof
@@ -8007,7 +8295,14 @@ function paintCar(c, color, quietly) {
 // Your seat follows their car while they drive; Shift gets you out.
 const rc0 = rc => rc[2];
 const seatOf = (c, seat) => c.m.seats[seat + 1] || c.m.seats[0]; // passengers: every seat but the driver's
-const seatPos = (c, seat) => { const [lx, lz] = seatOf(c, seat), co = Math.cos(c.yaw), si = Math.sin(c.yaw); return [c.x + lx * co + lz * si, c.z - lx * si + lz * co]; };
+function seatPos(c, seat) {
+  if (c.rig && seat > 0 && seat <= RV_REAR_SEATS.length) {
+    const p = rvPointAt(c, .84, 0, rvZ(RV_REAR_SEATS[seat - 1]));
+    return [p.x, p.z];
+  }
+  const [lx, lz] = seatOf(c, seat), co = Math.cos(c.yaw), si = Math.sin(c.yaw);
+  return [c.x + lx * co + lz * si, c.z - lx * si + lz * co];
+}
 const ownerName = uid => uid === mp.uid ? 'your' : (avatars.get(uid) || {}).name || 'a friend';
 function friendCarList() {
   const out = [];
@@ -8023,9 +8318,17 @@ function findCar(owner, id) {
   const f = friendParked.get(owner);
   return f && f.d === here() ? f.list.find(c => c.id === id) || null : null;
 }
-function takeSeat(c) {
+function seatTaken(c, beforeSeat = -1) {
   const taken = new Set();
-  for (const a of avatars.values()) if (a.p && Array.isArray(a.p.rc) && a.p.rc[0] === c.owner && a.p.rc[1] === c.id) taken.add(a.p.rc[2]);
+  for (const a of avatars.values()) {
+    const p = a.p, rc = p?.rc;
+    if (p?.d !== here() || p.k || !Array.isArray(rc) || rc[0] !== c.owner || rc[1] !== c.id) continue;
+    if (rc[2] !== beforeSeat || a.uid < mp.uid) taken.add(rc[2]);
+  }
+  return taken;
+}
+function takeSeat(c) {
+  const taken = seatTaken(c);
   const seat = c.m.seats.slice(1).map((_, k) => k).find(k => !taken.has(k));
   if (seat === undefined) { toast(c.m.seats.length > 1 ? 'The car is full!' : `A ${c.m.name} only has the driver's seat`); return; }
   openDoor(c, seat + 1);
@@ -8039,6 +8342,8 @@ function leaveSeat(why) {
   const ps = passenger;
   if (!ps) return;
   passenger = null; $('#bExit').hidden = true;
+  P.vx = P.vy = P.vz = 0; st.fallY = null;
+  if (ps.heli) { leaveHeliSeat(ps, why); return; }
   const c = seatCar(ps);
   if (c) {
     const st = seatOf(c, ps.seat), co = Math.cos(c.yaw), si = Math.sin(c.yaw), lx = (st[0] > 0 ? 1 : -1) * (c.m.W / 2 + .75);
@@ -8046,21 +8351,32 @@ function leaveSeat(why) {
     P.x = c.x + lx * co + st[1] * si; P.z = c.z - lx * si + st[1] * co; P.y = c.y + .05;
     for (let k = 0; k < 6 && collides(); k++) P.y += 1;
   }
-  P.vx = P.vy = P.vz = 0; st.fallY = null;
   if (why) toast(why);
 }
 function rideSeat(dt) {
+  if (passenger.heli) { rideHeliSeat(dt); return; }
   const c = seatCar(passenger);
   if (!c) { if ((passenger.lost += dt) > 2.5) leaveSeat('The car went away, so you got out'); return; }
   passenger.lost = 0;
+  if (c.rig && seatTaken(c, passenger.seat).has(passenger.seat)) {
+    const taken = seatTaken(c);
+    const seat = c.m.seats.slice(1).findIndex((_, i) => !taken.has(i));
+    if (seat < 0) { leaveSeat('The motorhome is full.'); return; }
+    passenger.seat = seat;
+  }
   const [x, z] = seatPos(c, passenger.seat);
   P.x = x; P.z = z; P.y = c.vis + .35; P.vx = P.vy = P.vz = 0; st.fallY = null;
   if (Math.abs(c.speed) > 1) { let d = c.yaw - P.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); P.yaw += d * Math.min(1, 2.5 * dt); }
 }
 function seatCam() {
+  if (passenger.heli) { heliPassengerCam(passenger); return; }
   const c = seatCar(passenger);
   if (!c) return;
-  if (seatView === 1) { const [x, z] = seatPos(c, passenger.seat); cam.position.set(x, c.vis + (c.m.eye || c.m.floor + .58), z); return; }
+  if (seatView === 1) {
+    const [x, z] = seatPos(c, passenger.seat);
+    cam.position.set(x, c.vis + (c.rig && passenger.seat > 0 ? 1.91 : c.m.eye || c.m.floor + .58), z);
+    return;
+  }
   chaseBehind(c);
 }
 // a friend riding in a car you can see: sit them in their seat
@@ -8068,12 +8384,140 @@ function seatFriend(a, p) {
   const rc = Array.isArray(p.rc) && p.rc.length === 3 && Number.isInteger(rc0(p.rc)) ? p.rc : null, c = rc ? findCar(rc[0], rc[1]) : null;
   if (!c) { if (a.seated) { a.seated = false; a.g.scale.setScalar(1); a.legs.forEach(l => l.rotation.set(0, 0, 0)); } return false; }
   a.seated = true;
-  const [lx, lz] = seatOf(c, rc[2]), co = Math.cos(c.yaw), si = Math.sin(c.yaw);
-  a.g.position.set(c.x + lx * co + (lz + .25) * si, c.vis + c.m.floor - .47, c.z - lx * si + (lz + .25) * co); a.g.rotation.y = c.yaw; a.g.scale.setScalar(.7);
+  const [x, z] = seatPos(c, rc[2]);
+  const rear = c.rig && rc[2] > 0;
+  const yaw = c.yaw + (rear ? c.bends[0] : 0), offset = rear ? .11 : .25;
+  a.g.position.set(x + offset * Math.sin(yaw), c.vis + (rear ? .61 : c.m.floor - .47), z + offset * Math.cos(yaw));
+  a.g.rotation.y = yaw; a.g.scale.setScalar(.7);
   a.legs[0].rotation.set(-1.45, 0, 0); a.legs[1].rotation.set(-1.45, 0, 0); a.arms[0].rotation.x = a.arms[1].rotation.x = -.3;
   return true;
 }
 
+
+/* ---------- helicopter passengers in multiplayer ---------- */
+function helicopterClaim(p, owner, id) {
+  return Array.isArray(p?.rh) && p.rh.length === 2 && p.rh[0] === owner && p.rh[1] === id &&
+    p.d === here() && !p.k && recentHeliPlayer(p);
+}
+function recentHeliPlayer(p) {
+  return Number.isFinite(p?.t) && serverNow() - p.t < 15000;
+}
+function pilotHelicopter() {
+  const pl = riding;
+  if (!pl?.heli || !pl.flightId) return 0;
+  for (let i = 0; i < HELI_SEATS.length; i++) {
+    if (pl.crew[i] && !helicopterClaim(avatars.get(pl.crew[i])?.p, mp.uid, pl.flightId)) pl.crew[i] = '';
+  }
+  // Only the pilot assigns seat numbers, even when two friends board at once.
+  for (const [id, a] of avatars) {
+    const free = pl.crew.indexOf('');
+    if (free < 0) break;
+    if (pl.crew.includes(id) || !helicopterClaim(a.p, mp.uid, pl.flightId)) continue;
+    if (Math.hypot(a.p.x - pl.x, a.p.y - pl.y - 1, a.p.z - pl.z) < 8) pl.crew[free] = id;
+  }
+  return [pl.flightId, ...[pl.x, pl.y, pl.z, pl.yaw, pl.pitch, pl.roll].map(n => +n.toFixed(2)), ...pl.crew];
+}
+function clearFriendHeli(a) {
+  if (!a.heli) return;
+  scene.remove(a.heli.g);
+  a.heli = null;
+}
+function updateFriendHeli(a, dt) {
+  const p = a.p, h = p?.hv;
+  if (p?.d !== here() || p.k || !recentHeliPlayer(p) || !Array.isArray(h) || h.length !== 7 + HELI_SEATS.length ||
+      !Number.isSafeInteger(h[0]) || h[0] <= 0 || !h.slice(1, 7).every(Number.isFinite) ||
+      !h.slice(7).every(id => typeof id === 'string')) {
+    clearFriendHeli(a);
+    return;
+  }
+  const [id, x, y, z, yaw, pitch, roll, ...crew] = h;
+  if (a.heli?.flightId !== id) {
+    clearFriendHeli(a);
+    a.heli = addHelicopter(x, y, z, yaw, true);
+    Object.assign(a.heli, {flightId: id, owner: a.uid});
+  }
+  const pl = a.heli, blend = Math.hypot(pl.x - x, pl.y - y, pl.z - z) > 18 ? 1 : Math.min(1, 11 * dt);
+  pl.x += (x - pl.x) * blend; pl.y += (y - pl.y) * blend; pl.z += (z - pl.z) * blend;
+  const dy = yaw - pl.yaw;
+  pl.yaw += Math.atan2(Math.sin(dy), Math.cos(dy)) * blend;
+  pl.pitch += (pitch - pl.pitch) * blend; pl.roll += (roll - pl.roll) * blend;
+  pl.prop.rotation.y += dt * 18; pl.tail.rotation.x += dt * 24;
+  pl.crew = crew;
+  syncPlane(pl);
+}
+function passengerHelicopter(ps) {
+  const pl = avatars.get(ps.owner)?.heli;
+  return pl?.flightId === ps.id ? pl : null;
+}
+function takeHeliSeat(pl) {
+  if (!pl.crew.includes('')) { toast('The helicopter is full.'); return; }
+  if (mount) dismount();
+  passenger = {heli: true, owner: pl.owner, id: pl.flightId, seat: -1, lost: 0, last: null};
+  P.fly = false; held = null; mine.on = false; seatView = 0;
+  $('#bExit').hidden = false; $('#bAirView').hidden = false;
+  $('#touch').classList.add('heliPassenger');
+  mp.sendT = 0;
+  toast('Boarding the helicopter…', 1500);
+}
+function rideHeliSeat(dt) {
+  const ps = passenger, pl = passengerHelicopter(ps);
+  const seat = pl ? pl.crew.indexOf(mp.uid) : -1;
+  if (!pl || seat < 0) {
+    if ((ps.lost += dt) > 2.5 || (pl && !pl.crew.includes(''))) {
+      leaveSeat(ps.last ? 'The helicopter ride ended.' : pl ? 'No passenger seat is available.' : 'The helicopter went away.');
+    }
+    return;
+  }
+  if (ps.seat < 0) {
+    P.yaw = pl.yaw; P.pitch = -.12;
+    toast(TOUCH ? 'You are aboard. Tap View or Exit.' : 'You are aboard. C changes the view. Shift gets out.', 3000);
+  } else if (seatView === 1) {
+    const turn = pl.yaw - ps.yaw;
+    P.yaw += Math.atan2(Math.sin(turn), Math.cos(turn));
+  }
+  ps.seat = seat; ps.lost = 0; ps.last = pl; ps.yaw = pl.yaw;
+  const pos = pl.g.localToWorld(heliEye.set(HELI_SEATS[seat], .5, HELI_SEAT_Z));
+  P.x = pos.x; P.y = pos.y; P.z = pos.z; P.vx = P.vy = P.vz = 0; st.fallY = null;
+}
+function leaveHeliSeat(ps, why) {
+  const pl = ps.last;
+  $('#bAirView').hidden = true;
+  $('#touch').classList.remove('heliPassenger');
+  P.fly = false; mp.sendT = 0;
+  if (pl) {
+    const side = HELI_SEATS[ps.seat] < 0 ? -1 : 1;
+    P.x = pl.x + Math.cos(pl.yaw) * side * 2.8; P.z = pl.z - Math.sin(pl.yaw) * side * 2.8; P.y = pl.y + .1;
+    for (let i = 0; i < 8 && collides(); i++) P.y += 1;
+    if (!planeHits(pl.x, pl.y - .1, pl.z)) { st.noFall = true; toast(why ? why + ' Parachute!' : 'Parachute!'); return; }
+  }
+  if (why) toast(why);
+}
+function heliPassengerCam(ps) {
+  const pl = passengerHelicopter(ps) || ps.last;
+  if (!pl || ps.seat < 0) return;
+  if (seatView === 0) { planeChaseCam(pl); return; }
+  cam.position.copy(pl.g.localToWorld(heliEye.set(HELI_SEATS[ps.seat], 1.76, HELI_SEAT_Z)));
+}
+function seatFriendInHeli(a) {
+  const claim = a.p.rh;
+  let pl = a.heli, seat = -1;
+  if (!pl && Array.isArray(claim) && claim.length === 2) {
+    const [owner, id] = claim;
+    const craft = owner === mp.uid ? riding : avatars.get(owner)?.heli;
+    if (craft?.heli && craft.flightId === id) {
+      seat = craft.crew.indexOf(a.uid);
+      if (seat >= 0) pl = craft;
+    }
+  }
+  if (!pl) return false;
+  const pos = pl.g.localToWorld(heliEye.set(seat < 0 ? 0 : HELI_SEATS[seat], .72, seat < 0 ? -.58 : HELI_SEAT_Z));
+  a.seated = true;
+  a.tag.visible = !(passenger?.last === pl && seatView === 1);
+  a.g.position.copy(pos); a.g.rotation.y = pl.yaw; a.g.scale.setScalar(.65);
+  for (const leg of a.legs) leg.rotation.set(-1.42, 0, 0);
+  a.arms[0].rotation.x = a.arms[1].rotation.x = seat < 0 ? -1.0 : -.25;
+  return true;
+}
 
 /* ---------- friends can drive your car ---------- */
 // Right-click a friend's parked Tesla to drive it (if someone is already driving it, you ride along instead). While
@@ -9244,7 +9688,8 @@ function streetlightAt(axis, line, a) {
   if (a % 16 || Math.abs(a - nearLine(a)) < 8) return null;
   const side = ((a / 16) % 2 + 2) % 2 ? -1 : 1, g = garageSpec(axis, line, Math.floor(a / GSLOT));
   if (g && g.s === side && Math.abs(a - g.along) <= ({house: 12, school: 14, park: 12, apt: 15, gas: 8}[g.kind] || 6)) return null;
-  const h = roadH(axis, line, a), wp = side > 0 ? 4 : -4, wl = side > 0 ? 3 : -3;
+  const h = roadH(axis, line, a), nearCrossing = Math.abs(a - nearLine(a)) <= 11;
+  const wp = side * (nearCrossing ? 7 : 4), wl = side * (nearCrossing ? 6 : 3);
   return {h, side, px: axis === 'x' ? a : line + wp, pz: axis === 'x' ? line + wp : a, lx: axis === 'x' ? a : line + wl, lz: axis === 'x' ? line + wl : a};
 }
 function buildRoads(cx, cz, d) {
@@ -9284,6 +9729,16 @@ function buildRoads(cx, cz, d) {
         }
       }
     }
+  }
+  // Widen flat junction corners so longer rigs can turn without clipping the hillside.
+  for (let x = ox; x < ox + CS; x++) for (let z = oz; z < oz + CS; z++) {
+    const dx = Math.abs(x - nearLine(x)), dz = Math.abs(z - nearLine(z));
+    const side = Math.min(dx, dz), along = Math.max(dx, dz);
+    if (side <= ROAD_W || side > 6 || along > 12 || side + along > 16) continue;
+    if (heightAt(x, z) <= WATER + 1 || airportAt(x, z, 1) || riverAt(x, z, 2) ||
+      roadH('z', nearLine(x), z) !== ROAD_Y) continue;
+    lay(x, z, ROAD_Y, B2.asphalt, false);
+    for (let y = ROAD_Y + 7; y <= ROAD_Y + 9; y++) set(x, y, z, AIR);
   }
   buildSubway(cx, cz, inC, set); buildBusStops(cx, cz, inC, set);
   // streetlights: a pole on the roadside with a lamp hanging over the edge of the road, every 16 blocks, sides taking
@@ -9591,8 +10046,8 @@ function trafficRoom(t) {
     if (gap > 0 && gap < 30) room = Math.min(room, Math.max(0, gap - (t.c.m.L + o.c.m.L) / 2 - 1.5));
   }
   // people in the lane ahead, on foot or in a car: you and your friends
-  const across = t.line + (t.hwy ? t.offV ?? t.off : LANE[t.axis][t.dir > 0 ? 0 : 1]), people = [driving ? {x: driving.x, y: driving.y, z: driving.z, car: true} : {x: P.x, y: P.y, z: P.z}];
-  for (const a of avatars.values()) if (a.g.visible && a.p) people.push(a.car ? {x: a.car.x, y: a.car.y, z: a.car.z, car: true} : {x: a.x, y: a.y, z: a.z});
+  const across = t.line + (t.hwy ? t.offV ?? t.off : LANE[t.axis][t.dir > 0 ? 0 : 1]), people = t.ignorePlayer ? [] : [driving ? {x: driving.x, y: driving.y, z: driving.z, car: true} : {x: P.x, y: P.y, z: P.z}];
+  for (const a of avatars.values()) if (a.g.visible && a.p && !(t.ignorePlayer && a.p.rc?.[0] === (t.c.borrow?.owner || mp.uid) && a.p.rc[1] === t.c.id)) people.push(a.car ? {x: a.car.x, y: a.car.y, z: a.car.z, car: true} : {x: a.x, y: a.y, z: a.z});
   if (passenger && passenger.t === t) people.shift(); // you're inside this one
   for (const who of people) {
     const yAcross = t.axis === 'x' ? who.z : who.x, yAlong = t.axis === 'x' ? who.x : who.z, gap = (yAlong - t.a) * t.dir;
@@ -9786,6 +10241,7 @@ function startAutoPark() {
   if (race && race.car === driving) { toast('Finish the time trial first.'); return; }
   const c = driving;
   if (!c) return;
+  if (!c.m.tesla) { toast('Autopark is available in Teslas.'); return; }
   if (autoPark) { autoPark = null; toast('Autopark off'); return; }
   const spot = dim === 'o' && parkSpots(c)[0];
   if (!spot) { toast('No free garage or gas station nearby to park in'); return; }
@@ -9805,6 +10261,7 @@ function startAutoPark() {
     }
   }
   path.push(pts[pts.length - 1]);
+  autopilot = null;
   autoPark = {path, s: 0, kind: g.kind};
   toast(`Autopark: parking ${g.kind === 'gas' ? 'at the gas station' : 'in the garage'}… (W/S/A/D to take over)`, 3500);
   tone(880, 880, .08, .06, 'sine'); tone(1320, 1320, .1, .06, 'sine', null, .1);
@@ -10534,7 +10991,7 @@ $('#elevClose').addEventListener('click', closeElevPick);
 // While you drive, a screen in the corner shows the gear, speed, battery and a live view from above the car. It
 // grows when you go slowly or reverse (the parking view), with coloured lines and beeps for anything close.
 const topCam = new THREE.OrthographicCamera(-6, 6, 6, -6, 1, 80), hudEl = $('#teslaHud'), parkCv = $('#parkCv'), parkG = parkCv.getContext('2d');
-let autopilot = null, parkT = 0, parkNear = [9, 9, 9, 9], beepT = 0, hudBig = false;
+let autopilot = null, cruiseSpeed = null, parkT = 0, parkNear = [9, 9, 9, 9], beepT = 0, hudBig = false;
 const realityCam = new THREE.PerspectiveCamera(56, 8 / 5, .15, 90);
 const realityTarget = new THREE.WebGLRenderTarget(320, 200, {minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter});
 const realityMaterial = new THREE.MeshBasicMaterial({map: realityTarget.texture, fog: false, toneMapped: false});
@@ -10542,7 +10999,7 @@ const realityHudScene = new THREE.Scene(), realityHudCam = new THREE.Orthographi
 realityHudCam.position.z = 1;
 realityHudScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), realityMaterial));
 let realityCar = null, realityIdleMaterial = null, realityRefresh = 0;
-const realityActive = () => Boolean(playing && driving && autopilot && !autoPark && !dead);
+const realityActive = () => Boolean(playing && driving?.m.tesla && autopilot && !autoPark && !dead);
 function renderRealityView(now) {
   const car = realityActive() ? driving : null;
   if (realityCar !== car) {
@@ -10581,7 +11038,7 @@ const mirrorViews = [-1, 1, 0].map(side => {
 });
 let mirrorCar = null, mirrorNext = 0, mirrorRefresh = 0;
 function renderCarMirrors(now) {
-  const car = playing && carView === 1 && !dead ? driving : null;
+  const car = playing && carView === 1 && !dead && !rvLiving ? driving : null;
   if (mirrorCar !== car) {
     if (mirrorCar) for (const pane of mirrorCar.mirrors) pane.material = mirrorIdle;
     mirrorCar = car; mirrorNext = 0; mirrorRefresh = 0;
@@ -10639,7 +11096,8 @@ function drawHud(c) {
   $('#hudGear').innerHTML = ['P', 'R', 'N', 'D'].map(g => g === gear ? `<b>${g}</b>` : g).join(' ');
   $('#hudSpeed').textContent = Math.round(Math.abs(c.speed) * 3.6);
   $('#hudBat').textContent = `${Math.ceil(c.bat ?? 100)}%`; $('#hudBatBar').style.width = `${Math.ceil(c.bat ?? 100)}%`;
-  $('#hudAp').textContent = autopilot ? (autopilot.dest ? `NAV ${Math.round(Math.abs(autopilot.dest.x - c.x) + Math.abs(autopilot.dest.z - c.z))} m · ${autopilot.dest.name}` : `AUTOPILOT ${Math.round(autopilot.set * 3.6)}`) : autoPark ? 'AUTOPARK' : c.show > 0 ? 'LIGHT SHOW' : '';
+  $('#hudAp').textContent = cruiseSpeed !== null ? `CRUISE ${Math.round(cruiseSpeed * 3.6)}`
+    : taxiRide && autopilot ? 'TAXI' : autopilot?.blocked ? 'AUTOPILOT · WAITING' : autopilot ? (autopilot.dest ? `NAV ${Math.round(Math.abs(autopilot.dest.x - c.x) + Math.abs(autopilot.dest.z - c.z))} m · ${autopilot.dest.name}` : `AUTOPILOT ${Math.round(autopilot.set * 3.6)}`) : autoPark ? 'AUTOPARK' : c.show > 0 ? 'LIGHT SHOW' : '';
   if (reality) return;
   // park assist lines
   const w = parkCv.width = parkCv.clientWidth, h = parkCv.height = parkCv.clientHeight, s = w / 12, cx = w / 2, cy = h / 2;
@@ -10687,23 +11145,59 @@ function renderTopView() {
 }
 // Autopilot (U): keeps to your lane on the road or highway at the set speed, slows for cars ahead and stops at red lights.
 // W/S change the set speed; steering (A/D) or getting out turns it off.
+function regulateSpeed(c, want, dt) {
+  c.brake = want < c.speed - .35;
+  c.speed += THREE.MathUtils.clamp(want - c.speed, -14 * dt, 5 * dt);
+}
+function toggleCruise(c) {
+  if (!c || taxiRide || race?.car === c) return 'Cruise control is unavailable in this ride.';
+  if (c.m.tesla) return 'Use U or /fsd for Tesla Autopilot.';
+  if (cruiseSpeed !== null) { cruiseSpeed = null; return 'Cruise control off'; }
+  if (c.speed < 8 / 3.6) return 'Speed up to at least 8 km/h first.';
+  cruiseSpeed = c.speed;
+  return `Cruise control set to ${Math.round(cruiseSpeed * 3.6)} km/h. You steer. Brake to cancel.`;
+}
+function toggleDriveAssist(c) {
+  if (!c || taxiRide) return;
+  if (c.m.tesla) toggleAutopilot(c);
+  else toast(toggleCruise(c), 2500);
+}
+$('#bAssist').addEventListener('click', () => toggleDriveAssist(driving));
+CMDS.cruise = () => toggleCruise(driving);
 function toggleAutopilot(c) {
+  if (rvLiving || !c.m.tesla) return;
   if (race?.car === c) { toast('You steer during a time trial.'); return; }
   if (autopilot) { autopilot = null; toast('Autopilot off', 1200); tone(700, 500, .15, .06, 'sine'); return; }
   const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), axis = Math.abs(fx) > Math.abs(fz) ? 'x' : 'z', dir = Math.sign(axis === 'x' ? fx : fz) || 1;
   const across = axis === 'x' ? c.z : c.x, line = nearLine(across), hl = nearHwy(across);
-  if (dim === 'o' && Math.abs(across - hl) < HW_W && c.y > HW_Y + .5) { // up on the highway: keep to the lane you're nearest
+  if (dim === 'o' && zoneAt(c.x, c.z) === 'kr' && Math.abs(across - hl) < HW_W && c.y > HW_Y + .5) { // up on the highway: keep to the lane you're nearest
     const lanes = HW_LANES[axis][dir > 0 ? 0 : 1], off = lanes.reduce((b, o) => Math.abs(hl + o - across) < Math.abs(hl + b - across) ? o : b);
+    autoPark = null;
     autopilot = {axis, dir, line: hl, hwy: true, off, set: 100 / 3.6};
     toast(`Autopilot on ${tr(HWY_NAME[axis][0])}: W/S change the speed, steer to take over`, 2500); tone(500, 800, .15, .06, 'sine'); tone(800, 1100, .15, .06, 'sine', null, .15);
     return;
   }
-  if (dim !== 'o' || Math.abs(across - line) > 5) { toast('Autopilot needs a road or a highway: drive onto one first', 2000); return; }
+  const foreign = dim === 'o' && zoneAt(c.x, c.z) !== 'kr';
+  if (foreign) {
+    const C = cityAt(c.x, c.z), T = flmAt(c.x, c.z);
+    const tunnel = axis === 'z' && ROAD_TUNNELS.includes(T) && Math.abs(across - T.x) <= 6;
+    const base = C && (axis === 'x' ? C.z : C.x), street = base + 48 * Math.round((across - base - 2.5) / 48);
+    if (tunnel || C && Math.abs(across - (street + 2.5)) <= 3.3) {
+      const left = COUNTRY[zoneAt(c.x, c.z)]?.left;
+      autopilot = {axis, dir, line: tunnel ? T.x : street, foreign: true,
+        off: tunnel ? (left ? 1 : -1) * dir * 3 : fLane(C, axis, dir), set: 50 / 3.6};
+      autoPark = null; toast('Autopilot on. Steer to take over.', 2200);
+      return;
+    }
+  }
+  if (dim !== 'o' || foreign || Math.abs(across - line) > 5) { toast('Autopilot needs a road or a highway: drive onto one first', 2000); return; }
+  autoPark = null;
   autopilot = {axis, dir, line, set: 50 / 3.6};
   toast('Autopilot on: W/S change the speed, steer to take over', 2500); tone(500, 800, .15, .06, 'sine'); tone(800, 1100, .15, .06, 'sine', null, .15);
 }
 CMDS.fsd = () => {
   if (!driving || taxiRide) return lang === 'en' ? 'Get in the driver’s seat first' : '먼저 운전석에 앉으세요';
+  if (!driving.m.tesla) return 'Autopilot is for Teslas. Use U or /cruise for cruise control.';
   toggleAutopilot(driving);
   return null;
 };
@@ -10743,26 +11237,90 @@ function autopilotStep(c, dt) {
       else if (!ahead && k === 0 && (ap.idle = (ap.idle || 0) + .5) > 5 && hwyApLane(c, 1, false)) toast('Autopilot: moving out of the fast lane', 1500);
     }
   }
-  if (ap.legs) navLeg(c, ap);
+  // The articulated rig turns around the cab, so track that point through corners.
+  const rear = c.rig ? RV_LENGTH : 0;
+  const x = c.x - Math.sin(c.yaw) * rear, z = c.z - Math.cos(c.yaw) * rear;
+  const turn = ap.legs ? navSteering(c, ap, x, z) : null;
   if (!autopilot) return;
-  const along = ap.axis === 'x' ? c.x : c.z, target = ap.line + (ap.hwy ? ap.off : LANE[ap.axis][ap.dir > 0 ? 0 : 1]);
-  // aim at a point in the middle of the lane 8 metres ahead
-  const ax = ap.axis === 'x' ? along + ap.dir * 8 : target, az = ap.axis === 'x' ? target : along + ap.dir * 8;
-  steerCarToward(c, ax, az, dt);
-  // speed: the set speed, less if there's a car ahead or a red light, slower for turns on a route, stopping at its end
-  const navCap = ap.legs ? navLeg(c, ap) : Infinity;
-  if (!autopilot) return;
-  const room = trafficRoom({axis: ap.axis, line: ap.line, dir: ap.dir, a: along, c, honkT: 99, hwy: ap.hwy, off: ap.off});
-  const want = Math.min(ap.set, room * 1.1, navCap);
-  c.speed += Math.max(-14 * dt, Math.min(5 * dt, want - c.speed));
-  if (room < .05) c.speed = Math.min(c.speed, 0);
-  c.speed = Math.max(0, c.speed); c.brake = want < c.speed - .5;
+  const along = ap.axis === 'x' ? x : z;
+  const across = ap.line + (ap.off ?? laneOff(ap.axis, ap.dir));
+  const look = THREE.MathUtils.clamp(5 + c.speed * .43, 6, 17);
+  const roadPose = d => ap.axis === 'x' ? [along + ap.dir * d, across, laneYaw(ap.axis, ap.dir)]
+    : [across, along + ap.dir * d, laneYaw(ap.axis, ap.dir)];
+  const pose = turn?.pose || roadPose;
+  const [ax, az] = pose(turn ? Math.min(4.2, look) : look);
+  const dx = ax - x, dz = az - z, side = dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw);
+  const steering = Math.atan(2 * c.m.wb * side / Math.max(1, dx * dx + dz * dz));
+  const maxSteer = turn ? .78 : .46;
+  c.steer += (THREE.MathUtils.clamp(steering, -maxSteer, maxSteer) - c.steer) * Math.min(1, 11 * dt);
+
+  const room = ap.foreign || turn?.inside ? Infinity :
+    trafficRoom({axis: ap.axis, line: ap.line, dir: ap.dir, a: along, c, honkT: 99, hwy: ap.hwy, off: ap.off, ignorePlayer: true});
+  const goal = ap.legs?.[0];
+  const end = goal?.end !== undefined ? Math.max(0, (goal.end - (ap.axis === 'x' ? c.x : c.z)) * ap.dir) * 1.15 : Infinity;
+  if (ap.cornerExit !== undefined && ((ap.axis === 'x' ? c.x : c.z) - ap.cornerExit) * ap.dir >= 0) delete ap.cornerExit;
+  const speed = turn?.speed ?? (ap.cornerExit !== undefined ? 5 : Infinity);
+  const desire = Math.min(ap.set, room * 1.15, speed, end);
+  const clearance = autopilotClearance(c, ap, pose, desire, dt);
+  const safe = Math.sqrt(Math.max(0, clearance - 1.3) * 16);
+  regulateSpeed(c, Math.max(0, Math.min(desire, safe)), dt);
+  if (clearance < .68 || room < .06) {
+    c.speed = 0; c.brake = true;
+  }
+  ap.blocked = clearance < 2 && c.speed < .3;
+  if (ap.blocked) {
+    ap.blockTime = (ap.blockTime || 0) + dt;
+    if (ap.solid && ap.blockTime > 4) {
+      autopilot = null;
+      if (taxiRide) taxiRide.blocked = true;
+      toast('Autopilot stopped. The road ahead is blocked.', 3500);
+    }
+  } else ap.blockTime = 0;
+}
+function autopilotClearance(c, ap, pose, want, dt) {
+  ap.scanT = (ap.scanT || 0) - dt;
+  if (ap.scanT > 0) return ap.clearance;
+  ap.scanT = .09;
+  ap.solid = false;
+  const nearbyCars = [...cars, ...traffic.map(t => t.c), ...fTraffic.map(t => t.c), ...friendCarList()]
+    .filter(other => other !== c && !(c.borrow && other.id === c.id && other.owner === c.borrow.owner)
+      && other.g.visible && Math.abs(other.y - c.y) < 2 && Math.hypot(other.x - c.x, other.z - c.z) < 58);
+  const horizon = Math.min(48, Math.max(6, Math.max(c.speed, Math.min(want, 18)) ** 2 / 16 + 4));
+  const cab = c.rig ? RV_LENGTH : 0;
+  const rate = -Math.tan(c.steer) / c.m.wb;
+  // Sample the current motion first, then blend to the planned lane or curve.
+  for (let d = .65; d <= horizon; d += d < 3 ? .75 : 1.5) {
+    const yaw0 = c.yaw + rate * Math.min(d, 2);
+    const mx = c.x - Math.sin((c.yaw + yaw0) / 2) * d + cab * (Math.sin(yaw0) - Math.sin(c.yaw));
+    const mz = c.z - Math.cos((c.yaw + yaw0) / 2) * d + cab * (Math.cos(yaw0) - Math.cos(c.yaw));
+    const [px, pz, pathYaw] = pose(d);
+    const t = THREE.MathUtils.clamp((d - .65) / 5, 0, 1);
+    const yaw = yaw0 + Math.atan2(Math.sin(pathYaw - yaw0), Math.cos(pathYaw - yaw0)) * t;
+    const x = THREE.MathUtils.lerp(mx, px + Math.sin(pathYaw) * cab, t);
+    const z = THREE.MathUtils.lerp(mz, pz + Math.cos(pathYaw) * cab, t);
+    const fl = Math.floor, front = c.m.L * (c.rig ? .44 : .38);
+    const fx = fl(x - Math.sin(yaw) * front), fz = fl(z - Math.cos(yaw) * front), y = fl(c.y + .12);
+    const floor = SOLID[getBlock(fx, y - 1, fz)] || SOLID[getBlock(fx, y - 2, fz)] || SOLID[getBlock(fx, y, fz)];
+    const relax = c.rig ? Math.max(0, 1 - d / RV_LENGTH) : 0, turn = yaw - c.yaw;
+    const b0 = c.rig ? THREE.MathUtils.clamp((c.bends[0] - turn) * relax, -.75, .75) : 0;
+    const b1 = c.rig ? THREE.MathUtils.clamp((c.bends[0] + c.bends[1] - turn - b0) * relax, -.75, .75) : 0;
+    const hits = h => !c.rig ? carFront(x, c.y + h, z, yaw, c.m, 1)
+      : t < .7 ? rvHits(x, c.y + h, z, yaw, [b0, b1])
+        : carFront(x - Math.sin(yaw) * cab, c.y + h, z - Math.cos(yaw) * cab, yaw, RV_SECTION, 1);
+    if (!floor || hits(1.25) || c.m.Ht > 2.25 && hits(2.25) || c.m.Ht > 3.25 && hits(3.25)) {
+      ap.solid = true;
+      return ap.clearance = d;
+    }
+    if (nearbyCars.some(o => carsOverlap({x, z, y: c.y, yaw, m: c.m}, o))) return ap.clearance = d;
+  }
+  return ap.clearance = Infinity;
 }
 // Smart Summon: /smart summon brings your car to you, driving itself
 function smartSummon() {
   const c = cars.find(o => o.id === lastCarId) || cars.slice().sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
   if (!c) return "You don't have a car to summon";
   if (driving) return "You're already in a car";
+  if (!c.m.tesla) return 'Smart Summon is available in Teslas.';
   const d = Math.hypot(c.x - P.x, c.z - P.z);
   if (d > 120) return `Your ${c.m.name} is too far away (${Math.round(d)} blocks). Smart Summon works within 120 blocks`;
   c.summon = {t: 0}; c.lightsOn = true;
@@ -10837,44 +11395,102 @@ function roadPointNear(x, z, name) {
 }
 function planRoute(c, dst) {
   const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
-  let A = Math.abs(fx) > Math.abs(fz) ? 'x' : 'z';
-  const onRoad = ax => Math.abs((ax === 'x' ? c.z : c.x) - nearLine(ax === 'x' ? c.z : c.x)) <= 5;
-  if (!onRoad(A)) A = A === 'x' ? 'z' : 'x';
-  if (!onRoad(A)) return null;
-  const L = nearLine(A === 'x' ? c.z : c.x), a0 = A === 'x' ? c.x : c.z, sg = v => v >= 0 ? 1 : -1, P2 = A === 'x' ? 'z' : 'x';
-  if (dst.axis === A && dst.line === L) return [{axis: A, line: L, dir: sg(dst.b - a0), end: dst.b}];
-  if (dst.axis !== A) { const d2 = sg(dst.b - L); return [{axis: A, line: L, dir: sg(dst.line - a0), turnAt: dst.line + laneOff(dst.axis, d2)}, {axis: dst.axis, line: dst.line, dir: d2, end: dst.b}]; }
-  const X = nearLine(dst.b), dP = sg(dst.line - L), d3 = sg(dst.b - X);
-  return [{axis: A, line: L, dir: sg(X - a0), turnAt: X + laneOff(P2, dP)}, {axis: P2, line: X, dir: dP, turnAt: dst.line + laneOff(A, d3)}, {axis: A, line: dst.line, dir: d3, end: dst.b}];
+  let axis = Math.abs(fx) > Math.abs(fz) ? 'x' : 'z';
+  const onRoad = a => Math.abs((a === 'x' ? c.z : c.x) - nearLine(a === 'x' ? c.z : c.x)) <= 5;
+  if (!onRoad(axis)) axis = axis === 'x' ? 'z' : 'x';
+  if (!onRoad(axis)) return null;
+  const around = (start, end) => [...new Set([nearLine(start), nearLine(end)].flatMap(l => [l - ROAD_G, l, l + ROAD_G]))];
+  const crosses = {x: around(c.x, dst.x), z: around(c.z, dst.z)};
+  const pending = [{axis, line: nearLine(axis === 'x' ? c.z : c.x), at: axis === 'x' ? c.x : c.z,
+    dir: Math.sign(axis === 'x' ? fx : fz) || 1, cost: 0, legs: []}];
+  const best = new Map();
+  let result = null, score = Infinity;
+  while (pending.length) {
+    const n = pending.shift();
+    if (n.cost >= score) continue;
+    const left = (dst.b - n.at) * n.dir;
+    if (n.axis === dst.axis && n.line === dst.line && left >= (n.legs.length ? 9 : 0) && n.cost + left < score) {
+      score = n.cost + left;
+      result = [...n.legs, {axis: n.axis, line: n.line, dir: n.dir, end: dst.b}];
+    }
+    const out = n.axis === 'x' ? 'z' : 'x';
+    for (const cross of crosses[n.axis]) {
+      const distance = (cross - n.at) * n.dir, room = c.rig ? RV_LENGTH + 5 : 6;
+      if (distance < room) continue;
+      const cost = n.cost + distance + 9;
+      if (cost >= score) continue;
+      for (const dir of [-1, 1]) {
+        const key = `${out}/${cross}/${dir}/${n.line}`;
+        if (cost >= (best.get(key) ?? Infinity)) continue;
+        best.set(key, cost);
+        const turnAt = cross + laneOff(out, dir);
+        const legs = [...n.legs, {axis: n.axis, line: n.line, dir: n.dir, turnAt}];
+        pending.push({axis: out, line: cross, dir, at: n.line, cost, legs});
+      }
+    }
+  }
+  return result;
 }
 function setNav(q) {
+  if (rvLiving) return 'Return to the driver’s seat first.';
   if (race) return 'You steer during a time trial.';
-  if (!driving) return 'Get in a car first, then type /nav and where to go';
+  if (!driving) return 'Get in a Tesla first, then type /nav and where to go';
+  if (!driving.m.tesla || taxiRide) return 'Use /nav from the driver’s seat of a Tesla. Other cars have /cruise.';
   if (/^\s*(stop|off|cancel)\s*$/i.test(q || '')) { if (autopilot) autopilot = null; return 'Navigation stopped'; }
   if (!(q || '').trim()) return 'Type /nav and a place: gas station, school, mart, park, apartment, mansion, garage, home, or X Z';
-  if (dim !== 'o') return 'Navigation works on the roads of the big world';
+  if (dim !== 'o' || zoneAt(driving.x, driving.z) !== 'kr') return 'Navigation routes use Korean town roads. Press U for lane keeping on supported roads.';
   const dst = navTarget(q);
   if (!dst) return `I don't know where "${q}" is. Try gas station, school, mart, park, apartment, mansion, garage, home, or X Z`;
   { const c = driving; if (c.y > HW_Y + .5 && (Math.abs(c.x - nearHwy(c.x)) < HW_W || Math.abs(c.z - nearHwy(c.z)) < HW_W)) return 'Navigation starts from a town road. On the highway, press U for Autopilot'; }
   const legs = planRoute(driving, dst);
   if (!legs) return 'Drive onto a road first, then set the destination';
+  autoPark = null;
   autopilot = {axis: legs[0].axis, line: legs[0].line, dir: legs[0].dir, set: Math.max(14, autopilot ? autopilot.set : 18), legs, dest: dst};
   tone(500, 800, .15, .06, 'sine'); tone(800, 1100, .15, .06, 'sine', null, .15);
   return `Navigating to ${dst.name} (${Math.round(Math.abs(dst.x - driving.x) + Math.abs(dst.z - driving.z))} m). Autopilot is driving: steer to take over`;
 }
-// one step of the route: switch to the next road at a turn, slow down for turns and stop at the end
-function navLeg(c, ap) {
-  const leg = ap.legs[0], along = leg.axis === 'x' ? c.x : c.z;
-  if (leg.turnAt !== undefined && (leg.turnAt - along) * leg.dir <= 4.5 && ap.legs.length > 1) {
-    ap.legs.shift(); const n = ap.legs[0]; ap.axis = n.axis; ap.line = n.line; ap.dir = n.dir;
-    tone(660, 660, .06, .04, 'square'); tone(660, 660, .06, .04, 'square', null, .25); // the indicator ticking
-    return Infinity;
+function navSteering(c, ap, x, z) {
+  let leg = ap.legs[0];
+  const tail = c.rig ? RV_LENGTH : 0;
+  if (leg.turnAt !== undefined && ap.legs.length > 1) {
+    const next = ap.legs[1], a = leg.axis === 'x', i = leg.dir, o = next.dir;
+    const from = leg.line + laneOff(leg.axis, i), jx = a ? leg.turnAt : from, jz = a ? from : leg.turnAt;
+    const straight = ((a ? x - jx : z - jz) * i);
+    const across = ((a ? z - jz : x - jx) * o);
+    const radius = Math.max(c.rig ? 4.6 : 4.2, c.m.wb * 1.14);
+    const length = radius * Math.PI / 2;
+    const remaining = (a ? Math.cos(c.yaw) : Math.sin(c.yaw)) * -o;
+    if (across > radius - .45 && remaining > .9 && Math.abs(straight) < 1.45) {
+      ap.legs.shift(); leg = ap.legs[0]; ap.scanT = 0;
+      if (c.rig) ap.cornerExit = (a ? c.z : c.x) + o * c.m.L * .8;
+    } else {
+      const inside = straight >= -radius - .2;
+      const progress = !inside ? straight + radius : across > radius ?
+        length + across - radius : radius * THREE.MathUtils.clamp(Math.atan2(straight + radius, radius - across), 0, Math.PI / 2);
+      const pose = d => {
+        const s = progress + d;
+        let along, cross, fx, fz;
+        if (s < 0) { along = s - radius; cross = 0; fx = 1; fz = 0; }
+        else if (s > length) { along = 0; cross = s - length + radius; fx = 0; fz = 1; }
+        else {
+          const angle = s / radius;
+          along = radius * (Math.sin(angle) - 1); cross = radius * (1 - Math.cos(angle));
+          fx = Math.cos(angle); fz = Math.sin(angle);
+        }
+        return a ? [jx + along * i, jz + cross * o, Math.atan2(-fx * i, -fz * o)]
+          : [jx + cross * o, jz + along * i, Math.atan2(-fz * o, -fx * i)];
+      };
+      const turnSpeed = c.rig ? 3 : 4.3;
+      // Start slowing before the cab reaches the corner and keep the turn speed until the rear is following it.
+      return {pose, inside, speed: Math.sqrt(turnSpeed ** 2 + 9 * Math.max(0, -progress - tail * .65))};
+    }
   }
   ap.axis = leg.axis; ap.line = leg.line; ap.dir = leg.dir;
-  if (leg.turnAt !== undefined) { const d = (leg.turnAt - along) * leg.dir; return d < 30 ? 5 + Math.max(0, d) * .5 : Infinity; }
-  const left = (leg.end - along) * leg.dir;
-  if (left < 1.2 && Math.abs(c.speed) < 1) { autopilot = null; c.speed = 0; toast(`You have arrived at ${ap.dest.name}!`, 3500); [523, 659, 784].forEach((f, i) => tone(f, f, .2, .07, 'triangle', null, i * .14)); return 0; }
-  return Math.max(0, left) * 1.1;
+  if (leg.end !== undefined && (leg.end - (leg.axis === 'x' ? c.x : c.z)) * leg.dir < 1.25 && Math.abs(c.speed) < 1) {
+    autopilot = null; c.speed = 0;
+    toast(`You have arrived at ${ap.dest.name}!`, 3500);
+    [523, 659, 784].forEach((f, i) => tone(f, f, .2, .07, 'triangle', null, i * .14));
+  }
 }
 CMDS.nav = a => setNav(a);
 CMDS.navigate = CMDS.nav;
@@ -11323,7 +11939,7 @@ function rainbowRoad(dt) {
   }
   const m = rainbowMesh, len = 26, X = ap.axis === 'x', tex = rainbowTexFor(ap.axis);
   if (m.material.map !== tex) { m.material.map = tex; m.material.needsUpdate = true; }
-  const across = ap.line + (ap.hwy ? ap.off : LANE[ap.axis][ap.dir > 0 ? 0 : 1]), along = (X ? c.x : c.z) + ap.dir * (c.m.L / 2 + len / 2);
+  const across = ap.line + (ap.off ?? laneOff(ap.axis, ap.dir)), along = (X ? c.x : c.z) + ap.dir * (c.m.L / 2 + len / 2);
   m.visible = true;
   m.scale.set(X ? len : 2.2, X ? 2.2 : len, 1);
   m.position.set(X ? along : across, c.y + .05, X ? across : along);
@@ -12302,7 +12918,11 @@ function buildForeign(cx, cz, inC, set, at, fillUnder) {
       set(x, CITY_Y - 1, z, STONE); fillUnder(x, CITY_Y - 1, z, H);
       const mx = fmod(x - (C || L).x, 48), mz = fmod(z - (C || L).z, 48), street = mx < 6 || mz < 6;
       if (L) { set(x, CITY_Y, z, B2.smooth_stone); L.col(x - L.x, z - L.z, (h, b) => { if (CITY_Y + h >= 1 && CITY_Y + h < H) set(x, CITY_Y + h, z, b); }); continue; }
-      if (flmAt(x, z, 14)) { set(x, CITY_Y, z, (x + z) % 7 ? B2.smooth_stone : B2.quartz); continue; } // a plaza round it
+      const nearbyLandmark = flmAt(x, z, 14);
+      if (nearbyLandmark && !(nearbyLandmark.roadConnection && street)) {
+        set(x, CITY_Y, z, (x + z) % 7 ? B2.smooth_stone : B2.quartz);
+        continue;
+      }
       if (street) { set(x, CITY_Y, z, (mx === 3 || mz === 3) && !(mx < 6 && mz < 6) ? (COUNTRY[zone]?.left ? B2.road_white : B2.road_yellow) : B2.asphalt); continue; }
       if (mx < 8 || mz < 8 || mx > 45 || mz > 45) { set(x, CITY_Y, z, B2.smooth_stone); continue; } // the pavement
       const lu = mx - 8, lv = mz - 8, li = lu < 18 ? 0 : lu >= 20 ? 1 : -1, lj = lv < 18 ? 0 : lv >= 20 ? 1 : -1;
@@ -13893,11 +14513,11 @@ const ZOOS = [
 ].map(Z => ({...Z, hu: 90, hv: 73, col(u, v, put) { zooCol(u, v, put, Z.color); }}));
 const SEOUL_ZOO = ZOOS[1];
 const seoulAttractionNear = (L, x, z, pad) => Math.abs(x - L.x) <= L.hu + pad && Math.abs(z - L.z) <= L.hv + pad;
-function buildSeoulAttraction(data, ox, oz, Z) {
-  if (!seoulAttractionNear(Z, ox + 8, oz + 8, 22)) return;
+function buildSeoulAttraction(data, ox, oz, Z, pad = 14) {
+  if (!seoulAttractionNear(Z, ox + 8, oz + 8, pad + 8)) return;
   for (let x = ox; x < ox + CS; x++) {
     for (let z = oz; z < oz + CS; z++) {
-      if (!seoulAttractionNear(Z, x, z, 14)) continue;
+      if (!seoulAttractionNear(Z, x, z, pad)) continue;
       const base = idxOf(x - ox, 0, z - oz);
       data.fill(AIR, base + CITY_Y + 1, base + H);
       data[base + CITY_Y - 1] = STONE;
@@ -13906,6 +14526,147 @@ function buildSeoulAttraction(data, ox, oz, Z) {
     }
   }
 }
+/* ---------- campgrounds and road tunnels ---------- */
+const CAMP_BAYS = [-24, -13, 13, 24];
+const CAMP_BAY_Z = -15;
+const CAMP_TENTS = [[-29, 19], [-17, 25], [17, 25], [29, 19]];
+const CAMP_TREES = [[-37, -26], [-37, -9], [37, -24], [36, -9], [-37, 33], [36, 32], [6, 33], [-7, 33], [-10, -31], [11, -31]];
+const RV_CAMPS = [
+  {k: 'pine', al: ['pine campground'], ko: '소나무 숲 캠핑장', en: 'Pine Woods Campground', x: 4072, z: 5841, color: B2.green_wool},
+  {k: 'gumtree', al: ['sydney campground'], ko: '검트리 캠핑장', en: 'Gumtree Campground', x: 75627, z: 69018, color: B2.yellow_wool}
+].map(C => ({...C, hu: 42, hv: 38, roadConnection: true, entry: [7, 9], yaw: Math.PI, pitch: -.08,
+  col(u, v, put) { campgroundCol(C, u, v, put); }}));
+function fourPersonTent(x, z, color, put) {
+  const roof = 5 - x;
+  put(roof, color);
+  if (x === 3 || z === 4 || z === -4 && x >= 2) {
+    for (let h = 1; h < roof; h++) put(h, z === 4 && x === 0 && h === 2 ? GLOW : color);
+  }
+  if (x === 2 && (z === -1 || z === 2)) put(1, BED);
+}
+function pitchRvTent(c) {
+  if (dim !== 'o') { toast('Pitch the tent in the Overworld.'); return; }
+  const cloth = B2.lightblue_wool, layout = [];
+  for (let u = -3; u <= 3; u++) for (let v = -4; v <= 4; v++) {
+    fourPersonTent(Math.abs(u), v, cloth, (h, b) => layout.push([u, h, v, b]));
+  }
+  const supplies = layout.reduce((stock, [u, h, v, b]) => stock.set(b, (stock.get(b) || 0) + 1), new Map());
+  if (mode === 's' && [...supplies].some(([id, n]) => countOf(id) < n)) {
+    toast('Bring ' + [...supplies].map(([id, n]) => n + ' ' + nameOf(id)).join(', ') + ' to pitch your tent.', 5000);
+    return;
+  }
+  const y = Math.floor(c.y + .15);
+  if (y < 1 || y + 4 >= H) return;
+  for (const distance of [7, 10, 13]) for (const side of [-1, 1]) {
+    const x = Math.floor(c.x + Math.cos(c.yaw) * distance * side);
+    const z = Math.floor(c.z - Math.sin(c.yaw) * distance * side);
+    if (!clearTentGround(x, y, z)) continue;
+    if (mode === 's') for (const [id, n] of supplies) take(id, n);
+    for (const [u, h, v, b] of layout) setBlock(x + u, y - 1 + h, z + v, b);
+    toast('Four-person tent pitched beside the motorhome.', 3200);
+    return;
+  }
+  toast('Park beside a clear, flat grassy area to pitch the tent.', 3200);
+}
+function clearTentGround(x, y, z) {
+  for (let u = -3; u <= 3; u++) for (let v = -4; v <= 4; v++) {
+    if (getBlock(x + u, y - 1, z + v) !== GRASS) return false;
+    for (let h = 0; h < 5; h++) if (getBlock(x + u, y + h, z + v) !== AIR) return false;
+  }
+  return !cars.some(c => Math.abs(c.y - y) < 3 && Math.hypot(c.x - x, c.z - z) < c.m.L / 2 + 5);
+}
+function campgroundCol(C, u, v, put) {
+  put(0, GRASS);
+  const bay = CAMP_BAYS.find(x => Math.abs(u - x) <= 4);
+  if (Math.abs(u) <= 3 && v <= 6 || Math.abs(u) <= 31 && v >= -6 && v <= 4) {
+    put(0, B2.asphalt);
+    return;
+  }
+  if (bay !== undefined && v >= -24 && v < -6) {
+    put(0, Math.abs(u - bay) === 4 || v === -24 ? B2.road_white : B2.asphalt);
+    return;
+  }
+  if (Math.abs(u) <= 32 && v >= 7 && v <= 11 || Math.abs(u) <= 2 && v > 11 && v <= 29) put(0, B2.sandstone);
+  for (const [tu, tv] of CAMP_TENTS) {
+    const x = Math.abs(u - tu), z = v - tv;
+    if (x > 3 || Math.abs(z) > 4) continue;
+    put(0, PLANKS);
+    fourPersonTent(x, z, C.color, put);
+    return;
+  }
+  const x = Math.abs(u), z = Math.abs(v - 19);
+  if (x <= 3 && z <= 3) put(0, COBBLE);
+  if (x === 0 && z === 0) put(1, GLOW);
+  if ((x === 2 && z <= 2) || (x === 1 && z === 2)) put(1, LOG);
+  if (x >= 7 && x <= 10 && (v === 16 || v === 18)) put(1, LOG);
+  if (x >= 7 && x <= 10 && v === 17) { put(1, LOG); put(2, PLANKS); }
+  const tree = CAMP_TREES.find(([tx, tz]) => Math.abs(u - tx) <= 4 && Math.abs(v - tz) <= 4);
+  if (tree) zooTree(u, v, put, ...tree, C.k === 'gumtree' ? 'acacia' : 'oak');
+}
+FLM.push(...RV_CAMPS);
+CMDS.camp = arg => {
+  const name = (arg || '').toLowerCase();
+  const C = RV_CAMPS.find(C => [C.k, C.ko, C.en.toLowerCase(), ...C.al].includes(name));
+  if (!C) return 'Choose a campground with /camp pine or /camp gumtree.';
+  if (dim !== 'o' || sleeping || dead) return 'Visit a campground from the Overworld while awake.';
+  const c = driving;
+  if (!c) {
+    goTo(C.x + C.entry[0], CITY_Y + 1, C.z + C.entry[1]);
+    P.yaw = C.yaw; P.pitch = C.pitch; P.fly = false; saveDirty = true;
+    return C.en;
+  }
+  if (!c.m.rv || !cars.includes(c) || c.borrow || c.borrowedBy) return 'Use your own motorhome, or get out to visit on foot.';
+  const y = CITY_Y + 1, z = C.z + CAMP_BAY_Z + .5, yaw = 0;
+  const occupied = cars.filter(other => other !== c);
+  for (const a of avatars.values()) if (a.car?.g.visible) occupied.push(a.car);
+  for (const f of friendParked.values()) if (f.d === here()) occupied.push(...f.list);
+  for (const u of CAMP_BAYS) {
+    const x = C.x + u + .5;
+    if (occupied.some(other => Math.abs(other.y - y) < 3 && Math.hypot(other.x - x, other.z - z) < (other.m.L + c.m.L) / 2)) continue;
+    const points = carPts(x, z, yaw, c.m);
+    if (!points.every(([px, pz]) => {
+      const bx = Math.floor(px), bz = Math.floor(pz);
+      return SOLID[getBlock(bx, y - 1, bz)] && [0, 1, 2].every(h => getBlock(bx, y + h, bz) === AIR);
+    })) continue;
+    leaveRvCabin();
+    autoPark = null; autopilot = null;
+    Object.assign(c, {x, y, z, yaw, speed: 0, steer: 0, vy: 0, tilt: 0, brake: false, bends: [0, 0]});
+    Object.assign(P, {x, y: y + .35, z, yaw, pitch: -.18, vx: 0, vy: 0, vz: 0});
+    st.fallY = null; syncCar(c, 0); saveDirty = true;
+    return 'Parked at ' + C.en + ' · ' + (TOUCH ? 'tap Cabin' : 'press Ctrl+S to go inside');
+  }
+  return 'All motorhome bays are occupied or blocked.';
+};
+
+const ROAD_TUNNELS = [
+  {k: 'hakone tunnel', ko: '하코네 산 터널', en: 'Hakone Mountain Tunnel', x: 57331, z: 26758, half: 49, wall: SBRICK, rock: STONE},
+  {k: 'sydney tunnel', ko: '시드니 언덕 터널', en: 'Sydney Hills Tunnel', x: 75627, z: 69967, half: 55, wall: B2.smooth_stone, rock: B2.sandstone}
+].map(T => ({...T, hu: 24, hv: 92, roadConnection: true, entry: [-3, -79], yaw: Math.PI, pitch: -.05,
+  col(u, v, put) { tunnelCol(T, u, v, put); }}));
+function tunnelCol(T, u, v, put) {
+  const x = Math.abs(u), z = Math.abs(v);
+  const shoulder = z >= 86 ? 11 : 7;
+  const road = x <= shoulder;
+  const paint = x === shoulder || u === 0 && (z > T.half || z % 8 < 4);
+  put(0, road ? (paint ? B2.road_white : B2.asphalt) : GRASS);
+  if (z > T.half) {
+    if (z === T.half + 8 && x === 8) {
+      for (let h = 1; h <= 4; h++) put(h, IRON);
+      put(5, GLOW);
+    }
+    return;
+  }
+  const mouth = z >= T.half - 2;
+  const height = Math.max(x <= 8 ? 8 : 0, Math.round(20 - x * .95 - z * .16));
+  for (let h = 1; h <= height; h++) {
+    if (x <= 6 && h <= 6) continue;
+    const lamp = z % 8 === 0 && (h === 6 && x === 7 || h === 7 && x === 3);
+    const lining = x === 7 && h <= 6 || x <= 7 && h === 7 || mouth && x <= 9 && h <= 8;
+    put(h, lamp ? GLOW : lining ? T.wall : h === height && !mouth ? GRASS : T.rock);
+  }
+}
+FLM.push(...ROAD_TUNNELS);
+
 const ZOO_PENS = [
   {k: 'panda', ko: '🐼 판다관 熊猫馆', en: '🐼 Panda House', u0: -86, u1: -20, v0: -64, v1: -10, mobs: [['panda', 5]]},
   {k: 'tiger', ko: '🐯 호랑이 老虎', en: '🐯 Tigers', u0: -12, u1: 34, v0: -64, v1: -28, mobs: [['tiger', 2]]},
@@ -15882,7 +16643,7 @@ function loop(now) {
   if (saveDirty && now - lastSave > 4000) persist();
   renderRealityView(now);
   renderCarMirrors(now);
-  const frontBody = playing && carView === 2 ? driving?.g : null, visible = frontBody?.visible;
+  const frontBody = playing && carView === 2 && !rvLiving ? driving?.g : null, visible = frontBody?.visible;
   if (frontBody) frontBody.visible = false;
   try { renderer.render(scene, cam); } finally { if (frontBody) frontBody.visible = visible; }
   if (playing && driving) renderTopView();

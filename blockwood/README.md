@@ -7,6 +7,7 @@ build on it, fly over it. The world saves in the browser.
 > <https://unimai.net/blockwood/>
 
 The title screen and `/version` show the running release. Increase the title-screen version by 0.5 with each release (for example, 15.5, 16.0, 16.5).
+Version **17.5** adds helicopter passenger seats, a shorter Tesla Motorhome with a walk-in cabin, electric cooktops, refrigerators, campgrounds, road tunnels, improved Tesla Autopilot, and cruise control for other cars.
 Version **17.0** adds driving time trials, all 17 Tōkaidō Shinkansen stations, Hikari service, and a taxi to Odawara Castle.
 Version **16.5** adds Singapore, Australia, the Tesla Motorhome, traffic physics, car portals, and higher job pay.
 Version **16.0** adds Big Ben, Tower Bridge, the Arc de Triomphe, the Balboa Park Botanical Building, and hotels for trips abroad.
@@ -70,6 +71,9 @@ Version **15.5** introduced helicopters and the name **unimai block**.
 - **Helicopters**: find one in the Creative backpack or in your Survival inventory. Take off straight up,
   hover, and land without a runway. The cockpit tablet shows speed, altitude, heading, and the direction
   and distance to an airport. The twin arcade rifles hit hostile monsters.
+  In multiplayer, up to two friends can right-click or tap your helicopter while you are in the pilot’s seat.
+  Passengers use **C** or **View** to switch between the cabin and trailing camera, and **Shift** or **Exit** to get out.
+  A parachute opens if they leave in midair.
 - **Beds** (3 wool + 3 planks): sleep through the night if no monsters are close, and wake up
   there after dying.
 
@@ -299,19 +303,27 @@ Version **15.5** introduced helicopters and the name **unimai block**.
   `/tp car` takes you to your car (the one you drove last), and `/tp tesla model s` (any car name) takes you to your
   car of that model, or the nearest one around if you don't have one.
 
-- **Tesla features** (in any car): a **screen** in the corner shows the gear (P R N D), speed, battery and a
+- **Driver assists**: a **screen** in the corner shows the gear (P R N D), speed, battery and a
   live **view from above** the car; when you go slowly or reverse it grows into the **parking view**, with green,
   yellow and red lines and centimetres for anything close (walls or other cars) and a beep that speeds up.
-  **U** turns on **Autopilot** on a road: it keeps to its lane at the set speed (W/S change it), slows for cars
-  ahead and stops at red lights; steering takes over. With Autopilot on, the center tablet and corner display show
+  **U** turns on **Autopilot** in a Tesla. It keeps to its lane, slows early for turns and obstacles, and stops at
+  red lights. The articulated motorhome takes turns more slowly. W/S change the set speed and steering takes over.
+  In other cars **U** or `/cruise` holds your current speed while you steer. Braking cancels cruise control.
+  With Autopilot on, the center tablet and corner display show
   a live **Reality View** of the road ahead. Press **C** (touch: **View**) to cycle through chase, driver's seat,
   hood-free front camera, and side camera. The corner display keeps showing Reality View in all four. Type `/fsd`
   to toggle Autopilot.
   Road traffic uses the same block collisions, gravity, and water drag as player cars. Cars can enter Nether and End
   portals. In solo play, traffic cars that drive into a portal park near the other side when you visit it. Mob
   attacks cannot hurt you while you are inside a car.
-  The **Tesla Motorhome** has three linked sections, is 19.8 blocks long and 2.4 blocks wide, and bends around
-  turns. Find it in the Creative backpack or use `/buy car tesla motorhome` in Survival.
+  The **Tesla Motorhome** is 13.992 blocks long (2.12 Tesla Semis), 2.4 blocks wide, and still bends at both joints.
+  Find it in the Creative backpack or use `/buy car tesla motorhome` in Survival. Park on solid ground and press
+  **Ctrl+S** (or **V**, touch: **Cabin**), then walk around using WASD or the stick. Press **E** (touch: **Use**) at
+  the electric cooktop to cook without coal, at the chest or fridge to store things, or at the bunk beds to sleep through
+  the night. The cabin has a thin metal floor. Use the tent kit beside the bed to pitch a four-person tent on nearby
+  flat grass. In Survival, bring light blue wool, four beds, and a glowstone block. Press **Ctrl+S** again or tap **Drive** to return to the driver's seat.
+  Three friends can ride along by right-clicking the occupied motorhome. From outside, right-click the rear hatch
+  to open the 2×3 trunk with six storage slots.
   In the driver's seat, the two side mirrors and the center rear-view mirror show live traffic behind the car.
   It works up on the highways too (올림픽대로 and 경부고속도로):
   it keeps to the lane you're in, goes faster (from 100 km/h) and has no traffic lights to stop for. Tap A or D to
@@ -499,6 +511,14 @@ Version **15.5** introduced helicopters and the name **unimai block**.
 - **🇦🇺 호주 (Australia)**: use `/tp sydney`, `/tp sydney opera house`, or `/tp taronga zoo`. Take
   `/flight sydney` from Incheon on Korean Air or from Singapore on Singapore Airlines or Qantas. Traffic keeps
   left in both new countries, and both cities have hotels for visitors.
+- **Kitchen appliances**. Place an electric cooktop and right-click it to cook raw meat or fish without coal.
+  A refrigerator takes up two blocks vertically. Right-click either half to open the same storage. Both are in
+  the Creative backpack and have Survival crafting recipes.
+- **Camping**. Use `/camp pine` for Pine Woods Campground in Korea or `/camp gumtree` for Gumtree Campground
+  near Sydney. Driving your own motorhome puts you in a free parking bay. Each camp has tents with beds,
+  picnic tables, and a campfire circle.
+- **Road tunnels**. Use `/tp hakone tunnel` or `/tp sydney tunnel` to visit the two-lane tunnels. Both have
+  lights inside and enough headroom for the motorhome.
 - **Driving time trials**: type `/race singapore` for the Singapore Circuit or `/race sydney` for the Sydney Rally.
   A loaner car lines up for the countdown. Drive through the glowing gates in order and beat the medal times.
   Your browser saves your best times. Use `/race best` to see them or `/race quit` to leave a race.
