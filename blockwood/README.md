@@ -15,17 +15,15 @@ Version **16.5** adds Singapore, Australia, the Tesla Motorhome, traffic physics
 Version **16.0** adds Big Ben, Tower Bridge, the Arc de Triomphe, the Balboa Park Botanical Building, and hotels for trips abroad.
 Version **15.5** introduced helicopters and the name **unimai block**.
 
-## Local time
+## Game time
 
-The clock and daylight follow the real time where your character is, including daylight saving time. Over open
-water the clock keeps the last land time zone. `/day`, `/night`, and `/time` set a temporary clock for your game.
-Changing time zones or using `/realtime` goes back to the live clock. Vancouver is 16 hours behind Seoul year-round
-under British Columbia’s rules since March 2026.
+One game day takes 10 minutes of play. The clock keeps the same time when you travel.
+Use `/day`, `/night`, or `/time` to set the clock, or sleep in a bed at night to skip to morning.
 
 ## School
 
 At the bottom of the pause menu, **Set age** sets your character's age on this browser. Leave the box blank
-and save to clear it. Characters under 15 head to school between 8:00 a.m. and 3:00 p.m. local time when they are free to walk.
+and save to clear it. Characters under 15 head to school between 8:00 a.m. and 3:00 p.m. game time when they are free to walk.
 Stay in the classroom for a 20-second lesson. Use `/school` to visit or return to class.
 Characters aged 15 or older can visit school whenever they want.
 
@@ -720,8 +718,7 @@ joins with the same code is in the same world:
   on the trade table (in Creative, a stack of 64 of any block), and when you both press **Trade**
   the two piles swap. Click your side of the table to take something back; **Done** calls the trade
   off and gives everything back. If either of you changes the table, you both press Trade again.
-- The room shares **weather**. Your clock follows the real local time where you are, so friends in different
-  time zones can see different times. Clock commands only change your view of time.
+- Friends in a room share the same **game clock and weather**, including changes from clock commands.
 - **Find your friends**: everyone in the room has a marker with their name and distance; when
   they're off-screen, a yellow arrow at the edge of the screen points the way. Type `/find` to
   hear where everyone is ("Alice: 61 blocks east", or which world they're in), and `/tp Alice`

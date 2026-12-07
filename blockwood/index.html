@@ -1746,8 +1746,8 @@ function selectSlot(i) {
   toast(it ? nameOf(it.id) : 'Empty hand');
 }
 function clock() {
-  if (localClock && !timeOverride) return localClock.time;
-  const t = (6 + tod * 24) % 24, h = Math.floor(t), m = Math.floor((t - h) * 60);
+  const minutes = gameMinutes();
+  const h = Math.floor(minutes / 60), m = minutes % 60;
   return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
 }
 function updateInfo() {
@@ -1764,7 +1764,7 @@ const validPosition = (p, length) => Array.isArray(p) && p.length >= length && p
 function serialize() {
   const e = {};
   for (const [k, m] of edits) e[k] = [...m];
-  return {seed: SEED, eh: H, edits: e, p: playerPosition(), bigWorld: dim === 'o' ? bigWorldPosition() : lastBigWorld, fly: P.fly, tod, sel, rd: RD, snd: S.on, schoolAttendedAt,
+  return {seed: SEED, eh: H, edits: e, p: playerPosition(), bigWorld: dim === 'o' ? bigWorldPosition() : lastBigWorld, fly: P.fly, tod, sel, rd: RD, snd: S.on, schoolDoneToday,
     mode, invs: {c: packInv(invs.c), s: packInv(invs.s)}, hp: st.hp, food: st.food, spawn: spawnPt,
     planes: planeList(), cars: carList(), carsX: carStash, portalTraffic: trafficPortalArrivals, dim: here(), planesX: planeStash, dreams: Object.fromEntries(dreamPortals), end: endState, ob: obN, garages: [...garagesDone].slice(-3000), sumGarages, w: [weather, Math.round(wLeft)], seasonAge, weatherHold: Math.max(0, weatherOverride - performance.now() / 1000), pets: petKinds, clones: clonesWanted, signs: Object.fromEntries(signs || []), chests: Object.fromEntries([...chests].map(([k, a]) => [k, packChest(a)]).filter(e => e[1]))};
 }
@@ -1790,8 +1790,7 @@ function spawn() {
   P.x = 8.5; P.z = 8.5; P.y = LOW - 4; P.fly = true;
 }
 function applySave(s, startInBigWorld = true) {
-  schoolAttendedAt = Number.isFinite(s?.schoolAttendedAt) ? s.schoolAttendedAt : null; lesson = null; nextSchoolTry = 0;
-  timeOverride = null; lastLandZone = LOCAL_ZONES.kr;
+  resetSchool(s?.schoolDoneToday === true);
   trafficPortalArrivals = savedTrafficPortals(s?.portalTraffic); trafficPortalT = 0;
   dreamPortals.clear();
   if (s && s.dreams && typeof s.dreams === 'object') for (const [k, v] of Object.entries(s.dreams)) if (Number.isInteger(v) && (v === -1 || isBlock(v))) dreamPortals.set(k, v);
@@ -1881,7 +1880,7 @@ function seedOf(text) {
   return h;
 }
 function newWorld(seed = null) {
-  schoolAttendedAt = null; lesson = null; nextSchoolTry = 0; timeOverride = null;
+  resetSchool();
   trafficPortalArrivals = []; trafficPortalT = 0;
   chests = new Map();
   petKinds = []; clonesWanted = 0;
@@ -3079,12 +3078,11 @@ function restThroughNight(onWake) {
   sleepEl.classList.add('on');
   [392, 330, 262].forEach((f, i) => tone(f, f * .99, .7, .12, 'sine', null, i * .55));
   setTimeout(() => {
-    if (timeOverride) setTod(.02);
-    sleeping = false; saveDirty = true;
+    setTod(.02); sleeping = false; saveDirty = true;
     if (weather === 'storm') setWeather('clear');
     sleepEl.classList.remove('on');
     onWake?.();
-    toast(timeOverride ? 'Good morning!' : 'You rested.', 2000);
+    toast('Good morning!', 2000);
   }, 2400);
 }
 function emitBed(g, x, y, z, sl, tl) {
@@ -4512,7 +4510,7 @@ async function mpJoinRoom() {
   // load the room's world
   resetWorld(); clearMobs(); edits.clear(); chests = new Map(); chestF = null; dreamPortals.clear(); signs = new Map(); refreshSigns();
   trafficPortalArrivals = []; trafficPortalT = 0;
-  schoolAttendedAt = null; lesson = null; nextSchoolTry = 0; timeOverride = null;
+  resetSchool();
   SEED = meta.seed | 0; dim = 'o'; planeStash = {}; endState = freshEnd(); obN = 0; spawnPt = null; P.fly = false;
   spawn(); renderHotbar();
   const me = R('/players/' + mp.uid);
@@ -4663,7 +4661,7 @@ const myName = () => mp.on ? mp.name : (mpName.value.trim() || 'You').slice(0, 1
 const CMDS = {
   version: () => `unimai block ${$('#gameVersion').textContent}`,
   mute: () => toggleSound(),
-  help: () => 'Admin commands: type /admin. Hold the knife and right-click a block to cut it open. Commands: /find  /tp NAME  /tp X Y Z  /tp CAR MODEL  /nav PLACE or X Z  /smart summon  /summon garage  /spawn  /set room spawn point  /trade NAME  /pvp on|off  /kick NAME  /kill  /life NAME  /clone  /unclone  /summon 10 NAME  /unsummon  /no more NAME  /mobs  /day  /night  /weather rain|storm|clear  /mute  /school  /realtime  /seed  /fly  /race  /hotel  /camp  /set home  /version  /clear',
+  help: () => 'Admin commands: type /admin. Hold the knife and right-click a block to cut it open. Commands: /find  /tp NAME  /tp X Y Z  /tp CAR MODEL  /nav PLACE or X Z  /smart summon  /summon garage  /spawn  /set room spawn point  /trade NAME  /pvp on|off  /kick NAME  /kill  /life NAME  /clone  /unclone  /summon 10 NAME  /unsummon  /no more NAME  /mobs  /day  /night  /weather rain|storm|clear  /mute  /school  /seed  /fly  /race  /hotel  /camp  /set home  /version  /clear',
   day: () => { setTod(.1); return 'The sun comes up'; },
   night: () => { setTod(.6); return 'Night falls… watch out for monsters'; },
   seed: () => 'World seed: ' + SEED,
@@ -5022,12 +5020,20 @@ function lightning() {
   setTimeout(() => { boltMesh.visible = false; }, 180);
   setTimeout(() => { noise(2.6, 'lowpass', 160, .7, .7, null, 40); noise(.5, 'lowpass', 900, .5, .35, null, 200); }, d / 340 * 1000 * 3);
 }
-// Weather commands affect the room. Clock commands override time on this screen until travel or /realtime.
+// Clock and weather changes are shared with everyone in the room.
 const serverNow = () => Date.now() + (mp.off || 0);
-function setTod(t) {
-  updateLocalClock();
-  timeOverride = {t, zone: lastLandZone, at: serverNow()};
+const wrapDay = t => t - Math.floor(t);
+const gameDayPhase = t => wrapDay(t + .25); // tod starts at 06:00
+const gameMinutes = () => Math.floor(gameDayPhase(tod) * 1440 + 1e-8) % 1440;
+let roomClock = null;
+function moveClock(t, crossedMidnight = gameDayPhase(t) < gameDayPhase(tod)) {
   tod = t;
+  if (crossedMidnight && schoolDoneToday) { schoolDoneToday = false; saveDirty = true; }
+}
+function setTod(t) {
+  moveClock(t);
+  saveDirty = true;
+  if (mp.on && mp.sky) quiet(mp.fb.update(R('/sky'), {tod: t, at: serverNow()}));
 }
 function setWeather(w, secs = nextWeather(w === 'clear' ? 'rain' : 'clear')[1]) {
   weather = w; wLeft = secs; weatherOverride = performance.now() / 1000 + secs; saveDirty = true;
@@ -5041,8 +5047,13 @@ function mpSky(v) {
 }
 let skyTryT = 0;
 function updateWeather(dt) {
-  if (mp.on && mp.sky) { // the room's weather
+  if (mp.on && mp.sky) { // the room's clock and weather
     const now = serverNow(), s = mp.sky;
+    const progress = s.tod + (now - s.at) / (DAY * 1000);
+    const day = Math.floor(progress + .25), time = wrapDay(progress);
+    if (roomClock?.at === s.at && roomClock.start === s.tod) moveClock(time, day > roomClock.day);
+    else moveClock(time, roomClock !== null && gameDayPhase(time) < gameDayPhase(tod));
+    roomClock = {at: s.at, start: s.tod, day};
     weather = s.w; wLeft = (s.until - now) / 1000;
     if (wLeft <= 0 && (skyTryT -= dt) <= 0) { // the first one to notice moves the weather on, once
       skyTryT = 3;
@@ -5053,12 +5064,12 @@ function updateWeather(dt) {
       }));
     }
   } else {
+    moveClock(wrapDay(tod + dt / DAY), gameDayPhase(tod) + dt / DAY >= 1);
     if ((wLeft -= dt) <= 0) {
       [weather, wLeft] = nextWeather(weather);
       if (dim !== 'n' && dim !== 'e') toast(W_NAME[weather], 2000);
     }
   }
-  updateLocalClock();
   seasonAge += dt;
   const loc = localClimate(), manual = mp.on ? (mp.sky?.manualUntil || 0) > serverNow() : weatherOverride > performance.now() / 1000;
   regionalWeather = loc && !manual ? climateWeather(loc, serverNow() / 1000) : weather;
@@ -17583,88 +17594,14 @@ function emitShape(g, pi, x, y, z, b, sl, tl) {
 for (let id = 31; id < 55; id++) if (SHAPE[id]) { MAT[id] = MAT[SHAPE_MAT[id]]; HARD[id] = HARD[SHAPE_MAT[id]]; NEED[id] = NEED[SHAPE_MAT[id]]; }
 for (const [mk, , m] of SHAPE_MATS) RECIPES.push([B2[mk + '_curve'], 4, [[m, 3]]], [B2[mk + '_pillar'], 2, [[m, 2]]], [B2[mk + '_ball'], 1, [[m, 1]]], [B2[mk + '_arch'], 2, [[m, 3]]]);
 
-/* ---------- real local time ---------- */
-const LOCAL_ZONES = {
-  kr: 'Asia/Seoul', jp: 'Asia/Tokyo', cn: 'Asia/Shanghai', gb: 'Europe/London', fr: 'Europe/Paris',
-  de: 'Europe/Berlin', ke: 'Africa/Nairobi', sg: 'Asia/Singapore', au: 'Australia/Sydney',
-  ca: 'America/Vancouver', us: 'America/New_York'
-};
-const REGION_ZONES = {
-  AK: 'America/Juneau', HI: 'Pacific/Honolulu', CA: 'America/Los_Angeles', NV: 'America/Los_Angeles',
-  OR: 'America/Los_Angeles', WA: 'America/Los_Angeles', AZ: 'America/Phoenix', CO: 'America/Denver',
-  ID: 'America/Boise', MT: 'America/Denver', NM: 'America/Denver', UT: 'America/Denver', WY: 'America/Denver',
-  AL: 'America/Chicago', AR: 'America/Chicago', IA: 'America/Chicago', IL: 'America/Chicago',
-  KS: 'America/Chicago', LA: 'America/Chicago', MN: 'America/Chicago', MO: 'America/Chicago',
-  MS: 'America/Chicago', ND: 'America/Chicago', NE: 'America/Chicago', OK: 'America/Chicago',
-  SD: 'America/Chicago', TN: 'America/Chicago', TX: 'America/Chicago', WI: 'America/Chicago',
-  MI: 'America/Detroit', IN: 'America/Indiana/Indianapolis',
-  BC: 'America/Vancouver', AB: 'America/Edmonton', SK: 'America/Regina', MB: 'America/Winnipeg',
-  ON: 'America/Toronto', QC: 'America/Toronto', NB: 'America/Moncton', NS: 'America/Halifax',
-  PE: 'America/Halifax', NL: 'America/St_Johns', YT: 'America/Whitehorse', NT: 'America/Yellowknife',
-  NU: 'America/Iqaluit'
-};
-let lastLandZone = LOCAL_ZONES.kr, localClock = null, timeOverride = null;
-const zoneFormats = new Map();
-function timeZoneAt(x, z) {
-  const country = zoneAt(x, z);
-  if (country === 'sea') return null;
-  if (country === 'us') {
-    if (hawaiiCoast(x, z) <= 0) return 'Pacific/Honolulu';
-    if (sanDiegoMild(x, z) || airportAt(x, z)?.key === 'san') return 'America/Los_Angeles';
-  }
-  if (country === 'us' || country === 'ca') {
-    const city = cityAt(x, z);
-    if (city?.en === 'El Paso') return 'America/Denver';
-    const region = city?.region || northRegionAt(x, z);
-    return REGION_ZONES[region?.code] || LOCAL_ZONES[country];
-  }
-  return LOCAL_ZONES[country] || LOCAL_ZONES.kr;
-}
-const VANCOUVER_CLOCK_CHANGE = Date.UTC(2026, 2, 8, 10);
-function localClockAt(timestamp, zone) {
-  // B.C. kept UTC−7 after its March 2026 clock change. Older browsers may still have old Vancouver rules.
-  const formatZone = zone === 'America/Vancouver' && timestamp >= VANCOUVER_CLOCK_CHANGE ? 'Etc/GMT+7' : zone;
-  if (!zoneFormats.has(formatZone)) zoneFormats.set(formatZone, new Intl.DateTimeFormat('en-GB', {
-    timeZone: formatZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
-    second: '2-digit', hourCycle: 'h23'
-  }));
-  const p = Object.fromEntries(zoneFormats.get(formatZone).formatToParts(timestamp).map(({type, value}) => [type, value]));
-  return {zone, date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}`,
-    seconds: Number(p.hour) * 3600 + Number(p.minute) * 60 + Number(p.second)};
-}
-function updateLocalClock() {
-  if (dim === 'o') lastLandZone = timeZoneAt(P.x, P.z) || lastLandZone;
-  const now = serverNow(), second = Math.floor(now / 1000);
-  if (localClock?.zone !== lastLandZone || localClock?.second !== second) {
-    localClock = {...localClockAt(now, lastLandZone), second};
-  }
-  if (timeOverride && timeOverride.zone !== lastLandZone) timeOverride = null;
-  if (timeOverride) {
-    tod = ((timeOverride.t + (now - timeOverride.at) / (DAY * 1000)) % 1 + 1) % 1;
-  } else {
-    tod = (localClock.seconds / 86400 + .75) % 1;
-  }
-}
-CMDS.realtime = () => {
-  timeOverride = null;
-  updateLocalClock();
-  return `Real local time · ${localClock.time}`;
-};
-
 /* ---------- school attendance ---------- */
 const AGE_KEY = 'blockwood.characterAge';
 const ageInput = $('#characterAge'), ageStatus = $('#ageStatus'), schoolStatus = $('#schoolStatus');
-const SCHOOL_START = 8 * 3600, SCHOOL_END = 15 * 3600, LESSON_TIME = 20;
+const SCHOOL_START = 8 * 60, SCHOOL_END = 15 * 60, LESSON_TIME = 20;
 const validAge = n => Number.isInteger(n) && n >= 0 && n <= 120;
-let characterAge = null, schoolAttendedAt = null, lesson = null, nextSchoolTry = 0;
-let schoolDayZone = null, schoolDayDate = null, schoolDayAttendance = null, schoolDoneToday = false;
-function attendedSchoolToday() {
-  if (schoolAttendedAt === null || !localClock) return false;
-  if (schoolDayZone !== localClock.zone || schoolDayDate !== localClock.date || schoolDayAttendance !== schoolAttendedAt) {
-    schoolDayZone = localClock.zone; schoolDayDate = localClock.date; schoolDayAttendance = schoolAttendedAt;
-    schoolDoneToday = localClockAt(schoolAttendedAt, localClock.zone).date === localClock.date;
-  }
-  return schoolDoneToday;
+let characterAge = null, schoolDoneToday = false, lesson = null, nextSchoolTry = 0;
+function resetSchool(done = false) {
+  schoolDoneToday = done; lesson = null; nextSchoolTry = 0; roomClock = null;
 }
 try {
   const saved = localStorage.getItem(AGE_KEY);
@@ -17674,7 +17611,7 @@ ageInput.value = characterAge ?? '';
 const needsSchool = () => characterAge !== null && characterAge < 15;
 function showAgeStatus() {
   ageStatus.textContent = characterAge === null ? 'Choose your character’s age. Under 15, class starts at 8:00 a.m.'
-    : needsSchool() ? `Age ${characterAge} · School starts at 8:00 a.m. local time.` : `Age ${characterAge} · School is optional.`;
+    : needsSchool() ? `Age ${characterAge} · School starts at 8:00 a.m. game time.` : `Age ${characterAge} · School is optional.`;
 }
 ageInput.form.addEventListener('submit', e => {
   e.preventDefault();
@@ -17726,7 +17663,7 @@ function goToSchool() {
   P.fly = false;
   P.yaw = room.axis === 'x' ? (room.facing > 0 ? Math.PI : 0) : -room.facing * Math.PI / 2;
   P.pitch = 0;
-  if (needsSchool() && !attendedSchoolToday() && !lesson) {
+  if (needsSchool() && !schoolDoneToday && !lesson) {
     lesson = {room, remaining: LESSON_TIME};
     return 'The bell rang! Stay in the classroom until the lesson ends.';
   }
@@ -17734,9 +17671,9 @@ function goToSchool() {
 }
 CMDS.school = goToSchool;
 function updateSchool(dt) {
-  if (!needsSchool() || !localClock) return;
-  const available = canAttendSchool();
-  if (!lesson && !attendedSchoolToday() && localClock.seconds >= SCHOOL_START && localClock.seconds < SCHOOL_END && available) {
+  if (!needsSchool()) return;
+  const available = canAttendSchool(), time = gameMinutes();
+  if (!lesson && !schoolDoneToday && time >= SCHOOL_START && time < SCHOOL_END && available) {
     nextSchoolTry -= dt;
     if (nextSchoolTry <= 0) { toast(goToSchool(), 4000); nextSchoolTry = 4; }
   }
@@ -17745,7 +17682,7 @@ function updateSchool(dt) {
     const inClass = available && Math.abs(P.x - room.x) < 3.5 && Math.abs(P.z - room.z) < 3.5 && Math.abs(P.y - room.y) < 1.2;
     if (inClass) lesson.remaining -= dt;
     if (lesson.remaining <= 0) {
-      schoolAttendedAt = serverNow(); lesson = null; saveDirty = true;
+      schoolDoneToday = true; lesson = null; saveDirty = true;
       toast('Class is over. Enjoy the rest of your day!', 3500);
     } else schoolStatus.textContent = inClass ? `School · ${Math.ceil(lesson.remaining)}s left` : 'Return to class · /school';
   }
@@ -17802,7 +17739,6 @@ function loop(now) {
   updateGrouse();
   updateFlyovers();
   updateWhistlerSkiers();
-  if (!playing) updateLocalClock();
   updateChunks();
   if (frame % 60 === 0) unloadFar();
   if (mount && !mobs.includes(mount)) dismount();
@@ -17851,7 +17787,7 @@ function loop(now) {
 function start(data) {
   applySave(data && typeof data.seed === 'number' ? data : loadSaved());
   if (TOUCH) enableTouch();
-  updateLocalClock(); computeOffsets(); renderHotbar(); refreshMeta(); updateInfo();
+  computeOffsets(); renderHotbar(); refreshMeta(); updateInfo();
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => serialize());
   requestAnimationFrame(t => { last = t; loop(t); });
 }
