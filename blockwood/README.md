@@ -706,6 +706,9 @@ family Firebase database under `rooms/{CODE}/blockwood`, so no rule changes are 
 
 ## Saving
 
+Opening the game starts in the Big World. If you last played in another world, you return to your last Big World
+spot or spawn point. Your changes and parked vehicles stay in their own worlds.
+
 Everything is kept in `localStorage` under `blockwood.save.v1`: the seed, every block you
 changed, your position, fly mode, time of day, game mode, both inventories, health, food, spawn point, view distance and sound setting. It saves every few
 seconds while you build and whenever you pause or leave the page.

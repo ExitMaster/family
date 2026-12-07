@@ -1739,13 +1739,16 @@ function updateInfo() {
 
 /* ---------- save / load ---------- */
 const SAVE_KEY = 'blockwood.save.v1';
-let lastSave = 0;
+let lastSave = 0, lastBigWorld = null;
+const playerPosition = () => [P.x, P.y, P.z, P.yaw, P.pitch];
+const bigWorldPosition = () => ({p: playerPosition(), fly: P.fly, spawn: spawnPt?.slice() || null});
+const validPosition = (p, length) => Array.isArray(p) && p.length >= length && p.slice(0, length).every(Number.isFinite);
 function serialize() {
   const e = {};
   for (const [k, m] of edits) e[k] = [...m];
-  return {seed: SEED, eh: H, edits: e, p: dim === 'w' ? [...(dreamHome || spawnPt || [P.x, H - 2, P.z]), P.yaw, P.pitch] : [P.x, P.y, P.z, P.yaw, P.pitch], fly: P.fly, tod, sel, rd: RD, snd: S.on,
+  return {seed: SEED, eh: H, edits: e, p: playerPosition(), bigWorld: dim === 'o' ? bigWorldPosition() : lastBigWorld, fly: P.fly, tod, sel, rd: RD, snd: S.on,
     mode, invs: {c: packInv(invs.c), s: packInv(invs.s)}, hp: st.hp, food: st.food, spawn: spawnPt,
-    planes: planeList(), cars: carList(), carsX: carStash, portalTraffic: trafficPortalArrivals, dim: dim === 'w' ? 'o' : dim, planesX: planeStash, dreams: Object.fromEntries(dreamPortals), end: endState, ob: obN, garages: [...garagesDone].slice(-3000), sumGarages, w: [weather, Math.round(wLeft)], pets: petKinds, clones: clonesWanted, signs: Object.fromEntries(signs || []), chests: Object.fromEntries([...chests].map(([k, a]) => [k, packChest(a)]).filter(e => e[1]))};
+    planes: planeList(), cars: carList(), carsX: carStash, portalTraffic: trafficPortalArrivals, dim: here(), planesX: planeStash, dreams: Object.fromEntries(dreamPortals), end: endState, ob: obN, garages: [...garagesDone].slice(-3000), sumGarages, w: [weather, Math.round(wLeft)], pets: petKinds, clones: clonesWanted, signs: Object.fromEntries(signs || []), chests: Object.fromEntries([...chests].map(([k, a]) => [k, packChest(a)]).filter(e => e[1]))};
 }
 function persist() {
   saveDirty = false; lastSave = performance.now();
@@ -1768,7 +1771,7 @@ function spawn() {
   }
   P.x = 8.5; P.z = 8.5; P.y = LOW - 4; P.fly = true;
 }
-function applySave(s) {
+function applySave(s, startInBigWorld = true) {
   trafficPortalArrivals = savedTrafficPortals(s?.portalTraffic); trafficPortalT = 0;
   dreamPortals.clear();
   if (s && s.dreams && typeof s.dreams === 'object') for (const [k, v] of Object.entries(s.dreams)) if (Number.isInteger(v) && (v === -1 || isBlock(v))) dreamPortals.set(k, v);
@@ -1777,13 +1780,21 @@ function applySave(s) {
   clonesWanted = s && s.clones > 0 ? Math.min(CLONE_MAX, s.clones | 0) : 0;
   petKinds = s && Array.isArray(s.pets) ? s.pets.filter(k => LAND.includes(k)).slice(0, PET_MAX) : [];
   edits.clear(); dim = 'o'; planeStash = {}; endState = freshEnd(); obN = 0;
+  lastBigWorld = null; spawnPt = null; dreamHome = null;
+  P.vx = P.vy = P.vz = 0; P.fly = false;
   if (s && typeof s.seed === 'number') {
-    if (['n', 'e', 'b', 'a'].includes(s.dim)) dim = s.dim;
+    const dream = typeof s.dim === 'string' && /^w\d{1,3}$/.test(s.dim) && isBlock(+s.dim.slice(1));
+    const savedDim = dream ? 'w' : ['n', 'e', 'b', 'a'].includes(s.dim) ? s.dim : 'o';
+    if (dream) dreamMat = +s.dim.slice(1);
+    if (!startInBigWorld) dim = savedDim;
+    const savedCarWorld = dream ? s.dim : savedDim;
+    if (validPosition(s.bigWorld?.p, 5)) lastBigWorld = s.bigWorld;
+    if (dream && lastBigWorld) dreamHome = lastBigWorld.p.slice(0, 3);
     obN = Math.max(0, s.ob | 0);
     sumGarages.length = 0; if (Array.isArray(s.sumGarages)) s.sumGarages.forEach(g => { if (g && ['x', 'z'].includes(g.axis) && [g.line, g.along, g.s, g.F].every(Number.isFinite)) sumGarages.push({axis: g.axis, line: g.line, along: g.along, s: g.s, F: g.F, kind: 'garage'}); });
     garagesDone.clear(); if (Array.isArray(s.garages)) s.garages.forEach(k => { if (typeof k === 'string') garagesDone.add(k); });
-    if (Array.isArray(s.planesX)) planeStash[dim === 'n' ? 'o' : 'n'] = savedPlanes(s.planesX);
-    else if (s.planesX && typeof s.planesX === 'object') for (const k of ['o', 'n', 'e']) planeStash[k] = savedPlanes(s.planesX[k]);
+    if (Array.isArray(s.planesX)) planeStash[savedDim === 'n' ? 'o' : 'n'] = savedPlanes(s.planesX);
+    else if (s.planesX && typeof s.planesX === 'object') for (const k of ['o', 'n', 'e', 'b', 'a', 'w']) planeStash[k] = savedPlanes(s.planesX[k]);
     if (s.end && typeof s.end === 'object') endState = {dead: !!s.end.dead, hp: Math.max(1, Math.min(DRAGON_HP, +s.end.hp || DRAGON_HP)),
       cr: Array.isArray(s.end.cr) && s.end.cr.length === 8 ? s.end.cr.map(Boolean) : Array(8).fill(true)};
     SEED = s.seed;
@@ -1795,21 +1806,44 @@ function applySave(s) {
     mode = s.mode === 's' ? 's' : 'c'; inv = invs[mode]; ensurePlane();
     if (typeof s.hp === 'number') st.hp = Math.max(1, Math.min(20, s.hp | 0));
     if (typeof s.food === 'number') st.food = Math.max(0, Math.min(20, s.food | 0));
-    if (Array.isArray(s.spawn) && s.spawn.length === 3) spawnPt = s.spawn;
+    if (validPosition(s.spawn, 3)) spawnPt = s.spawn.slice(0, 3);
     sel = (s.sel | 0) % 9;
     if ([3, 4, 6, 8].includes(s.rd)) RD = s.rd;
     if (typeof s.tod === 'number') tod = s.tod;
     if (Array.isArray(s.w) && W_NAME[s.w[0]] && s.w[1] > 0) { weather = s.w[0]; wLeft = +s.w[1]; wAmt = sAmt = weather === 'clear' ? 0 : 1; if (weather !== 'storm') sAmt = 0; }
-    P.fly = !!s.fly;
     if (s.snd === false) S.on = false;
     clearPlanes();
-    savedPlanes(s.planes).forEach(a => addPlane(...a));
+    planeStash[savedDim] = savedPlanes(s.planes);
+    (planeStash[dim] || []).forEach(a => addPlane(...a));
+    delete planeStash[dim];
     clearCars(); carStash = {};
     const okC = a => Array.isArray(a) ? a.filter(v => Array.isArray(v) && v.length >= 5 && v.length <= 7 && v.every(Number.isFinite)) : [];
-    okC(s.cars).forEach(a => addCar(a[0], a[1], a[2], a[3], a[4], false, a[5], a[6]));
     if (s.carsX && typeof s.carsX === 'object') for (const [k, v] of Object.entries(s.carsX)) if (/^([oneba]|w\d{1,3})$/.test(k)) carStash[k] = okC(v);
+    carStash[savedCarWorld] = okC(s.cars);
+    (carStash[here()] || []).forEach(a => addCar(a[0], a[1], a[2], a[3], a[4], false, a[5], a[6]));
+    delete carStash[here()];
     if (dim === 'o') dropGarageCars(); else if (Array.isArray(carStash.o)) carStash.o = carStash.o.filter(a => !strayGarageCar(a[0], a[2]));
-    if (Array.isArray(s.p)) { [P.x, P.y, P.z, P.yaw, P.pitch] = s.p; return; }
+    if (dim !== savedDim) {
+      // Start in the last Overworld spot. Older saves only tracked a bed or spawn point there.
+      const home = lastBigWorld?.p;
+      if (validPosition(lastBigWorld?.spawn, 3)) spawnPt = lastBigWorld.spawn.slice(0, 3);
+      if (home) {
+        [P.x, P.y, P.z, P.yaw, P.pitch] = home;
+        P.fly = !!lastBigWorld.fly;
+        portalLock = true;
+        if (!collides()) return;
+        P.fly = false;
+      }
+      if (validPosition(spawnPt, 3)) {
+        [P.x, P.y, P.z] = spawnPt;
+        const below = getBlock(Math.floor(P.x), Math.floor(P.y - .04), Math.floor(P.z));
+        if (!collides() && SOLID[below]) return;
+      }
+    } else if (validPosition(s.p, 5)) {
+      [P.x, P.y, P.z, P.yaw, P.pitch] = s.p;
+      P.fly = !!s.fly;
+      return;
+    }
   } else {
     SEED = Math.floor(Math.random() * 1e6);
   }
@@ -1828,7 +1862,7 @@ function newWorld(seed = null) {
   trafficPortalArrivals = []; trafficPortalT = 0;
   chests = new Map();
   petKinds = []; clonesWanted = 0;
-  resetWorld(); edits.clear(); clearMobs(); dim = 'o'; planeStash = {}; endState = freshEnd(); obN = 0;
+  resetWorld(); edits.clear(); clearMobs(); dim = 'o'; planeStash = {}; endState = freshEnd(); obN = 0; lastBigWorld = null;
   SEED = seed === null ? Math.floor(Math.random() * 1e6) : seed;
   tod = .08; P.fly = false; P.yaw = 0; P.pitch = -.15; sel = 0; spawnPt = null;
   invs = {c: creativeInv(), s: Array(INV).fill(null)}; inv = invs[mode]; ensurePlane();
@@ -3744,6 +3778,7 @@ function portalCheck(dt) {
 // swap the loaded world for the other dimension; each dimension keeps its own parked airplanes
 function switchDim(to) {
   if (to === dim) return;
+  if (dim === 'o') lastBigWorld = bigWorldPosition();
   planeStash[dim] = planeList();
   if (driving) exitCar();
   if (passenger) leaveSeat();
@@ -4503,7 +4538,7 @@ function mpLeave() {
   mp.on = false; mp.sky = null; mp.owner = null; clearGhosts();
   for (const a of avatars.values()) { scene.remove(a.g); if (a.car) scene.remove(a.car.g); clearFriendHeli(a); }
   avatars.clear(); marksEl.textContent = ''; mpFriends.textContent = '';
-  resetWorld(); clearMobs(); applySave(loadSaved()); // back to your own world, exactly as you left it
+  resetWorld(); clearMobs(); applySave(loadSaved(), false); // back to your own world, exactly as you left it
   mpJoin.textContent = 'Join'; mpRoom.disabled = mpName.disabled = false;
   mpStatus.textContent = 'You left the room. Your own world is back.';
   renderHotbar(); refreshMeta(); updateInfo();
