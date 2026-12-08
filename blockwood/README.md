@@ -15,6 +15,24 @@ Version **16.5** adds Singapore, Australia, the Tesla Motorhome, traffic physics
 Version **16.0** adds Big Ben, Tower Bridge, the Arc de Triomphe, the Balboa Park Botanical Building, and hotels for trips abroad.
 Version **15.5** introduced helicopters and the name **unimai block**.
 
+## World Atlas
+
+Use `/tp Italy`, `/tp Rome`, or `/tp Richmond BC` to visit a place. Use `/countries Europe` or
+`/cities Italy` to find destinations. When cities have the same name, add the country or region.
+The atlas covers 250 countries and territories and over 7,300 populated places. The islands and distances
+are compressed for the game. Atlas towns use procedural streets and buildings shaped by regional scenery
+and city size. The existing detailed cities and airports are still part of the Big World.
+
+- In British Columbia, try `/tp White Rock Beach`, `/tp Crescent Beach`, `/tp Vancouver Island`,
+  `/tp Coquitlam`, `/tp Burnaby`, or `/tp Surrey`. Vancouver International Airport is in Richmond.
+- Visit Ottawa with `/tp Ottawa`. The United Kingdom has England, Scotland, Wales, and Northern Ireland.
+- Use `/tp Tesla HQ` for Palo Alto and `/tp Giga Texas` for Tesla's Austin-area headquarters and factory.
+
+Country names, capitals, and flags come from [World Countries](https://github.com/mledoze/countries)
+([ODbL](https://opendatacommons.org/licenses/odbl/1-0/)). City points come from
+[Natural Earth](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/)
+(public domain).
+
 ## Game time
 
 One game day takes 10 minutes of play. The clock keeps the same time when you travel.

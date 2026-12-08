@@ -488,6 +488,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="north-america.js"></script>
+<script src="world-atlas.js"></script>
 <script>
 (() => {
 'use strict';
@@ -959,7 +960,7 @@ function blockIcon(id) {
 }
 
 /* ---------- noise & terrain ---------- */
-let SEED = 1;
+let SEED = 1, localHabitats = null;
 function hash2(x, z, s) {
   let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(z | 0, 0x165667b1) ^ Math.imul((s + SEED) | 0, 0x9e3779b1);
   h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); h ^= h >>> 16;
@@ -992,11 +993,23 @@ function fbm(x, z, oct, s) {
   return sum / norm;
 }
 function heightAt(x, z) {
+  if (x >= ATLAS_X) {
+    const coast = worldAtlas.coast(x, z);
+    if (coast > 0) return WATER - Math.min(11, 1 + Math.floor(coast / 13));
+    return Math.floor(WATER + 1 + Math.min(9, -coast / 7) * (.28 + vnoise(x / 75, z / 75, 780)));
+  }
   const c = (fbm(x * .006, z * .006, 3, 1) - .5) * 2.2;
   const d = fbm(x * .03, z * .03, 3, 50) - .5;
   const m = Math.max(0, fbm(x * .01, z * .01, 3, 90) - .52);
   const h = WATER + 2 + c * 15 + d * 7 + m * m * 300;
   let r = Math.max(3, Math.min(LOW - 12, Math.floor(h)));
+  const beach = bcShore(x, z);
+  if (beach) return bcSeaLevel(beach, x - beach.x, z - beach.z);
+  const coast = victoriaCoast(x, z);
+  if (coast <= 0) return Math.max(WATER + 1, Math.min(r, WATER + 1 + Math.floor(-coast / 5)));
+  const habitat = localHabitat(x, z);
+  if (habitat === 'florida') return WATER + 2 + Math.floor(vnoise(x / 47, z / 47, 812) * 5);
+  if (habitat === 'texas') return WATER + 2 + Math.floor(vnoise(x / 65, z / 65, 810) * 11);
   if (x < -24000 || x > 42800) { // out past Korea's coasts: the sea, with sandy beaches sloping down into it
     const s = seaDepth(x, z);
     if (s > 0) return Math.max(3, Math.floor(WATER - Math.min(14, 1 + s / 12)));
@@ -1028,6 +1041,13 @@ const singaporeCoast = (x, z) => (Math.hypot((x - 68700) / 1880, (z - 49200) / 1
 const australiaCoast = (x, z) => (Math.hypot((x - 72800) / 5600, (z - 67000) / 7600) - 1) * 5600 +
   70 * Math.sin(x / 620 + z / 900);
 function zoneAt(x, z) {
+  if (x >= ATLAS_X) {
+    const tile = worldAtlas.tileAt(x, z);
+    return tile && worldAtlas.coast(x, z, tile) <= 0 ? tile.code : 'sea';
+  }
+  const beach = bcShore(x, z);
+  if (beach) return bcSeaLevel(beach, x - beach.x, z - beach.z) <= WATER ? 'sea' : 'ca';
+  if (victoriaCoast(x, z) <= 0) return 'ca';
   if (inSouthernPacific(x, z)) {
     if (singaporeCoast(x, z) <= 0) return 'sg';
     if (australiaCoast(x, z) <= 0) return 'au';
@@ -1085,6 +1105,13 @@ const coastBeach = (x, z) => x < -74000 || x > 96000 ? null : COAST_BEACHES.find
 // does a rectangle touch a river (with its banks)?
 const riverInRect = (x0, z0, x1, z1) => RIVERS.some(R => { const [a0, a1, c0, c1] = R.ax === 'x' ? [x0, x1, z0, z1] : [z0, z1, x0, x1]; return a1 >= R.a0 && a0 <= R.a1 && c1 >= R.c - R.w - R.bank && c0 <= R.c + R.w + R.bank; });
 function treeAt(x, z) {
+  const habitat = localHabitat(x, z);
+  if (habitat) return hash2(x, z, 300) < (habitat === 'texas' ? .0008 : .025);
+  if (x >= ATLAS_X) {
+    const tile = worldAtlas.tileAt(x, z);
+    if (!tile || tile.region === 'Antarctica' || worldAtlas.cityAt(x, z, 3)) return false;
+    return hash2(x, z, 300) < (tile.subregion === 'Northern Africa' || tile.subregion === 'Western Asia' ? .002 : .016);
+  }
   if (inKenya(x, z)) return hash2(x, z, 300) < .0015;
   const f = vnoise(x / 48, z / 48, 200);
   const p = f > .62 ? .05 : f > .45 ? .01 : .0015;
@@ -1095,7 +1122,10 @@ function treeAt(x, z) {
 const chunks = new Map();
 const edits = new Map(); // chunkKey -> Map(index -> block)
 let dim = 'o'; // 'o' overworld, 'n' the Nether, 'e' the End, 'b' the OneBlock world (its chunks and edits are kept apart by key)
-const ck = (cx, cz, d = dim) => (cx + 4096) * 8192 + (cz + 4096) + (d === 'a' ? -1e8 : d === 'n' ? 1e8 : d === 'e' ? 2e8 : d === 'b' ? 3e8 : d === 'w' ? 4e8 + dreamMat * 1e8 : d[0] === 'w' ? 4e8 + d.slice(1) * 1e8 : 0);
+const ATLAS_KEY = -1e12, ATLAS_STRIDE = 131072;
+const ck = (cx, cz, d = dim) => d === 'o' && cx * CS >= ATLAS_X
+  ? ATLAS_KEY + cx * ATLAS_STRIDE + cz + ATLAS_STRIDE / 2
+  : (cx + 4096) * 8192 + (cz + 4096) + (d === 'a' ? -1e8 : d === 'n' ? 1e8 : d === 'e' ? 2e8 : d === 'b' ? 3e8 : d === 'w' ? 4e8 + dreamMat * 1e8 : d[0] === 'w' ? 4e8 + d.slice(1) * 1e8 : 0);
 // the world you're in as a short name: o, n, e, b, or w + the block a dream world is made of (w216)
 function here() { return dim === 'w' ? 'w' + dreamMat : dim; }
 const idxOf = (x, y, z) => y + H * (x + CS * z);
@@ -1112,14 +1142,16 @@ function genData(cx, cz) {
   for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const h = hg[(x + 2) + (z + 2) * W], wx = ox + x, wz = oz + z;
     const beach = h <= WATER + 1, peak = h > WATER + 17, base = H * (x + CS * z), caveTop = h > WATER + 2 ? h : h - 5;
-    const dry = inKenya(wx, wz) && vnoise(wx / 32, wz / 32, 817) > .52;
+    const tile = wx >= ATLAS_X && worldAtlas.tileAt(wx, wz);
+    const tundra = tile?.region === 'Antarctica';
+    const dry = localHabitat(wx, wz) === 'texas' || (inKenya(wx, wz) || tile?.subregion === 'Northern Africa' || tile?.subregion === 'Western Asia') && vnoise(wx / 32, wz / 32, 817) > .39;
     for (let y = 0; y < H; y++) {
       let b;
       if (y === 0 || (y === 1 && hash3(wx, 1, wz) < .5)) b = BEDROCK;
       else if (y >= 2 && y <= caveTop && caveAt(wx, y, wz)) continue;
       else if (y < h - 3) b = (y < h - 5 && hash3(wx, y, wz) < .012) ? COAL : (y < 34 && hash3(wx, y, wz, 43) < .007) ? IRON : (y < 7 && hash3(wx, y, wz, 59) < .03) ? OBSIDIAN : underStone(wx, y, wz);
       else if (y < h) b = peak ? STONE : beach ? SAND : DIRT;
-      else if (y === h) b = peak ? (h > WATER + 21 ? SNOW : STONE) : beach || dry ? SAND : GRASS;
+      else if (y === h) b = peak ? (h > WATER + 21 ? SNOW : STONE) : beach || dry ? SAND : tundra ? SNOW : GRASS;
       else if (y <= WATER) b = WATERB;
       else break;
       d[base + y] = b;
@@ -1137,8 +1169,8 @@ function genData(cx, cz) {
       const hp = hash2(wx, wz, 501);
       if (hp < .004) {
         const h2 = hg[(tx + 2) + (tz + 2) * W];
-        if (h2 > WATER + 1 && h2 <= WATER + 17 && hp < .002) put(tx, h2 + 1, tz, hp < .0012 ? B2.pumpkin : B2.melon, true);
-        else if (h2 === WATER + 1) for (let k = 1; k <= 1 + Math.floor(hp * 700); k++) put(tx, h2 + k, tz, B2.cactus, true);
+        if (h2 > WATER + 1 && h2 <= WATER + 17 && hp < .002 && localHabitat(wx, wz) !== 'texas') put(tx, h2 + 1, tz, hp < .0012 ? B2.pumpkin : B2.melon, true);
+        else if ((h2 === WATER + 1 && wx < ATLAS_X) || (localHabitat(wx, wz) === 'texas' && hp < .002)) for (let k = 1; k <= 1 + Math.floor(hp * 700); k++) put(tx, h2 + k, tz, B2.cactus, true);
       }
       continue;
     }
@@ -1161,9 +1193,9 @@ function genData(cx, cz) {
   const ulleungdo = ulleungdoNear(ox + CS / 2, oz + CS / 2, CS / 2);
   if (ulleungdo) buildUlleungdo(ox, oz, put);
   buildMainlandFerryPier(ox, oz, put);
-  const korea = zoneAt(ox + CS / 2, oz + CS / 2) === 'kr';
+  const korea = ox < ATLAS_X && zoneAt(ox + CS / 2, oz + CS / 2) === 'kr';
   if (korea) { buildSeoulAttraction(d, ox, oz, SEOUL_ZOO); buildSeoulAttraction(d, ox, oz, SEOUL_HOTEL); buildSeoulAttraction(d, ox, oz, RV_CAMPS[0], 0); }
-  if (!dokdo && !ulleungdo && !seoulAttractionNear(SEOUL_ZOO, ox + 8, oz + 8, 48) && !seoulAttractionNear(SEOUL_HOTEL, ox + 8, oz + 8, 48) && !seoulAttractionNear(RV_CAMPS[0], ox + 8, oz + 8, 48) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
+  if (ox < ATLAS_X && !bcShore(ox + 8, oz + 8, 36) && !localHabitat(ox + 8, oz + 8, 36) && !dokdo && !ulleungdo && !seoulAttractionNear(SEOUL_ZOO, ox + 8, oz + 8, 48) && !seoulAttractionNear(SEOUL_HOTEL, ox + 8, oz + 8, 48) && !seoulAttractionNear(RV_CAMPS[0], ox + 8, oz + 8, 48) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
   // Riverbanks, plazas and villages can clear blocks above street level. Lay the elevated deck after them.
   if (korea) buildHighways(cx, cz, d, put);
   const e = edits.get(ck(cx, cz));
@@ -3244,7 +3276,7 @@ function villagerThink(m, dt) {
   }
 }
 function spawnVillagers() {
-  if (dim !== 'o') return;
+  if (dim !== 'o' || P.x >= ATLAS_X || localHabitat(P.x, P.z, 70)) return;
   for (let rx = Math.floor((P.x - 70) / VR); rx <= Math.floor((P.x + 70) / VR); rx++)
     for (let rz = Math.floor((P.z - 70) / VR); rz <= Math.floor((P.z + 70) / VR); rz++) {
       const v = village(rx, rz);
@@ -6523,6 +6555,10 @@ function underStone(wx, y, wz) {
 }
 // which tree grows where: spruce up high, birch, dark oak and cherry groves, oak everywhere else
 function treeKind(wx, wz, h) {
+  const habitat = localHabitat(wx, wz);
+  if (habitat === 'bc') return [B2.spruce_log, B2.spruce_leaves];
+  if (habitat === 'florida') return [B2.darkoak_log, B2.darkoak_leaves];
+  if (habitat === 'texas') return [B2.acacia_log, B2.acacia_leaves];
   if (inKenya(wx, wz)) return [B2.acacia_log, B2.acacia_leaves];
   if (h > WATER + 12) return [B2.spruce_log, B2.spruce_leaves];
   const s = vnoise(wx / 90, wz / 90, 400);
@@ -6692,6 +6728,10 @@ DIM_NAME.w = 'a dream world';
 // your dream portals, so friends who join see everything you built. "Share my world" picks a fresh code and does it
 // in one go. It's a copy: what happens in the room doesn't change the world saved in your browser.
 function editName(k, i) { // chunk key + index -> the room's name for that block, like o_12_40_-3 or w216_8_30_8
+  if (k < ATLAS_KEY / 2) {
+    const offset = k - ATLAS_KEY, cx = Math.floor(offset / ATLAS_STRIDE), cz = offset % ATLAS_STRIDE - ATLAS_STRIDE / 2;
+    return `o_${cx * CS + Math.floor(i / H) % CS}_${i % H}_${cz * CS + Math.floor(i / (H * CS))}`;
+  }
   const tier = Math.floor(k / 1e8), base = k - tier * 1e8;
   const d = tier === -1 ? 'a' : tier === 0 ? 'o' : tier === 1 ? 'n' : tier === 2 ? 'e' : tier === 3 ? 'b' : 'w' + (tier - 4);
   const cx = Math.floor(base / 8192) - 4096, cz = base % 8192 - 4096;
@@ -9799,6 +9839,7 @@ function buildRoads(cx, cz, d) {
     if ((heightAt(x, z) <= WATER || h > ROAD_Y + 2) && !pillar) { for (let k = 1; k <= 2; k++) set(x, h - k, z, STONE); } // a bridge deck (open underneath)
     else fillUnder(x, h, z, H);
   };
+  if (ox >= ATLAS_X) { buildForeign(cx, cz, inC, set, at, fillUnder); return; }
   const coastal = ox < -24000 || ox > 42800;
   if (coastal) { buildCoastBeaches(cx, cz, set); buildPorts(cx, cz, set, fillUnder); }
   if (zoneAt(ox + 8, oz + 8) !== 'kr') { buildAirports(cx, cz, inC, set, at, fillUnder); buildForeign(cx, cz, inC, set, at, fillUnder); buildFMetro(cx, cz, inC, set); buildFH(cx, cz, inC, set, fillUnder); return; } // the sea, Japan or China
@@ -12085,7 +12126,7 @@ function addrLine() {
     { const v = voyAddr() || skiAddr(); if (v) return v; }
     const ap = airportAt(P.x, P.z);
     if (ap) return `  · ✈ ${apName(ap)}`;
-    { const z0 = zoneAt(P.x, P.z); if (z0 !== 'kr') return foreignAddr(z0); }
+    { const z0 = zoneAt(P.x, P.z); if (z0 !== 'kr' || P.x >= ATLAS_X) return foreignAddr(z0); }
     { const rv = P.y > WATER - 6 && riverAt(P.x, P.z); if (rv) return riverAddr(rv); const B = coastBeach(P.x, P.z); if (B && seaDepth(P.x, P.z) > -60) return `  · 🏖 ${lang === 'en' ? B.en : B.ko}`; }
     { const L = ktxRide ? ktxRide.L : HSR.find(L => Math.abs(P.z - L.z) <= 10 && P.y > KTX_Y && Math.abs(P.x - hsrStation(L, P.x)) <= 30); if (L) return `  · 🚄 ${L.label} ${hsrName(L, hsrIdxNear(L, P.x))}`; }
     for (const axis of ['x', 'z']) { // underground in a station or on a train
@@ -12631,7 +12672,8 @@ const FLM = [
     const d = Math.hypot(u, v), a = Math.atan2(v, u);
     for (let h = 1; h <= 250; h++) { const r = 16 - 8 * h / 250, n = h * .012; if (d <= r && d > r - 1.4 && !(Math.cos(a - n) > .95 && d > r - 3)) put(h, h % 5 === 0 ? B2.iron_block : GLASS); if (d <= r - 1.4 && h % 5 === 0) put(h, B2.smooth_stone); }
   }}];
-const cityAt = (x, z) => CITIES.find(C => Math.abs(x - C.x) <= C.R && Math.abs(z - C.z) <= C.R) || null;
+const cityAt = (x, z, pad = 0) => x >= ATLAS_X ? worldAtlas.cityAt(x, z, pad)
+  : CITIES.find(C => Math.abs(x - C.x) <= C.R + pad && Math.abs(z - C.z) <= C.R + pad) || null;
 const flmAt = (x, z, pad = 0) => FLM.find(L => Math.abs(x - L.x) <= L.hu + pad && Math.abs(z - L.z) <= L.hv + pad) || null;
 const fmod = (a, n) => ((a % n) + n) % n;
 /* ---------- 신칸센 (Shinkansen) and high-speed trains abroad ---------- */
@@ -13012,14 +13054,15 @@ function fhGo(L) {
   return tpFH({L, i});
 }
 // no countryside villages in the cities, on 후지산 or across the Great Wall
-const foreignBusy = (x, z) => zoneAt(x, z) !== 'kr' && (CITIES.some(C => Math.abs(x - C.x) <= C.R + 40 && Math.abs(z - C.z) <= C.R + 40) || Math.hypot(x - FUJI.x, z - FUJI.z) < FUJI.r + 40 || (x > -62100 && x < -42400 && Math.abs(z - wallZ(x)) < 50) || !!airportAt(x, z, 40) || fhNear(x, z, 40) || skiNear(x, z, 80) || !!flmAt(x, z, 60));
+const foreignBusy = (x, z) => zoneAt(x, z) !== 'kr' && (cityAt(x, z, 40) || Math.hypot(x - FUJI.x, z - FUJI.z) < FUJI.r + 40 || (x > -62100 && x < -42400 && Math.abs(z - wallZ(x)) < 50) || !!airportAt(x, z, 40) || fhNear(x, z, 40) || skiNear(x, z, 80) || !!flmAt(x, z, 60));
 function buildForeign(cx, cz, inC, set, at, fillUnder) {
   const ox = cx * CS, oz = cz * CS;
   for (let x = ox; x < ox + CS; x++) for (let z = oz; z < oz + CS; z++) {
     if (airportAt(x, z, 2)) continue;
     const zone = zoneAt(x, z);
-    if (zone === 'sea') continue;
+    if (zone === 'sea' && x >= ATLAS_X) continue;
     const C = cityAt(x, z), L = flmAt(x, z);
+    if (zone === 'sea' && !L) continue;
     if (C || L) { // the city: flat ground, streets every 48 blocks, and buildings
       for (let y = CITY_Y + 1; y <= 64; y++) set(x, y, z, AIR);
       set(x, CITY_Y - 1, z, STONE); fillUnder(x, CITY_Y - 1, z, H);
@@ -13035,12 +13078,12 @@ function buildForeign(cx, cz, inC, set, at, fillUnder) {
       const lu = mx - 8, lv = mz - 8, li = lu < 18 ? 0 : lu >= 20 ? 1 : -1, lj = lv < 18 ? 0 : lv >= 20 ? 1 : -1;
       if (li < 0 || lj < 0) { set(x, CITY_Y, z, GRASS); continue; }
       set(x, CITY_Y, z, B2.smooth_stone);
-      const bx = Math.floor((x - C.x) / 48) * 2 + li, bz = Math.floor((z - C.z) / 48) * 2 + lj, key = hash2(bx, bz, 900 + CITIES.indexOf(C)), key2 = hash2(bx, bz, 950);
+      const bx = Math.floor((x - C.x) / 48) * 2 + li, bz = Math.floor((z - C.z) / 48) * 2 + lj, key = hash2(bx, bz, 900 + (C.pattern ?? CITIES.indexOf(C))), key2 = hash2(bx, bz, 950);
       const dist = Math.max(Math.abs(x - C.x), Math.abs(z - C.z)) / C.R, ht = 5 + Math.floor(key * (8 + (C.skyline ?? 110) * (1 - dist) ** 2));
       const pu = lu - li * 20, pv = lv - lj * 20, e = pu === 1 || pu === 16 || pv === 1 || pv === 16;
       if (pu < 1 || pu > 16 || pv < 1 || pv > 16) continue;
       if (fhRect(x - pu + 1, z - pv + 1, x - pu + 16, z - pv + 16, 11)) continue; // the 신칸센 goes over here
-      const pal = C.walls || (zone === 'ca' ? [B2.lightblue_wool, B2.quartz, B2.lightblue_wool, B2.smooth_stone, B2.emerald_block] : zone === 'jp' ? [B2.quartz, WOOL, B2.smooth_stone, B2.andesite, B2.lightblue_wool] : [B2.quartz, B2.sandstone, B2.smooth_stone, B2.terracotta, B2.red_wool]), wall = pal[Math.floor(key2 * pal.length)];
+      const pal = C.walls || (C.atlas && atlasWalls(worldAtlas.tileAt(x, z))) || (zone === 'ca' ? [B2.lightblue_wool, B2.quartz, B2.lightblue_wool, B2.smooth_stone, B2.emerald_block] : zone === 'jp' ? [B2.quartz, WOOL, B2.smooth_stone, B2.andesite, B2.lightblue_wool] : [B2.quartz, B2.sandstone, B2.smooth_stone, B2.terracotta, B2.red_wool]), wall = pal[Math.floor(key2 * pal.length)];
       for (let h = 1; h <= ht; h++) set(x, CITY_Y + h, z, e ? (h % 4 !== 0 && (pu + pv) % 3 !== 0 && h > 1 ? GLASS : wall) : h % 4 === 0 ? B2.smooth_stone : AIR);
       if (ht < 12) { for (let k = 0; k <= 3; k++) if (pu >= 1 + k && pu <= 16 - k) set(x, CITY_Y + ht + 1 + k, z, zone === 'cn' && key2 > .5 ? B2.yellow_wool : B2.slate); } // a tiled roof on the low ones
       else set(x, CITY_Y + ht + 1, z, B2.smooth_stone);
@@ -14229,6 +14272,19 @@ CMDS.tp = arg => {
   return lang === 'en' ? `🚢 ${Pt.en}! Step on the yellow pad to sail to ${VPORTS.find(O => O !== Pt).cityEn} (${fmtWon(VOY_FARE)})` : `🚢 ${Pt.ko}에 왔어요! 노란 발판에 올라가면 ${VPORTS.find(O => O !== Pt).city}행 크루즈를 타요 (${fmtWon(VOY_FARE)})`;
 };
 /* ---------- United States and Canada: capitals, hockey, and baseball ---------- */
+const COUNTRY_LAYOUT = {
+  BC: {Victoria: [77920, 16940, 280, 23], Nanaimo: [76960, 15440, 165, 12],
+    Burnaby: [82920, 14210, 310, 47], Surrey: [83700, 15100, 380, 35],
+    Richmond: [81250, 15020, 420, 24], Coquitlam: [83900, 14120, 285, 28],
+    'White Rock': [83860, 15830, 155, 12]},
+  ON: {Ottawa: [93680, -4980, 420, 30]}
+};
+const VANCOUVER_ISLAND = {x: 77080, z: 15900};
+function victoriaCoast(x, z) {
+  const u = x - VANCOUVER_ISLAND.x, v = z - VANCOUVER_ISLAND.z;
+  if (Math.abs(u) > 3800 || Math.abs(v) > 3800) return Infinity;
+  return (Math.hypot((u - v * .47) / 1350, v / 2300) - 1) * 1250 + 35 * Math.sin(v / 105);
+}
 const northName = name => name.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '');
 const northRegions = new Map();
 const northCities = new Map();
@@ -14241,8 +14297,9 @@ function northCity(region, name) {
   if (northCities.has(key)) return northCities.get(key);
   const index = region.cities.length;
   const existing = CITIES.find(C => C.c === region.country && northName(C.en) === northName(name));
-  const C = existing || {c: region.country, ko: name, en: name, x: region.x + index % 3 * 1350,
-    z: region.z + Math.floor(index / 3) * 1350, R: 380, skyline: index ? 52 : 27};
+  const [x, z, R, skyline] = COUNTRY_LAYOUT[region.code]?.[name] ||
+    [region.x + index % 3 * 1350, region.z + Math.floor(index / 3) * 1350, 380, index ? 52 : 27];
+  const C = existing || {c: region.country, ko: name, en: name, x, z, R, skyline};
   C.region = region; C.venues = 0;
   if (!existing) CITIES.push(C);
   northCities.set(key, C);
@@ -14274,9 +14331,157 @@ for (const [sport, venues] of [['hockey', NHL_VENUES], ['baseball', MLB_VENUES]]
 }
 FLM.push(...SPORTS_VENUES);
 for (const [code, city] of NORTH_METROS) northCity(northRegions.get(code), city);
+for (const name of ['Coquitlam', 'White Rock']) northCity(northRegions.get('BC'), name);
+for (const name of ['Palo Alto', 'Hawthorne']) northCity(northRegions.get('CA'), name);
+northCities.get('BCvictoria').al = ['Vancouver Island', 'Victoria Island', 'Victoria BC'];
+northCities.get('BCrichmond').al = ['Richmond BC', 'Richmond Canada', 'Richmond Vancouver'];
+northCities.get('BCvictoria').walls = [BRICK, B2.sandstone, B2.smooth_stone];
+northCities.get('ONottawa').walls = [B2.sandstone, B2.andesite, BRICK, B2.smooth_stone];
+const yvr = AIRPORTS.find(A => A.key === 'yvr');
+yvr.short.push('richmond', 'richmondbc');
+const UK_REGIONS = [
+  ['England', 'London', -108800, -10500, 660, 43, '잉글랜드'],
+  ['Scotland', 'Edinburgh', -109500, -17800, 355, 15, '스코틀랜드'],
+  ['Wales', 'Cardiff', -113700, -10380, 335, 17, '웨일스'],
+  ['Northern Ireland', 'Belfast', -117500, -14400, 355, 17, '북아일랜드']
+];
+for (const [name, en, x, z, R, skyline, ko] of UK_REGIONS) {
+  const C = CITIES.find(city => city.en === en) || {c: 'gb', ko: en, en, x, z, R, skyline,
+    walls: [B2.sandstone, SBRICK, BRICK, B2.smooth_stone]};
+  C.region = {name};
+  C.al = [...(C.al || []), name, ko, ...(en === 'Belfast' ? ['North Ireland'] : [])];
+  if (!CITIES.includes(C)) CITIES.push(C);
+}
+const worldAtlas = createWorldAtlas(CITIES);
+for (const [code, place] of worldAtlas.countries) {
+  COUNTRY[code] ||= {en: place.name, ko: place.ko, flag: place.flag, left: place.left, hi: ''};
+}
+const ATLAS_PALETTES = {
+  Africa: [B2.sandstone, B2.terracotta, B2.smooth_stone, B2.quartz],
+  Europe: [BRICK, B2.sandstone, SBRICK, B2.smooth_stone],
+  Asia: [B2.quartz, B2.lightblue_wool, B2.terracotta, B2.andesite],
+  Americas: [BRICK, B2.quartz, B2.smooth_stone, B2.lightblue_wool],
+  Oceania: [B2.sandstone, B2.quartz, B2.terracotta, B2.lightblue_wool]
+};
+const atlasWalls = tile => tile ? ATLAS_PALETTES[tile.region] : null;
+CMDS.countries = arg => {
+  const region = atlasName(arg || '');
+  const places = [...worldAtlas.countries.values()].filter(C => !region || atlasName(C.region) === region ||
+    atlasName(C.subregion) === region || atlasName(C.name).startsWith(region));
+  if (!region) return 'Use /countries and a continent or country name, or /tp and any country or city.';
+  if (places.length > 28) return places.slice(0, 28).map(C => C.name).join(' · ') + ` · +${places.length - 28} more (narrow by region or name)`;
+  return places.map(C => C.name).join(' · ') || 'No countries found.';
+};
+const BC_FOREST = {x: 83900, z: 13550, rx: 305, rz: 270};
+const FL_REGION = northRegions.get('FL');
+const FL_FOREST = {x: FL_REGION.x + 3600, z: FL_REGION.z + 4930, rx: 680, rz: 740};
+const TX_REGION = northRegions.get('TX');
+localHabitats = {bc: BC_FOREST, florida: FL_FOREST, texas: TX_REGION};
+function localHabitat(x, z, pad = 0) {
+  if (!localHabitats) return null;
+  const {bc, florida, texas} = localHabitats;
+  if (Math.abs(x - bc.x) < bc.rx + pad && Math.abs(z - bc.z) < bc.rz + pad) return 'bc';
+  if (Math.abs(x - florida.x) < florida.rx + pad && Math.abs(z - florida.z) < florida.rz + pad) return 'florida';
+  if (x >= texas.x - 500 - pad && x < texas.x + 2270 + pad &&
+      z >= texas.z - 460 - pad && z < texas.z + 6040 + pad) return 'texas';
+  return null;
+}
+
+const BC_BEACHES = [
+  {k: 'white rock beach', en: 'White Rock Beach', ko: '화이트록 비치', al: ['White Rock Pier', 'White Rock Promenade'],
+    x: 83860, z: 16070, hu: 120, hv: 119, entry: [15, -24], yaw: Math.PI, pier: 108},
+  {k: 'crescent beach', en: 'Crescent Beach', ko: '크레센트 비치', al: ['Cresent Beach', 'Blackie Spit', 'Crescent Beach Surrey'],
+    x: 83010, z: 15740, hu: 100, hv: 155, entry: [15, 17], yaw: Math.PI / 2, pier: 33, west: true}
+];
+function bcShore(x, z, pad = 0) {
+  if (x < 82890 || x > 84000 || z < 15560 || z > 16215) return null;
+  return BC_BEACHES.find(B => Math.abs(x - B.x) <= B.hu + pad && Math.abs(z - B.z) <= B.hv + pad) || null;
+}
+function bcSeaLevel(B, u, v) {
+  const along = B.west ? v : u, offshore = B.west ? -u : v;
+  const bank = shoreLine(B, along);
+  return offshore > bank ? WATER - Math.min(6, Math.ceil((offshore - bank) / 7)) : WATER + (offshore >= bank - 21 ? 1 : 3);
+}
+const shoreLine = (B, along) => B.west ? 13 * Math.cos(along / 52) : 5 * Math.sin(along / 32);
+for (const B of BC_BEACHES) {
+  B.beach = true; B.entryY = WATER + 4; B.pitch = .09;
+  B.col = (u, v, put) => {
+    const along = B.west ? v : u, offshore = B.west ? -u : v, bank = shoreLine(B, along);
+    const level = bcSeaLevel(B, u, v), foot = level - CITY_Y;
+    for (let h = -11; h < foot; h++) put(h, SAND);
+    put(foot, offshore < bank - 29 ? GRASS : SAND);
+    for (let h = foot + 1; h <= 8; h++) put(h, h + CITY_Y <= WATER ? WATERB : AIR);
+    if (offshore >= -35 && offshore <= -22 && level > WATER) {
+      put(-1, B.west ? PLANKS : B2.smooth_stone);
+      if (offshore === -22 && fmod(along, 22) < 3) put(0, PLANKS);
+      if (offshore === -35 && fmod(along, 26) === 0) {
+        for (let h = 0; h <= 3; h++) put(h, B2.iron_block);
+        put(4, B2.lamp);
+      }
+    }
+    if (Math.abs(along) <= 4 && offshore >= -23 && offshore <= B.pier) {
+      put(-1, B2.spruce_planks);
+      if (Math.abs(along) === 4) {
+        put(0, WOOL);
+        if (fmod(offshore, 9) === 0) for (let h = foot + 1; h <= 1; h++) put(h, B2.spruce_log);
+      }
+    }
+    if (!B.west && Math.hypot(u - 43, v + 10) <= 4.2 && v > -14)
+      for (let h = foot + 1; h <= foot + 5 - Math.floor(Math.hypot(u - 43, v + 10)); h++) put(h, B2.quartz);
+    if (B.west && offshore < -39 && fmod(along, 19) === 7 && fmod(offshore, 19) === 6) {
+      for (let h = foot + 1; h <= foot + 5; h++) put(h, B2.spruce_log);
+      put(foot + 6, B2.spruce_leaves);
+    }
+  };
+}
+FLM.push(...BC_BEACHES);
+function addCityLandmark(city, spec) {
+  const {offset = [0, 0], en, ko = en, al = [], hu, hv, col, ...options} = spec;
+  if (!city) return;
+  const [u, v] = offset;
+  const landmark = {k: en, en, ko, al, x: city.x + u, z: city.z + v, hu, hv, col, ...options};
+  FLM.push(landmark);
+  return landmark;
+}
+addCityLandmark(northCities.get('CApaloalto'), {
+  en: 'Tesla Engineering Headquarters', ko: '테슬라 엔지니어링 본사',
+  al: ['Tesla HQ', 'Tesla California', 'Tesla Palo Alto', 'Tesla Headquarters', 'Tesla engineering'],
+  offset: [59, -62], hu: 49, hv: 31, entry: [0, 27], col(u, v, put) {
+    const a = Math.abs(u), b = Math.abs(v + 5), lobby = a <= 6 && v >= 9 && v <= 17;
+    put(0, v > 16 ? (a < 10 ? B2.smooth_stone : GRASS) : B2.smooth_stone);
+    if (a >= 36 && v <= 17 && fmod(u, 7) === 2 && fmod(v, 13) > 2) put(0, B2.road_white);
+    if (a > 34 || b > 15 && !lobby) return;
+    const edge = a === 34 || b === 15 || lobby && (a === 6 || v === 17);
+    for (let h = 1; h <= 8; h++) if (edge || h === 5 && !lobby) {
+      if (v >= 10 && a <= 2 && h <= 3) continue;
+      put(h, h === 1 || h === 5 || u % 7 === 0 ? B2.quartz : GLASS);
+    }
+    put(9, B2.smooth_stone);
+    if (v === 15 && (a <= 6 && (a % 4 === 0 || a === 1))) put(10, B2.red_wool);
+  }
+});
+addCityLandmark(northCities.get('TXaustin'), {
+  en: 'Tesla Gigafactory Texas', al: ['Tesla Austin', 'Tesla Global Headquarters', 'Giga Texas', 'Tesla Texas HQ'],
+  offset: [95, -93], hu: 56, hv: 45, entry: [0, 39], col(u, v, put) {
+    const a = Math.abs(u), b = Math.abs(v);
+    put(0, b <= 28 ? B2.smooth_stone : B2.asphalt);
+    if (a > 49 || b > 31) return;
+    if (a === 49 || b === 31) for (let h = 1; h <= 12; h++) {
+      if (v === 31 && a <= 3 && h <= 4) continue;
+      put(h, h >= 7 && h <= 9 && u % 11 !== 0 ? GLASS : h === 11 ? B2.red_wool : B2.quartz);
+    }
+    put(13, B2.smooth_stone);
+    if (fmod(v, 12) < 5 && a < 45) put(14, B2.blue_wool);
+  }
+});
 CMDS.cities = arg => {
   const q = northName(arg || ''), region = [...northRegions.values()].find(R => [R.code, R.name].some(n => northName(n) === q));
-  if (!region) return 'Type /cities and a state, province, or territory name.';
+  if (!region) {
+    const country = worldAtlas.countryNames.get(atlasName(arg || ''));
+    if (!country) return 'Type /cities and a country, state, province, or territory name.';
+    const names = [...new Set([country.capital, ...country.cities].map(C => C.en))];
+    return names.length > 25 ? names.slice(0, 25).join(' · ') + ` · +${names.length - 25} more (use /tp CITY COUNTRY)` : names.join(' · ');
+  }
   const names = region.cities.map(C => C.en);
   if (region.code === 'BC') names.push('Whistler Village');
   return names.join(' · ');
@@ -15817,8 +16022,13 @@ function foreignAddr(z0) {
     return `  · 🏝 ${lang === 'en' ? (east ? 'Dokdo · Dongdo' : 'Dokdo · Seodo') : (east ? '독도 · 동도' : '독도 · 서도')}`;
   }
   { const fm = fmAddr() || fhAddr(); if (fm) return fm; }
-  if (z0 === 'sea') return `  · 🌊 ${seaName(P.x)}`;
-  const K = COUNTRY[z0], C = CITIES.find(C => C.c === z0 && Math.hypot(P.x - C.x, P.z - C.z) < C.R * 1.6), L = flmAt(P.x, P.z) || FLM.find(L => Math.hypot(P.x - L.x, P.z - L.z) < Math.max(L.hu, L.hv) + 40);
+  if (z0 === 'sea') {
+    const shore = flmAt(P.x, P.z);
+    if (shore?.beach) return `  · 🏖 ${shore.en}`;
+    return `  · 🌊 ${P.x >= ATLAS_X ? 'World Atlas' : seaName(P.x)}`;
+  }
+  const K = COUNTRY[z0], C = P.x >= ATLAS_X ? cityAt(P.x, P.z, 18)
+    : CITIES.find(C => C.c === z0 && Math.hypot(P.x - C.x, P.z - C.z) < C.R * 1.6), L = flmAt(P.x, P.z) || FLM.find(L => Math.hypot(P.x - L.x, P.z - L.z) < Math.max(L.hu, L.hv) + 40);
   const baySpot = L === SD_BAY && SD_BAY_BEACHES.find(B => Math.hypot(P.x - B.x, P.z - B.z) < 17);
   const north = C?.region || (z0 === 'us' || z0 === 'ca' ? northRegionAt(P.x, P.z) : null);
   const sanDiegoShore = L === SD_BAY || SD_OCEAN_BEACHES.includes(L);
@@ -15854,7 +16064,7 @@ function spawnFTraffic(C) {
   if (flmAt(x, z, 16) || Math.hypot(x - P.x, z - P.z) < 30) return;
   if (fTraffic.some(o => o.axis === axis && o.line === line && o.dir === dir && Math.abs(o.a - a) < 14)) return;
   const taxi = Math.random() < .3, bus = !taxi && Math.random() < .12, mi = bus ? MODELS.findIndex(m => m.city) : randomTrafficModel(), mm = MODELS[mi];
-  const color = bus ? 0 : taxi ? F_TAXI[C.c][Math.floor(Math.random() * 2)] : mm.color !== undefined && Math.random() < .6 ? mm.color : Math.floor(Math.random() * 14);
+  const color = bus ? 0 : taxi ? (F_TAXI[C.c] || [16, 0])[Math.floor(Math.random() * 2)] : mm.color !== undefined && Math.random() < .6 ? mm.color : Math.floor(Math.random() * 14);
   const c = addCar(x, CITY_Y + 1, z, laneYaw(axis, dir), color, true, 0, mi);
   c.lightsOn = true;
   const t = {c, C, axis, line, dir, a, v: 6, cruise: bus ? 7 + Math.random() * 2 : 8 + Math.random() * 5};
@@ -16387,11 +16597,12 @@ CMDS.tp = arg => {
   const C = CITIES.find(C => is(C.ko, C.en, ...(C.al || []))) || CITIES.find(C => C.region && [C.en, C.en + ' ' + C.region.code]
     .some(n => northName(n) === northName(arg || ''))) ||
     [...northRegions.values()].find(R => is(R.name))?.capital || CITIES.find(C => C.c === country);
-  if (C) {
+  const visitCity = C => {
     if (dim !== 'o') switchDim('o');
     P.pitch = 0;
     return go(C.x + 3, CITY_Y + 1, C.z + (C.en === 'Beijing' ? 125 : 3), (COUNTRY[C.c].flag + ' ' + C.ko), C.en);
-  }
+  };
+  if (C) return visitCity(C);
   { const hs = fhFind(arg); if (hs && (!findStation(q) || /(역|station|駅|站)$/i.test((arg || '').trim()))) { if (flight) endFlight(true); if (ktxRide) leaveKTX(true); return tpFH(hs); } } // a 신칸센 station
   { const fs = fmFind(arg); if (fs && (!findStation(q) || /(역|station|駅|站)$/i.test((arg || '').trim()))) { if (flight) endFlight(true); if (ktxRide) leaveKTX(true); return tpFStation(fs); } } // a station abroad
   if (is('후지산', 'fuji', 'mtfuji', 'mountfuji', '富士山')) { const fd = FUJI.r * .75; return go(FUJI.x, Math.round(WATER + 2 + 170 * (1 - fd / FUJI.r) ** 1.2) + 2, FUJI.z + fd, '🗻 후지산', 'Mt Fuji'); } // partway up, facing the top
@@ -16399,7 +16610,13 @@ CMDS.tp = arg => {
   if (is('서해', 'yellowsea', '황해')) return go(-33000, WATER + 8, 0, '🌊 서해', 'the Yellow Sea', 0, true);
   if (is('대한해협', 'koreastrait')) return go(47000, WATER + 8, 31000, '🌊 대한해협', 'the Korea Strait', 0, true);
   if (is('태평양', 'pacific', 'pacificocean')) return go(70000, WATER + 8, 14000, '🌊 태평양', 'the Pacific Ocean', -Math.PI / 2, true);
-  return CMDS.tpAbroad(arg);
+  if (is('South Korea', 'Korea', '대한민국', '한국')) {
+    if (dim !== 'o') switchDim('o');
+    return go(8, NaN, 8, '서울', 'Seoul');
+  }
+  const name = atlasName(arg || '');
+  const atlasCity = worldAtlas.cityNames.get(name) || worldAtlas.countryNames.get(name)?.capital;
+  return atlasCity ? visitCity(atlasCity) : CMDS.tpAbroad(arg);
 };
 /* ---------- the 한강 and Seoul's streams, lakes and beaches ---------- */
 // (RIVERS, riverAt and COAST_BEACHES are up with heightAt.) The 한강's bridges are where the roads cross it, named from
@@ -17723,7 +17940,7 @@ function loop(now) {
     updateSurvival(dt); updateMining(dt); ensureCobble();
     updateWeather(dt); updateSchool(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateForeignTraffic(dt); updateFMetro(dt); updateFH(dt); updatePorts(dt); updateSki(dt); updateFireworks(dt); updateZoo(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     { // Korea's street grid (its cars, people, trains and signs) goes away when you're abroad or out at sea
-      const d0 = dim; if (dim === 'o' && zoneAt(P.x, P.z) !== 'kr') dim = 'abroad';
+      const d0 = dim; if (dim === 'o' && (P.x >= ATLAS_X || zoneAt(P.x, P.z) !== 'kr')) dim = 'abroad';
       try { updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateLandmarkSigns(dt); updateRiverSigns(dt); updateCruise(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); updateTraffic(dt); updatePeds(dt); } finally { dim = d0; }
     }
     if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b); held.t = .22; } }
