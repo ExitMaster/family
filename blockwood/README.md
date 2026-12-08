@@ -28,10 +28,23 @@ and city size. The existing detailed cities and airports are still part of the B
 - Visit Ottawa with `/tp Ottawa`. The United Kingdom has England, Scotland, Wales, and Northern Ireland.
 - Use `/tp Tesla HQ` for Palo Alto and `/tp Giga Texas` for Tesla's Austin-area headquarters and factory.
 
+- Try `/tp Gastown Steam Clock` in Vancouver and `/tp Pinecone Burke` for a chance to see black bears north of Coquitlam.
+  Visit Victoria's waterfront with `/tp Victoria Inner Harbour`, and Ottawa's `/tp Parliament Hill`.
+- Use `/tp Big Cypress` for Florida’s forests. Florida panthers are about one in every 100 eligible forest wildlife spawns.
+  Western Texas is dry, with sandy terrain and cacti. You can visit `/tp NASA` in Houston.
+- Visit `/tp White House` in Washington, D.C., `/tp SpaceX Hawthorne` in California, and `/tp Starbase` in Texas.
+- Find more landmarks with `/tp Pyramids of Giza`, `/tp Taj Mahal`, `/tp Colosseum`, `/tp Parthenon`,
+  or `/tp Christ the Redeemer`.
+
 Country names, capitals, and flags come from [World Countries](https://github.com/mledoze/countries)
 ([ODbL](https://opendatacommons.org/licenses/odbl/1-0/)). City points come from
 [Natural Earth](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/)
 (public domain).
+
+## Background music
+
+In the pause menu, select **Choose audio** and pick a local music file. It repeats until you stop it or mute the
+game. To play CORTIS’s “REDRED”, select your own copy from your device.
 
 ## Game time
 

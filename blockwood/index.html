@@ -431,6 +431,15 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <button id="snd" class="btn small" type="button">Sound on</button>
     </div>
     <div class="row">
+      <span class="meta" id="musicStatus" role="status">Background music · choose a track to loop</span>
+      <div>
+        <button id="pickMusic" class="btn small" type="button">Choose audio</button>
+        <button id="musicToggle" class="btn small" type="button" hidden>Stop music</button>
+      </div>
+      <input id="musicFile" type="file" accept="audio/*" hidden>
+      <audio id="backgroundMusic" loop preload="metadata" hidden></audio>
+    </div>
+    <div class="row">
       <span class="meta" id="spawnInfo"></span>
       <button id="goSpawn" class="btn small" type="button">Go to spawn point</button>
     </div>
@@ -1933,8 +1942,42 @@ function refreshMeta() {
   $('#asmrBtn').textContent = dim === 'a' ? 'Back to the big world' : 'ASMR mode';
   $('#gm').value = mode; $('#stats').hidden = mode !== 's'; statsKey = '';
 }
+const backgroundMusic = $('#backgroundMusic'), musicFile = $('#musicFile'), musicStatus = $('#musicStatus'), musicToggle = $('#musicToggle');
+let musicURL = '', musicName = '', musicEnabled = false;
+backgroundMusic.volume = .3;
+function syncBackgroundMusic() {
+  if (!musicURL) return;
+  musicToggle.textContent = musicEnabled ? 'Stop music' : 'Play music';
+  musicStatus.textContent = musicName + (musicEnabled && S.on ? ' · repeating' : ' · paused');
+  if (musicEnabled && S.on) {
+    const url = musicURL;
+    backgroundMusic.play().catch(error => {
+      if (url === musicURL && musicEnabled && S.on && error.name !== 'AbortError') {
+        musicEnabled = false;
+        musicToggle.textContent = 'Play music';
+        musicStatus.textContent = 'Could not play this audio file.';
+      }
+    });
+  } else backgroundMusic.pause();
+}
+$('#pickMusic').addEventListener('click', () => musicFile.click());
+musicFile.addEventListener('change', () => {
+  const file = musicFile.files[0];
+  if (!file) return;
+  backgroundMusic.pause();
+  if (musicURL) URL.revokeObjectURL(musicURL);
+  musicURL = URL.createObjectURL(file);
+  musicName = file.name.replace(/\.[^.]+$/, '');
+  backgroundMusic.src = musicURL;
+  musicEnabled = true;
+  musicToggle.hidden = false;
+  syncBackgroundMusic();
+  musicFile.value = '';
+});
+musicToggle.addEventListener('click', () => { musicEnabled = !musicEnabled; syncBackgroundMusic(); });
 function toggleSound() {
   S.on = !S.on; if (S.on) audio(); else engineOff();
+  syncBackgroundMusic();
   refreshMeta(); toast(S.on ? 'Sound on' : 'Sound off'); saveDirty = true;
 }
 
@@ -2333,6 +2376,19 @@ function removeMob(i) { scene.remove(mobs[i].g); mobs.splice(i, 1); }
 function clearMobs() { clearPlanes(); clearArrows(); while (mobs.length) removeMob(0); for (const e of tnts) scene.remove(e.m); tnts.length = 0; }
 const LAND = ['pig', 'sheep', 'cow', 'chicken', 'rabbit'];
 const SAFARI_ANIMALS = ['zebra', 'zebra', 'giraffe', 'giraffe', 'elephant', 'lion'];
+function wildlifeArea(x, z) {
+  const habitat = localHabitat(x, z);
+  if (habitat === 'bc' || habitat === 'florida') return habitat;
+  if (inKenya(x, z)) return 'safari';
+  const tile = x >= ATLAS_X && worldAtlas.tileAt(x, z);
+  return tile?.region === 'Africa' && tile.subregion !== 'Northern Africa' && worldAtlas.coast(x, z, tile) < 0 ? 'africa' : null;
+}
+function wildAnimal(area, random) {
+  if (area === 'bc') return random < .38 ? 'blackbear' : 'deer';
+  if (area === 'florida') return random < .01 ? 'floridapanther' : 'deer';
+  if (area === 'africa') return 'wildhare';
+  return SAFARI_ANIMALS[Math.floor(random * SAFARI_ANIMALS.length)];
+}
 function trySpawn() {
   const ang = Math.random() * 6.283, r = 18 + Math.random() * 30;
   const x = Math.floor(P.x + Math.cos(ang) * r), z = Math.floor(P.z + Math.sin(ang) * r);
@@ -2345,12 +2401,16 @@ function trySpawn() {
       return;
     }
     if (getBlock(x, y + 1, z) !== AIR || getBlock(x, y + 2, z) !== AIR) return;
-    if (dim !== 'o' || !inKenya(x, z) || (b !== GRASS && b !== SAND) || cityAt(x, z) || airportAt(x, z)) return;
-    const kind = SAFARI_ANIMALS[Math.floor(Math.random() * SAFARI_ANIMALS.length)], K = KINDS[kind];
+    const area = dim === 'o' && wildlifeArea(x, z);
+    if (!area || (b !== GRASS && b !== SAND) || cityAt(x, z) || airportAt(x, z) || flmAt(x, z)) return;
+    const kind = wildAnimal(area, Math.random()), K = KINDS[kind];
+    if (kind === 'blackbear' && mobs.filter(m => m.wild === 'bc' && m.kind === kind).length >= 3 ||
+        kind === 'floridapanther' && mobs.some(m => m.wild === 'florida' && m.kind === kind)) return;
     if (boxHits(x + .5, y + 1, z + .5, K.hw, K.h)) return;
-    addMob(kind, x + .5, y + 1, z + .5).wild = true;
+    addMob(kind, x + .5, y + 1, z + .5).wild = area;
     const x2 = x + 3;
-    if (Math.random() < .65 && inKenya(x2, z) && !cityAt(x2, z) && !airportAt(x2, z) && SOLID[getBlock(x2, y, z)] && !boxHits(x2 + .5, y + 1, z + .5, K.hw, K.h)) addMob(kind, x2 + .5, y + 1, z + .5).wild = true;
+    if (area === 'safari' && Math.random() < .65 && inKenya(x2, z) && !cityAt(x2, z) && !airportAt(x2, z) &&
+        SOLID[getBlock(x2, y, z)] && !boxHits(x2 + .5, y + 1, z + .5, K.hw, K.h)) addMob(kind, x2 + .5, y + 1, z + .5).wild = area;
     return;
   }
 }
@@ -2371,7 +2431,7 @@ function moveMob(m, K, a, d) {
 }
 function updateMobs(dt) {
   if ((spawnT -= dt) <= 0) {
-    const safari = dim === 'o' && inKenya(P.x, P.z);
+    const area = dim === 'o' && wildlifeArea(P.x, P.z), safari = area === 'safari' || area === 'africa';
     spawnT = safari ? .45 : 1.5;
     let pass = 0, host = 0;
     for (const m of mobs) if (KINDS[m.kind].hostile) host++; else pass++;
@@ -2384,7 +2444,7 @@ function updateMobs(dt) {
   for (let i = mobs.length - 1; i >= 0; i--) {
     const m = mobs[i], K = KINDS[m.kind], dx = m.x - P.x, dz = m.z - P.z;
     if (m.ridden) { if (m === mount) { rideMob(m, K, dt); continue; } m.ridden = false; }
-    if (dx * dx + dz * dz > 90 * 90 || m.y < -10 || (m.wild && !m.pet && !inKenya(m.x, m.z))) { removeMob(i); continue; }
+    if (dx * dx + dz * dz > 90 * 90 || m.y < -10 || (m.wild && !m.pet && wildlifeArea(m.x, m.z) !== m.wild)) { removeMob(i); continue; }
     if (K.swim) { swim(m, K, dt); continue; }
     if (K.fly) { flyMob(m, K, dt); continue; }
     m.t -= dt; m.flee -= dt; m.hurry = 0;
@@ -6365,6 +6425,22 @@ def2('mimic', {name: 'Mimic', col: 0xa8743a, hw: .45, h: .95, speed: 1.6, hp: 30
   part(g, 0xd84a6a, .3, .06, .3, 0, .52, -.25);
   return [];
 }, say(at) { noise(.25, 'lowpass', 500, 2, .5, at); tone(120, 80, .2, .2, 'square', at); }, drop() { give(EMERALD, 3); if (Math.random() < .5) give(IRONI, 3); }});
+def2('blackbear', {name: 'Black bear', speed: 1.2, hp: 27, neutral: true, dmg: 5, fast: 3, vf: 115,
+  ...mobQ({c: 0x282524, bw: .63, bh: .64, bd: 1.02, hw: .46, hh: .39, hd: .48, lw: .2, lh: .48}, (g, a) => {
+    part(g, 0x796357, .28, .19, .18, 0, a.hy - .06, a.front - .06);
+    part(g, 0x161515, .12, .07, .07, 0, a.hy - .01, a.front - .15);
+    for (const side of [-1, 1]) part(g, 0x282524, .13, .16, .12, side * .16, a.hy + .22, a.hz);
+  })
+});
+def2('floridapanther', {name: 'Florida panther', speed: 1.55, hp: 22, neutral: true, dmg: 5, fast: 3.8, vf: 158,
+  ...mobQ({c: 0xaf8153, bw: .43, bh: .41, bd: .96, hw: .31, hh: .31, hd: .36, lw: .12, lh: .56}, (g, a) => {
+    part(g, 0xdfc9a9, .23, .13, .1, 0, a.hy - .08, a.front - .03);
+    for (const side of [-1, 1]) part(g, 0x856342, .1, .12, .08, side * .095, a.hy + .17, a.hz);
+    part(g, 0xaf8153, .12, .13, .57, 0, a.by + .04, a.back + .27);
+    part(g, 0x554137, .11, .12, .19, 0, a.by + .07, a.back + .63);
+  })
+});
+MORE.wildhare = {...KINDS.rabbit, name: 'African hare'};
 Object.assign(KINDS, MORE);
 // any animal that isn't a monster or a fighter can be a pet; spawn lists by place
 const SPAWNS = {};
@@ -14474,6 +14550,230 @@ addCityLandmark(northCities.get('TXaustin'), {
     if (fmod(v, 12) < 5 && a < 45) put(14, B2.blue_wool);
   }
 });
+const STEAM_CLOCK = addCityLandmark(CITIES.find(C => C.en === 'Vancouver'), {
+  en: 'Gastown Steam Clock', ko: '개스타운 증기시계',
+  al: ['Steam Clock', 'Gastown', 'Vancouver Steam Clock'], offset: [112, -226],
+  hu: 19, hv: 20, entry: [0, 12], col(u, v, put) {
+    const m = Math.max(Math.abs(u), Math.abs(v));
+    put(0, fmod(u + Math.floor(v / 2), 4) < 3 ? BRICK : B2.smooth_stone);
+    if (m <= 2) put(1, B2.andesite);
+    if (m <= 1) for (let h = 2; h <= 8; h++) put(h, h <= 5 && m === 1 && u * v === 0 ? GLASS : B2.darkoak_log);
+    if (m <= 2) for (let h = 9; h <= 12; h++) put(h, h === 9 || h === 12 || u * v !== 0 ? B2.terracotta : B2.gold_block);
+    if (m <= 1) put(13, B2.darkoak_log);
+    if (u === 0 && v === 0 || Math.abs(u) === 1 && Math.abs(v) === 1) put(14, B2.iron_block);
+    if (!m) put(15, B2.iron_block);
+  }
+});
+let steamClockView;
+function updateSteamClock() {
+  const near = dim === 'o' && Math.hypot(P.x - STEAM_CLOCK.x, P.z - STEAM_CLOCK.z) < 65;
+  if (near && !steamClockView) {
+    const g = new THREE.Group(), faces = [], brass = mmat(0xb47d36), face = mmat(0xf3ebce), dark = mmat(0x3a332d);
+    g.position.set(STEAM_CLOCK.x + .5, CITY_Y, STEAM_CLOCK.z + .5);
+    for (let i = 0; i < 4; i++) {
+      const side = new THREE.Group();
+      side.rotation.y = i * Math.PI / 2; side.position.y = 11;
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(1.16, 1.16, .16, 20), brass);
+      ring.rotation.x = Math.PI / 2; ring.position.z = 2.57; side.add(ring);
+      const dial = new THREE.Mesh(new THREE.CircleGeometry(.98, 20), face);
+      dial.position.z = 2.66; side.add(dial);
+      const pointers = [new THREE.Group(), new THREE.Group()];
+      pointers.forEach((p, j) => {
+        p.position.z = 2.68 + j * .012;
+        pBox(p, dark, .09, j ? .81 : .57, .03, 0, j ? .39 : .25, 0);
+        side.add(p);
+      });
+      for (let j = 0; j < 12; j++) pBox(side, dark, .08, .08, .04,
+        .82 * Math.sin(j * Math.PI / 6), .82 * Math.cos(j * Math.PI / 6), 2.68);
+      faces.push(pointers); g.add(side);
+    }
+    const steam = Array.from({length: 7}, () => {
+      const puff = new THREE.Mesh(boxG, cMat('gastownSteam', () => new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: .31, depthWrite: false})));
+      g.add(puff); return puff;
+    });
+    steamClockView = {g, faces, steam}; scene.add(g);
+  }
+  if (!steamClockView) return;
+  steamClockView.g.visible = near;
+  if (!near) return;
+  const minutes = gameMinutes();
+  for (const [hour, minute] of steamClockView.faces) {
+    hour.rotation.z = -(minutes % 720) * Math.PI / 360;
+    minute.rotation.z = -(minutes % 60) * Math.PI / 30;
+  }
+  steamClockView.steam.forEach((p, i) => {
+    const age = fmod(performance.now() / 1800 + i / 7, 1);
+    p.position.set(age * 1.65 - .1, 16 + age * 3.9, Math.sin(age * 3 + i) * .34);
+    p.scale.setScalar(.13 + age * 1.06);
+  });
+}
+function civicBuilding(u, v, put, width, depth, height, wall, roof, windowStep = 6) {
+  const a = Math.abs(u), b = Math.abs(v);
+  if (a > width || b > depth) return;
+  const edge = a === width || b === depth;
+  for (let h = 1; h <= height; h++) if (edge || h === 1 || h < height && h % 5 === 0) {
+    if (v === depth && a <= 2 && h <= 3) continue;
+    put(h, edge && h % 5 >= 2 && fmod(v === depth || v === -depth ? u : v, windowStep) <= 2 ? GLASS : wall);
+  }
+  put(height + 1, roof);
+}
+function pitchedRoof(u, v, put, width, depth, height, roof) {
+  if (Math.abs(v) <= depth && Math.abs(u) <= width) put(height + Math.floor((width - Math.abs(u)) / 3), roof);
+}
+const ottawa = northCities.get('ONottawa');
+addCityLandmark(ottawa, {
+  en: 'Parliament Hill', ko: '캐나다 국회의사당', al: ['Ottawa Parliament', 'Peace Tower', 'Centre Block'],
+  offset: [110, -160], hu: 63, hv: 67, entry: [0, 49], col(u, v, put) {
+    const a = Math.abs(u), d = v + 12;
+    put(0, a <= 5 || Math.abs(v - 28) < 3 ? B2.smooth_stone : GRASS);
+    civicBuilding(u, d, put, 49, 13, 20, B2.sandstone, B2.cyan_wool, 7);
+    pitchedRoof(u, d, put, 51, 14, 22, B2.cyan_wool);
+    if (a <= 5 && Math.abs(v - 7) <= 5) {
+      for (let h = 1; h <= 43; h++) put(h, (a === 5 || Math.abs(v - 7) === 5) && (a + h) % 12 === 0 ? B2.andesite : B2.sandstone);
+      if (v === 12 && a <= 2) for (let h = 36; h <= 40; h++) put(h, Math.abs(h - 38) + a <= 3 ? WOOL : B2.andesite);
+      for (let i = 0; i < 5; i++) if (a <= 5 - i && Math.abs(v - 7) <= 5 - i) for (let h = 44 + i * 2; h < 46 + i * 2; h++) put(h, B2.cyan_wool);
+    }
+  }
+});
+addCityLandmark(northCities.get('BCvictoria'), {
+  en: 'British Columbia Parliament Buildings', ko: '브리티시컬럼비아 주의사당',
+  al: ['Victoria Parliament', 'BC Legislature', 'Victoria Inner Harbour'], offset: [-57, -160],
+  hu: 55, hv: 59, entry: [0, 35], col(u, v, put) {
+    put(0, Math.abs(u) < 4 ? B2.smooth_stone : v < -25 ? PLANKS : GRASS);
+    if (v < -32) { put(0, WATERB); put(-1, WATERB); return; }
+    civicBuilding(u, v, put, 44, 18, 14, B2.sandstone, B2.slate);
+    for (const x of [-33, 0, 33]) {
+      const r = x === 0 ? 10 : 5, d = Math.hypot(u - x, v);
+      for (let h = 15; h < 16 + r * 2; h++) if (d * d + Math.max(0, h - 18) ** 2 <= r * r)
+        put(h, h <= 17 && (u + v) % 4 ? B2.sandstone : B2.cyan_wool);
+      if (u === x && v === 0) put(19 + r, B2.gold_block);
+    }
+  }
+});
+addCityLandmark(northCities.get('DCwashingtondc'), {
+  en: 'White House', ko: '백악관', al: ['The White House', '1600 Pennsylvania Avenue'], offset: [98, -148],
+  hu: 72, hv: 73, entry: [0, 51], col(u, v, put) {
+    const a = Math.abs(u), lawn = Math.hypot(u, v - 33);
+    put(0, a < 4 || Math.abs(v - 46) < 3 ? B2.smooth_stone : GRASS);
+    civicBuilding(u, v, put, 25, 14, 12, B2.quartz, B2.slate, 5);
+    if (a <= 12 && v >= 14 && v <= 20) {
+      put(0, B2.quartz); put(10, B2.quartz); put(11, B2.quartz);
+      if ((u % 4 === 0 && v === 19) || (a === 12 && v >= 15)) for (let h = 1; h <= 9; h++) put(h, B2.quartz);
+      if (v === 20 && a <= 12) put(12 + Math.floor((12 - a) / 3), B2.quartz);
+    }
+    if (lawn <= 6) put(0, lawn > 4.7 ? B2.quartz : WATERB);
+    if (u === 0 && v === 33) for (let h = 1; h <= 3; h++) put(h, B2.quartz);
+    if (u === 0 && v === 0) for (let h = 14; h <= 22; h++) put(h, B2.iron_block);
+    if (u >= 1 && u <= 7 && v === 0) for (let h = 18; h <= 22; h++) put(h, u <= 3 && h >= 20 ? B2.blue_wool : h % 2 ? B2.red_wool : WOOL);
+  }
+});
+function displayRocket(u, v, put, length, horizontal) {
+  if (horizontal) {
+    if (Math.abs(u) > length / 2 || Math.abs(v) > 7) return;
+    const radius = Math.max(.5, Math.min(5, (length / 2 - u) / 4));
+    for (let h = 2; h <= 16; h++) if (Math.hypot(v, h - 8) <= radius)
+      put(h, Math.abs(u) > length / 2 - 7 || fmod(u, 28) < 3 ? B2.black_wool : WOOL);
+    if (fmod(u, 24) < 3 && Math.abs(v) <= 4) for (let h = 1; h <= 4; h++) put(h, B2.iron_block);
+  } else {
+    const r = Math.hypot(u, v);
+    for (let h = 1; h <= length; h++) {
+      const width = h < length - 12 ? 4.7 : Math.max(.6, (length + 1 - h) / 2.8);
+      if (r <= width) put(h, h < 6 || h > length - 18 && h < length - 14 ? B2.andesite : B2.quartz);
+    }
+  }
+}
+addCityLandmark(northCities.get('TXhouston'), {
+  en: 'NASA Johnson Space Center', al: ['NASA', 'Space Center Houston', 'Johnson Space Center', 'Mission Control Houston'],
+  offset: [108, -125], hu: 75, hv: 57, entry: [0, 44], col(u, v, put) {
+    put(0, v >= 18 && Math.abs(u) > 24 ? GRASS : B2.smooth_stone);
+    civicBuilding(u, v + 25, put, 53, 20, 13, B2.smooth_stone, B2.quartz);
+    displayRocket(u, v - 18, put, 113, true);
+  }
+});
+addCityLandmark(northCities.get('CAhawthorne'), {
+  en: 'SpaceX Hawthorne', al: ['SpaceX', 'SpaceX California', 'SpaceX Hawthorne Headquarters', 'Falcon 9 Hawthorne'],
+  offset: [59, -49], hu: 62, hv: 49, entry: [0, 40], col(u, v, put) {
+    put(0, B2.smooth_stone);
+    civicBuilding(u, v + 22, put, 56, 22, 15, B2.iron_block, B2.quartz);
+    displayRocket(u + 20, v - 21, put, 67, false);
+    if (Math.hypot(u + 20, v - 21) < 9) put(0, B2.andesite);
+  }
+});
+const starbase = {x: TX_REGION.x + 3770, z: TX_REGION.z + 5570};
+addCityLandmark(starbase, {
+  en: 'SpaceX Starbase', al: ['Starbase', 'Boca Chica', 'SpaceX Texas', 'Starship'],
+  hu: 68, hv: 58, entry: [3, 45], col(u, v, put) {
+    put(0, Math.abs(u) > 52 ? SAND : B2.smooth_stone);
+    civicBuilding(u + 29, v + 22, put, 25, 17, 17, B2.iron_block, B2.smooth_stone);
+    displayRocket(u - 20, v + 18, put, 104, false);
+    const a = Math.abs(u - 34), b = Math.abs(v + 21);
+    if (a <= 5 && b <= 5 && (a === 5 && b === 5 || (a === 5 || b === 5) && fmod(u + v, 5) === 0))
+      for (let h = 1; h <= 118; h++) if (h % 8 < 2 || a === 5 && b === 5) put(h, B2.iron_block);
+  }
+});
+const atlasLandmark = (city, spec) => addCityLandmark(worldAtlas.cityNames.get(atlasName(city)), spec);
+atlasLandmark('Giza Egypt', {
+  en: 'Pyramids of Giza', al: ['Giza Pyramids', 'Great Pyramid of Giza', 'Egypt Pyramids'],
+  offset: [-24, -18], hu: 78, hv: 56, entry: [0, 60], col(u, v, put) {
+    put(0, SAND);
+    for (const [a, b, width] of [[-39, 8, 28], [15, -13, 23], [56, -25, 15]]) {
+      const edge = Math.max(Math.abs(u - a), Math.abs(v - b));
+      for (let h = 1; h <= width - edge; h++) put(h, B2.sandstone);
+    }
+  }
+});
+atlasLandmark('Rome Italy', {
+  en: 'Colosseum', al: ['Roman Colosseum', 'Flavian Amphitheatre'],
+  offset: [44, -22], hu: 42, hv: 32, entry: [0, 38], col(u, v, put) {
+    const d = Math.hypot(u / 39, v / 29), a = Math.atan2(v / 29, u / 39);
+    put(0, d < .72 ? SAND : B2.smooth_stone);
+    if (d > .84 && d <= 1) {
+      const column = Math.abs(Math.sin(a * 24)) < .43;
+      const height = u > 16 && v < -5 ? 15 : 23;
+      for (let h = 1; h <= height; h++) if (column || h % 7 < 2 || Math.abs(Math.sin(a * 24)) < .57 && h % 7 === 5) put(h, B2.sandstone);
+    } else if (d >= .72 && d <= .84) put(2 + Math.floor((d - .72) * 47), B2.sandstone);
+  }
+});
+atlasLandmark('Agra India', {
+  en: 'Taj Mahal', al: ['Taj', 'Agra Taj Mahal'], offset: [42, -27], hu: 56, hv: 54, entry: [6, 44], col(u, v, put) {
+    put(0, Math.abs(u) <= 2 && v > 25 ? WATERB : B2.quartz);
+    civicBuilding(u, v, put, 23, 20, 16, B2.quartz, B2.quartz);
+    const radius = Math.hypot(u, v);
+    for (let h = 17; h <= 38; h++) if (Math.hypot(radius, (h - 23) * .9) < 14 && Math.hypot(radius, (h - 23) * .9) > 12)
+      put(h, B2.quartz);
+    for (const a of [-32, 32]) for (const b of [-27, 27]) {
+      const r = Math.hypot(u - a, v - b);
+      if (r < 2.8) for (let h = 1; h <= 29; h++) if (h < 27 || r < 2) put(h, B2.quartz);
+    }
+    if (!u && !v) for (let h = 39; h <= 43; h++) put(h, B2.gold_block);
+  }
+});
+atlasLandmark('Athens Greece', {
+  en: 'Parthenon', al: ['Athens Acropolis', 'Acropolis of Athens'],
+  offset: [-35, -17], hu: 41, hv: 33, entry: [0, 30], col(u, v, put) {
+    const a = Math.abs(u), b = Math.abs(v);
+    put(0, a < 35 && b < 28 ? B2.sandstone : GRASS);
+    if (a < 31 && b < 22) put(1, B2.quartz);
+    if (a > 29 || b > 20) return;
+    if (b === 19 && u % 5 === 0 || a === 28 && v % 5 === 0) for (let h = 2; h <= 11; h++) put(h, B2.quartz);
+    put(12, B2.quartz);
+    put(13 + Math.floor((20 - b) / 4), B2.sandstone);
+  }
+});
+atlasLandmark('Rio de Janeiro Brazil', {
+  en: 'Christ the Redeemer', al: ['Corcovado', 'Cristo Redentor'], offset: [-36, -32], hu: 61, hv: 61, entry: [0, 40], entryY: CITY_Y + 13,
+  col(u, v, put) {
+    const d = Math.hypot(u, v), a = Math.abs(u), b = Math.abs(v);
+    const hill = Math.max(0, Math.floor(37 * (1 - d / 61)));
+    for (let h = 0; h <= hill; h++) put(h, h === hill ? GRASS : STONE);
+    if (a <= 10 && b <= 12) {
+      for (let h = hill; h <= 40; h++) put(h, B2.smooth_stone);
+      if (a <= 3 && b <= 2) for (let h = 41; h <= 63; h++) put(h, B2.quartz);
+      if (a <= 2 && b <= 2) for (let h = 64; h <= 69; h++) put(h, B2.quartz);
+    }
+    if (a <= 17 && b <= 1) for (let h = 58; h <= 61; h++) put(h, B2.quartz);
+  }
+});
 CMDS.cities = arg => {
   const q = northName(arg || ''), region = [...northRegions.values()].find(R => [R.code, R.name].some(n => northName(n) === q));
   if (!region) {
@@ -16580,6 +16880,13 @@ CMDS.tp = arg => {
     P.pitch = .24;
     return go(D.x + east.x, D.pierY + 1, D.z + 35, '독도 동도', 'Dokdo · Dongdo');
   }
+  if (is('Pinecone Burke', 'Pinecone Burke Provincial Park', 'Coquitlam Forest', 'North Coquitlam', 'Everglades', 'Florida Forest', 'Big Cypress', 'Big Cypress National Preserve')) {
+    if (dim !== 'o') switchDim('o');
+    const florida = is('Everglades', 'Florida Forest', 'Big Cypress', 'Big Cypress National Preserve');
+    const area = florida ? FL_FOREST : BC_FOREST, label = florida ? 'Big Cypress National Preserve' : 'Pinecone Burke Provincial Park';
+    P.pitch = 0;
+    return go(area.x, NaN, area.z, label, label);
+  }
   if (is('zoo', '동물원')) return CMDS.zoo();
   if (is('safari', 'africa', '아프리카', '사파리', 'nairobi national park')) return go(-88000, NaN, 28800, '🦒 나이로비 국립공원', 'Nairobi National Park');
   const L = FLM.find(L => is(L.ko, L.en, L.k, ...(L.al || []))) ||
@@ -17980,6 +18287,7 @@ function loop(now) {
   updateTarget();
   updateSky();
   updateVancouverVista();
+  updateSteamClock();
   if (frame % 2 === 0) updateFriendMarks();
   for (const m of parts) {
     if (!m.visible) continue;
