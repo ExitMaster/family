@@ -150,6 +150,12 @@ body.racing #teslaHud .view,body.racing #touch :is(#bBag,#bMode,#bFly,#bDown,#bJ
   width:44px;height:44px;font-size:16px;
 }
 
+#redredPlayer{position:fixed;top:calc(60px + env(safe-area-inset-top,0px));right:max(8px,env(safe-area-inset-right,0px));
+  width:min(358px,calc(100vw - 16px));z-index:8;padding:6px;border-radius:5px;background:#201811;color:#fff}
+#redredPlayer header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px 6px}
+#redredPlayer a{color:inherit;font-size:13px}
+#redredPlayer iframe{display:block;width:100%;height:200px;border:0;background:#161616}
+
 /* pause / title card */
 #overlay{
   position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
@@ -431,8 +437,9 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <button id="snd" class="btn small" type="button">Sound on</button>
     </div>
     <div class="row">
-      <span class="meta" id="musicStatus" role="status">Background music · choose a track to loop</span>
+      <span class="meta" id="musicStatus" role="status">Background music · REDRED by CORTIS</span>
       <div>
+        <button id="playRedred" class="btn small" type="button">Play REDRED</button>
         <button id="pickMusic" class="btn small" type="button">Choose audio</button>
         <button id="musicToggle" class="btn small" type="button" hidden>Stop music</button>
       </div>
@@ -494,6 +501,14 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
     <p id="err" hidden></p>
   </div>
 </div>
+
+<aside id="redredPlayer" aria-label="REDRED music player" hidden>
+  <header>
+    <a href="https://www.youtube.com/watch?v=U6BDbXIah-Y" target="_blank" rel="noopener noreferrer">REDRED on YouTube</a>
+    <button id="closeRedred" class="btn small" type="button">Close music</button>
+  </header>
+  <div id="redredFrame"></div>
+</aside>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="north-america.js"></script>
@@ -1945,6 +1960,36 @@ function refreshMeta() {
 const backgroundMusic = $('#backgroundMusic'), musicFile = $('#musicFile'), musicStatus = $('#musicStatus'), musicToggle = $('#musicToggle');
 let musicURL = '', musicName = '', musicEnabled = false;
 backgroundMusic.volume = .3;
+const redredPlayer = $('#redredPlayer'), redredFrame = $('#redredFrame'), playRedred = $('#playRedred');
+const REDRED_VIDEO = 'U6BDbXIah-Y';
+let redredSelected = true;
+function syncRedred() {
+  const show = redredSelected && S.on;
+  if (show && !redredFrame.firstElementChild) {
+    const player = document.createElement('iframe');
+    player.title = 'REDRED by CORTIS on YouTube';
+    player.allow = 'autoplay; encrypted-media; picture-in-picture';
+    player.allowFullscreen = true;
+    player.referrerPolicy = 'strict-origin-when-cross-origin';
+    player.src = `https://www.youtube-nocookie.com/embed/${REDRED_VIDEO}?autoplay=1&loop=1&playlist=${REDRED_VIDEO}&playsinline=1`;
+    redredFrame.append(player);
+  } else if (!show) redredFrame.replaceChildren();
+  playRedred.textContent = show ? 'Stop REDRED' : 'Play REDRED';
+  redredPlayer.hidden = !show;
+}
+function stopRedred() {
+  redredSelected = false;
+  syncRedred();
+}
+playRedred.addEventListener('click', () => {
+  if (!redredPlayer.hidden) { stopRedred(); return; }
+  if (!S.on) { toast('Turn on sound to play REDRED.'); return; }
+  musicEnabled = false;
+  syncBackgroundMusic();
+  redredSelected = true;
+  syncRedred();
+});
+$('#closeRedred').addEventListener('click', stopRedred);
 function syncBackgroundMusic() {
   if (!musicURL) return;
   musicToggle.textContent = musicEnabled ? 'Stop music' : 'Play music';
@@ -1964,6 +2009,7 @@ $('#pickMusic').addEventListener('click', () => musicFile.click());
 musicFile.addEventListener('change', () => {
   const file = musicFile.files[0];
   if (!file) return;
+  stopRedred();
   backgroundMusic.pause();
   if (musicURL) URL.revokeObjectURL(musicURL);
   musicURL = URL.createObjectURL(file);
@@ -1974,9 +2020,14 @@ musicFile.addEventListener('change', () => {
   syncBackgroundMusic();
   musicFile.value = '';
 });
-musicToggle.addEventListener('click', () => { musicEnabled = !musicEnabled; syncBackgroundMusic(); });
+musicToggle.addEventListener('click', () => {
+  musicEnabled = !musicEnabled;
+  if (musicEnabled) stopRedred();
+  syncBackgroundMusic();
+});
 function toggleSound() {
   S.on = !S.on; if (S.on) audio(); else engineOff();
+  if (!S.on || everPlayed || !redredPlayer.hidden) syncRedred();
   syncBackgroundMusic();
   refreshMeta(); toast(S.on ? 'Sound on' : 'Sound off'); saveDirty = true;
 }
@@ -2008,6 +2059,7 @@ function requestLock() {
 }
 $('#play').addEventListener('click', () => {
   audio();
+  if (!timeIsUp()) syncRedred();
   if (TOUCH) startPlaying(false); else if (canvas.requestPointerLock) requestLock(); else startPlaying(true);
 });
 document.addEventListener('pointerlockchange', () => {

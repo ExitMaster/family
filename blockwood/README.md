@@ -43,8 +43,9 @@ Country names, capitals, and flags come from [World Countries](https://github.co
 
 ## Background music
 
-In the pause menu, select **Choose audio** and pick a local music file. It repeats until you stop it or mute the
-game. To play CORTIS’s “REDRED”, select your own copy from your device.
+With sound on, **Play** opens a looping YouTube player for CORTIS’s “REDRED”. If your browser blocks
+autoplay, press Play in the video. Close the player or use **Stop REDRED** to turn it off.
+**Choose audio** switches to a local track. Muting the game stops the YouTube player and pauses local audio.
 
 ## Game time
 
