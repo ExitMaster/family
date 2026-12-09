@@ -152,7 +152,8 @@ Characters aged 15 or older can visit school whenever they want.
 - **Caves**: winding tunnels and big dark caverns underground (overhangs and caves are shaded dark).
 - **Dig to the other side**: break through the bedrock at the very bottom and you fall out of the
   sky on the other side of the world. Do it again to come home.
-- **TNT**: hit it to light the fuse; it blows a hole, sets off nearby TNT and knocks you back.
+- **TNT**: hit it to light the hissing, smoking fuse. The blast sends up dust and embers with a sharp crack
+  and a low boom. It blows a hole, sets off nearby TNT, and knocks you back.
 - **Animals**: pigs, sheep, cows, chickens and hopping rabbits wander the land, and fish swim in
   lakes and the sea. They run when you hit them. In Survival they drop porkchops, wool, beef,
   chicken and fish, which you can cook with coal.

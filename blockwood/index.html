@@ -2425,7 +2425,7 @@ function addMob(kind, x, y, z) {
   return m;
 }
 function removeMob(i) { scene.remove(mobs[i].g); mobs.splice(i, 1); }
-function clearMobs() { clearPlanes(); clearArrows(); while (mobs.length) removeMob(0); for (const e of tnts) scene.remove(e.m); tnts.length = 0; }
+function clearMobs() { clearPlanes(); clearArrows(); while (mobs.length) removeMob(0); for (const e of tnts) removePrimedTnt(e); tnts.length = 0; for (const p of tntParticles) p.sprite.visible = false; }
 const LAND = ['pig', 'sheep', 'cow', 'chicken', 'rabbit'];
 const SAFARI_ANIMALS = ['zebra', 'zebra', 'giraffe', 'giraffe', 'elephant', 'lion'];
 function wildlifeArea(x, z) {
@@ -2598,11 +2598,72 @@ const tntTex = [T.TNT_SIDE, T.TNT_SIDE, T.TNT_TOP, T.TNT_BOTTOM, T.TNT_SIDE, T.T
   const t = new THREE.CanvasTexture(tileCanvas(i)); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t;
 });
 const tntGeo = new THREE.BoxGeometry(.98, .98, .98), tnts = [];
+const tntParticles = [];
+let tntParticleIndex = 0, tntParticleTexture;
+function tntParticle(x, y, z, kind) {
+  if (!tntParticleTexture) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 32;
+    const ctx = canvas.getContext('2d'), gradient = ctx.createRadialGradient(16, 16, 1, 16, 16, 16);
+    gradient.addColorStop(0, 'rgba(255,255,255,1)');
+    gradient.addColorStop(.42, 'rgba(255,255,255,.74)');
+    gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gradient; ctx.fillRect(0, 0, 32, 32);
+    tntParticleTexture = new THREE.CanvasTexture(canvas);
+  }
+  if (tntParticles.length < 72) {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({map: tntParticleTexture, transparent: true, depthWrite: false}));
+    sprite.visible = false; scene.add(sprite);
+    tntParticles.push({sprite, vx: 0, vy: 0, vz: 0, elapsed: 0});
+  }
+  const p = tntParticles[tntParticleIndex++ % tntParticles.length];
+  const smoke = kind === 'dust' || kind === 'fuse';
+  const scatter = kind === 'dust' ? 2.6 : smoke ? .24 : 6.5;
+  p.vx = (Math.random() - .5) * scatter;
+  p.vz = (Math.random() - .5) * scatter;
+  p.vy = kind === 'flash' ? 0 : smoke ? .35 + Math.random() * 1.4 : 1.7 + Math.random() * 3.7;
+  p.elapsed = 0;
+  p.duration = kind === 'flash' ? .16 : kind === 'dust' ? 1.45 + Math.random() * .75 : .38 + Math.random() * .3;
+  p.size = kind === 'flash' ? 1.7 : kind === 'dust' ? .7 + Math.random() : smoke ? .2 : .15;
+  p.growth = kind === 'flash' ? 10 : smoke ? 1.1 : -.1;
+  p.opacity = smoke ? (kind === 'dust' ? .58 : .42) : .94;
+  p.gravity = kind === 'ember' ? 8 : 0;
+  const sprite = p.sprite;
+  sprite.position.set(x, y, z);
+  sprite.scale.setScalar(p.size);
+  sprite.material.color.setHex(kind === 'dust' ? 0x776b5d : smoke ? 0x978e80 : kind === 'flash' ? 0xffce7d : 0xff842b);
+  sprite.material.opacity = p.opacity;
+  sprite.visible = true;
+}
+function updateTntParticles(dt) {
+  for (const p of tntParticles) {
+    if (!p.sprite.visible) continue;
+    p.elapsed += dt;
+    if (p.elapsed >= p.duration) { p.sprite.visible = false; continue; }
+    p.vy -= p.gravity * dt;
+    p.sprite.position.x += p.vx * dt; p.sprite.position.y += p.vy * dt; p.sprite.position.z += p.vz * dt;
+    p.sprite.scale.setScalar(p.size + p.growth * p.elapsed);
+    p.sprite.material.opacity = p.opacity * (1 - p.elapsed / p.duration) ** 1.4;
+  }
+}
+function tntBlastEffects(x, y, z) {
+  if (Math.hypot(P.x - x, P.y - y, P.z - z) > 65) return;
+  if (!reduceMotion) tntParticle(x, y, z, 'flash');
+  for (let i = 0; i < (reduceMotion ? 6 : 18); i++) {
+    const px = x + (Math.random() - .5) * 3.8, py = y + Math.random() * 1.35, pz = z + (Math.random() - .5) * 3.8;
+    tntParticle(px, py, pz, 'dust');
+    if (!reduceMotion && i < 12) tntParticle(px, py, pz, 'ember');
+  }
+}
+function removePrimedTnt(e) {
+  scene.remove(e.m);
+  e.m.material.forEach(material => material.dispose());
+}
 function igniteTNT(x, y, z, fuse) {
   const m = new THREE.Mesh(tntGeo, tntTex.map(t => new THREE.MeshBasicMaterial({map: t})));
   scene.add(m);
-  tnts.push({m, x: x + .5, y, z: z + .5, vy: 0, t: fuse});
-  noise(Math.min(fuse, 1.2), 'highpass', 3800, .6, .3, [x + .5, y + .5, z + .5]);
+  tnts.push({m, x: x + .5, y, z: z + .5, vy: 0, t: fuse, smokeIn: 0});
+  noise(Math.min(fuse, .9), 'bandpass', 3300, .82, .32, [x + .5, y + 1, z + .5], 5900);
 }
 function updateTNT(dt) {
   for (let i = tnts.length - 1; i >= 0; i--) {
@@ -2610,11 +2671,17 @@ function updateTNT(dt) {
     e.t -= dt; e.vy -= 20 * dt;
     const ny = e.y + e.vy * dt;
     if (SOLID[getBlock(Math.floor(e.x), Math.floor(ny), Math.floor(e.z))]) { e.y = Math.max(e.y, Math.floor(ny) + 1); e.vy = 0; } else e.y = ny;
-    const flash = Math.floor(e.t * 5) % 2 === 0, s = e.t < .5 ? 1 + (.5 - e.t) * .35 : 1;
-    e.m.position.set(e.x, e.y + .5, e.z); e.m.scale.setScalar(s);
-    for (const mm of e.m.material) mm.color.setScalar(flash ? 2 : skyLight);
+    e.m.position.set(e.x, e.y + .5, e.z);
+    const glow = reduceMotion ? 0 : .22 + .18 * Math.sin(e.t * 15);
+    for (const mm of e.m.material) mm.color.setRGB(skyLight + glow, skyLight, skyLight * (1 - glow * .38));
+    e.smokeIn -= dt;
+    if (e.t > 0 && e.smokeIn <= 0 && Math.hypot(P.x - e.x, P.y - e.y, P.z - e.z) < 45) {
+      tntParticle(e.x, e.y + 1, e.z, 'fuse');
+      if (!reduceMotion) tntParticle(e.x, e.y + 1.04, e.z, 'ember');
+      e.smokeIn = reduceMotion ? .26 : .11;
+    }
     if (e.t <= 0 || e.y < -20) {
-      scene.remove(e.m); e.m.material.forEach(mm => mm.dispose()); tnts.splice(i, 1);
+      removePrimedTnt(e); tnts.splice(i, 1);
       if (e.y > -20) explode(e.x, e.y + .5, e.z);
     }
   }
@@ -2637,6 +2704,8 @@ function explode(cx, cy, cz, fromMob = false) {
 }
 // the bang, the damage and the push for your own player (also run when a friend's creeper blows up next to you)
 function blast(cx, cy, cz, mine, fromMob = false) {
+  tntBlastEffects(cx, cy, cz);
+  noise(.16, 'bandpass', 1850, .8, .86, [cx, cy, cz], 420);
   noise(1.4, 'lowpass', 1000, .7, 1.8, [cx, cy, cz], 90);
   tone(80, 28, 1, .8, 'sine', [cx, cy, cz]);
   if (!mine) for (let k = 0; k < 6; k++) burst(Math.floor(cx + Math.random() * 4 - 2), Math.floor(cy + Math.random() * 3 - 1), Math.floor(cz + Math.random() * 4 - 2), COBBLE);
@@ -2647,7 +2716,7 @@ function blast(cx, cy, cz, mine, fromMob = false) {
     const f = (7 - pd) * 2.2 / Math.max(pd, .5);
     P.vx += px * f; P.vz += pz * f; P.vy = Math.min(14, Math.max(P.vy, 0) + py * f + 4); P.onGround = false;
   }
-  shake = Math.max(shake, 1 - pd / 24);
+  if (!reduceMotion) shake = Math.max(shake, 1 - pd / 24);
 }
 
 /* ---------- items ---------- */
@@ -18371,6 +18440,7 @@ function loop(now) {
   } else if (!everPlayed && !reduceMotion) {
     P.yaw += dt * .04;
   }
+  updateTntParticles(dt);
   updateOpera(dt);
   updateSports();
   updateCoastLife();
