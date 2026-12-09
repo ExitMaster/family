@@ -1218,8 +1218,8 @@ function genData(cx, cz) {
   if (ulleungdo) buildUlleungdo(ox, oz, put);
   buildMainlandFerryPier(ox, oz, put);
   const korea = ox < ATLAS_X && zoneAt(ox + CS / 2, oz + CS / 2) === 'kr';
-  if (korea) { buildSeoulAttraction(d, ox, oz, SEOUL_ZOO); buildSeoulAttraction(d, ox, oz, SEOUL_HOTEL); buildSeoulAttraction(d, ox, oz, RV_CAMPS[0], 0); }
-  if (ox < ATLAS_X && !bcShore(ox + 8, oz + 8, 36) && !localHabitat(ox + 8, oz + 8, 36) && !dokdo && !ulleungdo && !seoulAttractionNear(SEOUL_ZOO, ox + 8, oz + 8, 48) && !seoulAttractionNear(SEOUL_HOTEL, ox + 8, oz + 8, 48) && !seoulAttractionNear(RV_CAMPS[0], ox + 8, oz + 8, 48) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
+  if (korea) { buildSeoulAttraction(d, ox, oz, SEOUL_ZOO); buildSeoulAttraction(d, ox, oz, SEOUL_HOTEL); buildSeoulAttraction(d, ox, oz, RV_CAMPS[0], 0); for (const Hp of KOREAN_HOSPITALS) buildSeoulAttraction(d, ox, oz, Hp, 0); }
+  if (ox < ATLAS_X && !bcShore(ox + 8, oz + 8, 36) && !localHabitat(ox + 8, oz + 8, 36) && !dokdo && !ulleungdo && !seoulAttractionNear(SEOUL_ZOO, ox + 8, oz + 8, 48) && !seoulAttractionNear(SEOUL_HOTEL, ox + 8, oz + 8, 48) && !seoulAttractionNear(RV_CAMPS[0], ox + 8, oz + 8, 48) && !KOREAN_HOSPITALS.some(Hp => seoulAttractionNear(Hp, ox + 8, oz + 8, 24)) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
   // Riverbanks, plazas and villages can clear blocks above street level. Lay the elevated deck after them.
   if (korea) buildHighways(cx, cz, d, put);
   const e = edits.get(ck(cx, cz));
@@ -3202,6 +3202,12 @@ function swim(m, K, dt) {
 const sleepEl = $('#sleep');
 let sleeping = false;
 function useBed(x, y, z) {
+  if (hospitalBedAt(x, y, z)) {
+    if (st.hp >= 20) { toast('Your health is already full.'); return; }
+    st.hp = 20; saveDirty = true;
+    toast('The hospital restored your health!', 2600);
+    return;
+  }
   const hotel = hotelBedAt(x, y, z);
   if (hotel) { useHotelBed(hotel, x, y, z); return; }
   const keepSpawn = spawnPt;
@@ -4805,7 +4811,7 @@ const myName = () => mp.on ? mp.name : (mpName.value.trim() || 'You').slice(0, 1
 const CMDS = {
   version: () => `unimai block ${$('#gameVersion').textContent}`,
   mute: () => toggleSound(),
-  help: () => 'Admin commands: type /admin. Hold the knife and right-click a block to cut it open. Commands: /find  /tp NAME  /tp X Y Z  /tp CAR MODEL  /nav PLACE or X Z  /smart summon  /summon garage  /spawn  /set room spawn point  /trade NAME  /pvp on|off  /kick NAME  /kill  /life NAME  /clone  /unclone  /summon 10 NAME  /unsummon  /no more NAME  /mobs  /day  /night  /weather rain|storm|clear  /mute  /school  /seed  /fly  /race  /hotel  /camp  /set home  /version  /clear',
+  help: () => 'Admin commands: type /admin. Hold the knife and right-click a block to cut it open. Commands: /find  /tp NAME  /tp X Y Z  /tp CAR MODEL  /nav PLACE or X Z  /smart summon  /summon garage  /spawn  /set room spawn point  /trade NAME  /pvp on|off  /kick NAME  /kill  /life NAME  /clone  /unclone  /summon 10 NAME  /unsummon  /no more NAME  /mobs  /day  /night  /weather rain|storm|clear  /mute  /school  /hospital  /seed  /fly  /race  /hotel  /camp  /set home  /version  /clear',
   day: () => { setTod(.1); return 'The sun comes up'; },
   night: () => { setTod(.6); return 'Night falls… watch out for monsters'; },
   seed: () => 'World seed: ' + SEED,
@@ -16103,6 +16109,59 @@ function buildSeoulAttraction(data, ox, oz, Z, pad = 14) {
     }
   }
 }
+/* ---------- city hospitals ---------- */
+const HOSPITAL_BEDS_X = [-15, -8, 8, 15], HOSPITAL_BEDS_Z = [-14, -7];
+const HOSPITALS = [
+  ['Seoul', '서울', 2024, -1856], ['Busan', '부산', 41630, 30690],
+  ['Vancouver', '밴쿠버', 81856, 14288], ['Ottawa', '오타와', 93536, -4960],
+  ['San Diego', '샌디에이고', 100192, 27260], ['New York', '뉴욕', 104336, 17096],
+  ['London', '런던', -108512, -10260], ['Tokyo', '도쿄', 57664, 25808],
+  ['Sydney', '시드니', 75960, 69492]
+].map(([city, cityKo, x, z]) => ({city, x, z, k: city + ' hospital', en: city + ' Hospital', ko: cityKo + ' 병원',
+  al: [city + ' medical center'], hu: 28, hv: 26, entry: [0, 21], pitch: -.08, roadConnection: true, col: hospitalColumn}));
+const KOREAN_HOSPITALS = HOSPITALS.slice(0, 2);
+FLM.push(...HOSPITALS.slice(2));
+function hospitalColumn(u, v, put) {
+  const a = Math.abs(u);
+  const building = a <= 20 && v >= -19 && v <= 14;
+  const entrance = a <= 3 && v >= 14;
+  put(0, building ? (a <= 3 || v >= 2 ? B2.smooth_stone : B2.quartz) : entrance ? B2.smooth_stone : GRASS);
+  if (!building) return;
+  const wall = a === 20 || v === -19 || v === 14;
+  for (let h = 1; h <= 7; h++) {
+    if (wall && !(entrance && h <= 4)) {
+      const glass = h >= 3 && h <= 5 && fmod(a === 20 ? v : u, 7) < 4;
+      put(h, glass ? GLASS : h === 6 ? B2.lightblue_wool : B2.quartz);
+    }
+    if ((a === 5 || v === 0) && v <= 0 && (v < -3 || a >= 8) && h <= 4) put(h, B2.quartz);
+  }
+  put(8, B2.smooth_stone);
+  if (v === 14 && a <= 3) {
+    for (let h = 7; h <= 11; h++) if (a <= 1 || h === 9) put(h, B2.red_wool);
+  }
+  if (HOSPITAL_BEDS_X.includes(u) && HOSPITAL_BEDS_Z.includes(v)) put(1, BED);
+  if (v === 7 && (a >= 6 && a <= 11)) put(1, B2.lightblue_wool);
+  if (fmod(u, 8) === 0 && fmod(v, 8) === 2) put(7, B2.lamp);
+}
+function hospitalBedAt(x, y, z) {
+  if (dim !== 'o' || y !== CITY_Y + 1) return false;
+  return HOSPITALS.some(Hp => HOSPITAL_BEDS_X.includes(x - Hp.x) && HOSPITAL_BEDS_Z.includes(z - Hp.z));
+}
+function goToHospital(Hp) {
+  if (dim !== 'o') switchDim('o');
+  goTo(Hp.x + .5, CITY_Y + 1, Hp.z + 21.5);
+  P.yaw = 0; P.pitch = Hp.pitch; P.fly = false;
+  return `${lang === 'en' ? Hp.en : Hp.ko} · Right-click or tap a bed to heal.`;
+}
+CMDS.hospital = CMDS['병원'] = (arg = '') => {
+  const name = atlasName(arg);
+  if (name === 'list') return HOSPITALS.map(Hp => Hp.city).join(' · ');
+  let target = HOSPITALS.find(Hp => [Hp.city, Hp.ko, Hp.en].some(label => atlasName(label) === name));
+  if (!name) target = dim === 'o' ? HOSPITALS.reduce((best, Hp) =>
+    Math.hypot(Hp.x - P.x, Hp.z - P.z) < Math.hypot(best.x - P.x, best.z - P.z) ? Hp : best) : HOSPITALS[0];
+  return target ? goToHospital(target) : 'Type /hospital list to see hospital locations.';
+};
+
 /* ---------- campgrounds and road tunnels ---------- */
 const CAMP_BAYS = [-24, -13, 13, 24];
 const CAMP_BAY_Z = -15;
@@ -16939,6 +16998,9 @@ CMDS.tp = arg => {
     P.pitch = 0;
     return go(area.x, NaN, area.z, label, label);
   }
+  if (is('hospital', '병원')) return CMDS.hospital();
+  const hospital = HOSPITALS.find(Hp => is(Hp.k, Hp.ko, ...Hp.al));
+  if (hospital) return goToHospital(hospital);
   if (is('zoo', '동물원')) return CMDS.zoo();
   if (is('safari', 'africa', '아프리카', '사파리', 'nairobi national park')) return go(-88000, NaN, 28800, '🦒 나이로비 국립공원', 'Nairobi National Park');
   const L = FLM.find(L => is(L.ko, L.en, L.k, ...(L.al || []))) ||

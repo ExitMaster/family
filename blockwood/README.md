@@ -41,6 +41,12 @@ Country names, capitals, and flags come from [World Countries](https://github.co
 [Natural Earth](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/)
 (public domain).
 
+## Hospitals
+
+Use `/hospital` to visit the nearest hospital, `/hospital list` to see locations, or
+`/hospital Vancouver` for a specific city. Right-click or tap a bed in a treatment room to restore all
+your hearts in Survival. Hospitals have reception desks, a central hall, and two treatment wards.
+
 ## Background music
 
 With sound on, **Play** opens a looping YouTube player for CORTIS’s “REDRED”. If your browser blocks
