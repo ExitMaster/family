@@ -7,6 +7,7 @@ build on it, fly over it. The world saves in the browser.
 > <https://unimai.net/blockwood/>
 
 The title screen and `/version` show the running release. Increase the title-screen version by 0.5 with each release (for example, 15.5, 16.0, 16.5).
+Version **19.0** adds the World Atlas, new landmarks and wildlife, hospitals, school, the REDRED player, and updated Creative blast effects.
 Version **18.5** adds named San Diego beaches and lobster reefs in Mission Bay, and the Grouse Mountain Skyride with a clear view of Vancouver’s nighttime lights.
 Version **18.0** adds Sydney opera performances, North American stadiums and regions, icy Whistler runs with other skiers, autumn salmon, coastal wildlife, visible flyovers, and car turn signals.
 Version **17.5** adds helicopter passenger seats, a shorter Tesla Motorhome with a walk-in cabin, electric cooktops, refrigerators, campgrounds, road tunnels, improved Tesla Autopilot, and cruise control for other cars.
