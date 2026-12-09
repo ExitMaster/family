@@ -155,7 +155,8 @@ Characters aged 15 or older can visit school whenever they want.
 - **TNT**: hit it to light the hissing, smoking fuse. The blast sends up dust and embers with a sharp crack
   and a low boom. It blows a hole, sets off nearby TNT, and knocks you back.
 - **Atomic Bomb** is a fictional Creative block in the inventory. Hit it to start a four-second fuse.
-  It leaves a wider crater than TNT, with a blue flash and purple dust.
+  In city limits, it replaces the generated streets and buildings with rubble. Player-built blocks and
+  underground areas stay in place. Outside a city, it leaves a wider crater than TNT.
 - **Animals**: pigs, sheep, cows, chickens and hopping rabbits wander the land, and fish swim in
   lakes and the sea. They run when you hit them. In Survival they drop porkchops, wool, beef,
   chicken and fish, which you can cook with coal.

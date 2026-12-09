@@ -1230,6 +1230,7 @@ function genData(cx, cz) {
   if (ox < ATLAS_X && !bcShore(ox + 8, oz + 8, 36) && !localHabitat(ox + 8, oz + 8, 36) && !dokdo && !ulleungdo && !seoulAttractionNear(SEOUL_ZOO, ox + 8, oz + 8, 48) && !seoulAttractionNear(SEOUL_HOTEL, ox + 8, oz + 8, 48) && !seoulAttractionNear(RV_CAMPS[0], ox + 8, oz + 8, 48) && !KOREAN_HOSPITALS.some(Hp => seoulAttractionNear(Hp, ox + 8, oz + 8, 24)) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
   // Riverbanks, plazas and villages can clear blocks above street level. Lay the elevated deck after them.
   if (korea) buildHighways(cx, cz, d, put);
+  for (const city of clearedCities) clearCityFromChunk(d, cx, cz, city);
   const e = edits.get(ck(cx, cz));
   if (e) for (const [i, b] of e) d[i] = IS_LAVA[b] ? AIR : b;
   return d;
@@ -1828,7 +1829,7 @@ const validPosition = (p, length) => Array.isArray(p) && p.length >= length && p
 function serialize() {
   const e = {};
   for (const [k, m] of edits) e[k] = [...m];
-  return {seed: SEED, eh: H, edits: e, p: playerPosition(), bigWorld: dim === 'o' ? bigWorldPosition() : lastBigWorld, fly: P.fly, tod, sel, rd: RD, snd: S.on, schoolDoneToday,
+  return {seed: SEED, eh: H, edits: e, p: playerPosition(), bigWorld: dim === 'o' ? bigWorldPosition() : lastBigWorld, fly: P.fly, tod, sel, rd: RD, snd: S.on, schoolDoneToday, clearedCities: [...clearedCities].map(city => [city.x, city.z]),
     mode, invs: {c: packInv(invs.c), s: packInv(invs.s)}, hp: st.hp, food: st.food, spawn: spawnPt,
     planes: planeList(), cars: carList(), carsX: carStash, portalTraffic: trafficPortalArrivals, dim: here(), planesX: planeStash, dreams: Object.fromEntries(dreamPortals), end: endState, ob: obN, garages: [...garagesDone].slice(-3000), sumGarages, w: [weather, Math.round(wLeft)], seasonAge, weatherHold: Math.max(0, weatherOverride - performance.now() / 1000), pets: petKinds, clones: clonesWanted, signs: Object.fromEntries(signs || []), chests: Object.fromEntries([...chests].map(([k, a]) => [k, packChest(a)]).filter(e => e[1]))};
 }
@@ -1855,6 +1856,7 @@ function spawn() {
 }
 function applySave(s, startInBigWorld = true) {
   resetSchool(s?.schoolDoneToday === true);
+  restoreClearedCities(s?.clearedCities);
   trafficPortalArrivals = savedTrafficPortals(s?.portalTraffic); trafficPortalT = 0;
   dreamPortals.clear();
   if (s && s.dreams && typeof s.dreams === 'object') for (const [k, v] of Object.entries(s.dreams)) if (Number.isInteger(v) && (v === -1 || isBlock(v))) dreamPortals.set(k, v);
@@ -1945,6 +1947,7 @@ function seedOf(text) {
 }
 function newWorld(seed = null) {
   resetSchool();
+  clearedCities.clear();
   trafficPortalArrivals = []; trafficPortalT = 0;
   chests = new Map();
   petKinds = []; clonesWanted = 0;
@@ -2709,6 +2712,16 @@ function updateTNT(dt) {
   }
 }
 function explode(cx, cy, cz, fromMob = false, boosted = false) {
+  const city = boosted && dim === 'o' && blastCityAt(cx, cz);
+  if (city) {
+    if (!clearedCities.has(city)) {
+      clearGeneratedCity(city);
+      if (mp.on) mpSendEdit(city.x, 0, city.z, ATOMIC_BOMB);
+    }
+    blast(cx, cy, cz, true, false, true);
+    toast(city.en + ' was cleared.', 3300);
+    return;
+  }
   const R = boosted ? 6.4 : 3.4, limit = Math.ceil(R);
   const fx = Math.floor(cx), fy = Math.floor(cy), fz = Math.floor(cz);
   let n = 0;
@@ -4750,7 +4763,7 @@ async function mpJoinRoom() {
   mp.on = true;
   const mine = created ? snapshotWorld() : null; // a new room starts as a copy of your own world
   // load the room's world
-  resetWorld(); clearMobs(); edits.clear(); chests = new Map(); chestF = null; dreamPortals.clear(); signs = new Map(); refreshSigns();
+  resetWorld(); clearMobs(); edits.clear(); clearedCities.clear(); chests = new Map(); chestF = null; dreamPortals.clear(); signs = new Map(); refreshSigns();
   trafficPortalArrivals = []; trafficPortalT = 0;
   resetSchool();
   SEED = meta.seed | 0; dim = 'o'; planeStash = {}; endState = freshEnd(); obN = 0; spawnPt = null; P.fly = false;
@@ -4814,6 +4827,11 @@ function mpApplyEdit(key, v) {
   if (!m || !Number.isInteger(v) || v < 0 || v >= NB || (v && !BLOCKS[v])) return;
   const d = m[1], x = +m[2], y = +m[3], z = +m[4];
   if (y >= H) return;
+  // A room stores one city marker in its normal edit stream. The marker is never a world block.
+  if (d === 'o' && y === 0 && v === ATOMIC_BOMB) {
+    const city = cityAnchorAt(x, z);
+    if (city) { clearGeneratedCity(city); return; }
+  }
   const cx = Math.floor(x / CS), cz = Math.floor(z / CS), k = ck(cx, cz, d);
   if (d[0] === 'w' && !isBlock(+d.slice(1))) return;
   if (d === here() && chunks.has(k)) { mp.applying = true; setBlock(x, y, z, v); mp.applying = false; return; }
@@ -6966,6 +6984,7 @@ function editName(k, i) { // chunk key + index -> the room's name for that block
 function snapshotWorld() {
   const e = {}, c = {}, dr = {}, ok = k => /^([oneba]|w\d{1,3})_-?\d+_\d+_-?\d+$/.test(k);
   for (const [k, m] of edits) for (const [i, b] of m) e[editName(k, i)] = b;
+  for (const city of clearedCities) e[`o_${city.x}_0_${city.z}`] = ATOMIC_BOMB;
   for (const [k, a] of chests) { const p = packChest(a); if (p && ok(k)) c[k] = p; }
   for (const [k, v] of dreamPortals) if (ok(k)) dr[k] = v;
   return {edits: e, chests: c, dreams: dr, n: Object.keys(e).length};
@@ -12900,6 +12919,61 @@ const FLM = [
   }}];
 const cityAt = (x, z, pad = 0) => x >= ATLAS_X ? worldAtlas.cityAt(x, z, pad)
   : CITIES.find(C => Math.abs(x - C.x) <= C.R + pad && Math.abs(z - C.z) <= C.R + pad) || null;
+// A cleared city is a change to generated scenery. Ordinary block edits still layer on top.
+const clearedCities = new Set();
+const SEOUL_CITY = {en: 'Seoul', x: 0, z: 0, R: 6200};
+const BUSAN_CITY = {en: 'Busan', x: 36000, z: 36000, R: 6000};
+function blastCityAt(x, z) {
+  const named = cityAt(x, z);
+  if (named) return named;
+  if (inBusan(x, z)) return BUSAN_CITY;
+  if (Math.abs(x) <= SEOUL_CITY.R && Math.abs(z) <= SEOUL_CITY.R) return SEOUL_CITY;
+  return null;
+}
+function clearedCityAt(x, z) {
+  for (const city of clearedCities) if (Math.abs(x - city.x) <= city.R && Math.abs(z - city.z) <= city.R) return city;
+  return null;
+}
+function cityAnchorAt(x, z) {
+  const city = blastCityAt(x, z);
+  return city?.x === x && city.z === z ? city : null;
+}
+function clearCityFromChunk(data, cx, cz, city) {
+  const ox = cx * CS, oz = cz * CS;
+  const x0 = Math.max(0, city.x - city.R - ox), x1 = Math.min(CS - 1, city.x + city.R - ox);
+  const z0 = Math.max(0, city.z - city.R - oz), z1 = Math.min(CS - 1, city.z + city.R - oz);
+  if (x1 < x0 || z1 < z0) return false;
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+    const base = idxOf(x, 0, z), wet = IS_WATER[data[base + WATER]] && !SOLID[data[base + CITY_Y]];
+    data.fill(AIR, base + CITY_Y, base + H);
+    if (!wet) data[base + CITY_Y] = hash2(ox + x, oz + z, 2551) < .29 ? B2.gravel : B2.andesite;
+  }
+  return true;
+}
+function clearGeneratedCity(city) {
+  if (clearedCities.has(city)) return;
+  clearedCities.add(city);
+  saveDirty = true;
+  if (dim !== 'o') return;
+  const changed = [];
+  for (const [key, c] of chunks) {
+    if (!clearCityFromChunk(c.data, c.cx, c.cz, city)) continue;
+    const e = edits.get(key);
+    if (e) for (const [i, b] of e) c.data[i] = IS_LAVA[b] ? AIR : b;
+    c.torches = torchSet(c.data);
+    changed.push(c);
+  }
+  for (const c of changed) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) markDirty(c.cx + dx, c.cz + dz);
+}
+function restoreClearedCities(saved) {
+  clearedCities.clear();
+  if (!Array.isArray(saved)) return;
+  for (const point of saved) {
+    if (!Array.isArray(point) || point.length !== 2 || !point.every(Number.isInteger)) continue;
+    const city = cityAnchorAt(...point);
+    if (city) clearedCities.add(city);
+  }
+}
 const flmAt = (x, z, pad = 0) => FLM.find(L => Math.abs(x - L.x) <= L.hu + pad && Math.abs(z - L.z) <= L.hv + pad) || null;
 const fmod = (a, n) => ((a % n) + n) % n;
 /* ---------- 신칸센 (Shinkansen) and high-speed trains abroad ---------- */
@@ -14716,7 +14790,7 @@ const STEAM_CLOCK = addCityLandmark(CITIES.find(C => C.en === 'Vancouver'), {
 });
 let steamClockView;
 function updateSteamClock() {
-  const near = dim === 'o' && Math.hypot(P.x - STEAM_CLOCK.x, P.z - STEAM_CLOCK.z) < 65;
+  const near = dim === 'o' && !clearedCityAt(STEAM_CLOCK.x, STEAM_CLOCK.z) && Math.hypot(P.x - STEAM_CLOCK.x, P.z - STEAM_CLOCK.z) < 65;
   if (near && !steamClockView) {
     const g = new THREE.Group(), faces = [], brass = mmat(0xb47d36), face = mmat(0xf3ebce), dark = mmat(0x3a332d);
     g.position.set(STEAM_CLOCK.x + .5, CITY_Y, STEAM_CLOCK.z + .5);
@@ -15609,8 +15683,8 @@ function makeVancouverVista() {
   return {skyline, sign, windows};
 }
 function updateVancouverVista() {
-  const onGrouse = dim === 'o' && Math.hypot(P.x - GROUSE.x, P.z - GROUSE.z) < 235 && P.y > CITY_Y + 38;
-  const inVancouver = dim === 'o' && Math.abs(P.x - VAN_VIEW.x) < 725 && Math.abs(P.z - VAN_VIEW.signZ) < 720;
+  const onGrouse = dim === 'o' && !clearedCityAt(VAN_VIEW.x, VAN_VIEW.signZ) && Math.hypot(P.x - GROUSE.x, P.z - GROUSE.z) < 235 && P.y > CITY_Y + 38;
+  const inVancouver = dim === 'o' && !clearedCityAt(VAN_VIEW.x, VAN_VIEW.signZ) && Math.abs(P.x - VAN_VIEW.x) < 725 && Math.abs(P.z - VAN_VIEW.signZ) < 720;
   if (!vanVista && (onGrouse || inVancouver)) vanVista = makeVancouverVista();
   if (!vanVista) return;
   const night = Math.sin(tod * 2 * Math.PI) < -.09;
@@ -16579,7 +16653,7 @@ function fPlace(t) {
   t.c.y = CITY_Y + 1;
 }
 function updateForeignTraffic(dt) {
-  const C = dim === 'o' && !flight ? cityAt(P.x, P.z) : null;
+  const C = dim === 'o' && !flight && !clearedCityAt(P.x, P.z) ? cityAt(P.x, P.z) : null;
   if ((fTrafficT -= dt) <= 0) {
     fTrafficT = 1;
     for (const t of fTraffic.slice()) if (!C || t.C !== C || Math.hypot(t.c.x - P.x, t.c.z - P.z) > 140) { scene.remove(t.c.g); fTraffic.splice(fTraffic.indexOf(t), 1); }
