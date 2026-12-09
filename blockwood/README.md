@@ -156,8 +156,9 @@ Characters aged 15 or older can visit school whenever they want.
 - **TNT**: hit it to light the hissing, smoking fuse. The blast sends up dust and embers with a sharp crack
   and a low boom. It blows a hole, sets off nearby TNT, and knocks you back.
 - **Atomic Bomb** is a fictional Creative block in the inventory. Hit it to start a four-second fuse.
-  In city limits, it replaces the generated streets and buildings with rubble. Player-built blocks and
-  underground areas stay in place. Outside a city, it leaves a wider crater than TNT.
+  In the Big World, it clears a circle 999 blocks across and 453 blocks tall, including existing builds in
+  that area. The bottom bedrock layer stays in place. The world is 512 blocks tall to fit the full blast.
+  You can build in the cleared area once the blast ends.
 - **Animals**: pigs, sheep, cows, chickens and hopping rabbits wander the land, and fish swim in
   lakes and the sea. They run when you hit them. In Survival they drop porkchops, wool, beef,
   chicken and fish, which you can cook with coal.
