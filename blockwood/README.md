@@ -108,6 +108,10 @@ Characters aged 15 or older can visit school whenever they want.
   night and in dark caves and burn in daylight. If you die you respawn with your backpack.
   The backpack holds 54 stacks on top of the 9-slot hotbar.
   You always carry 100,000 cobblestone: it tops itself back up no matter how much you use.
+- **More pickaxes**: craft a Gold Pickaxe from 3 gold ingots and 2 sticks. It digs common stone quickly.
+  Craft a Diamond Pickaxe from 3 diamonds and 2 sticks. You can turn diamond ore or diamond blocks into
+  diamonds in your backpack. Use Diamond or Netherite to mine Netherite ore below Y 22 in the Nether.
+  Combine 3 netherite shards and 1 gold ingot, then use that ingot to upgrade your Diamond Pickaxe.
 - **Crafting** in the backpack: planks, sticks, torches, wooden/stone/iron pickaxes and swords,
   iron ingots (raw iron + coal), beds, cooked porkchops, steak, chicken and fish, glass, stone, stone bricks, bricks and TNT.
 - **Torches** light up caves and the night with a warm glow.

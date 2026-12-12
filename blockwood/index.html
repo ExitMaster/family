@@ -894,6 +894,14 @@ const atomicTile = tileOf(() => (x, y, r) => {
   return J(x < 2 || y < 2 || x > 13 || y > 13 ? [64, 77, 100] : [31, 24, 58], r, 8);
 });
 def(ATOMIC_BOMB, 'Atomic Bomb', atomicTile, atomicTile, atomicTile);
+const NETHERITE_ORE = 59;
+const netheriteTile = tileOf(r => {
+  const veins = spotsOf(r, 6, 3);
+  return (x, y, rand) => veins.has(x + y * 16)
+    ? J([137, 117, 153], rand, 14) : J([113, 49, 53], rand, 15);
+});
+def(NETHERITE_ORE, 'Netherite ore', netheriteTile);
+
 const WAKPPU = [B2.wakppu_pink, B2.wakppu_mint, B2.wakppu_purple], ASMR_BLOCKS = [B2.butter_squishy, B2.asmr_keyboard, ...WAKPPU];
 const asmrKind = b => b === B2.butter_squishy ? 'butter' : b === B2.asmr_keyboard ? 'keys' : WAKPPU.includes(b) ? 'ball' : null;
 // keyboards go clack-thock, butter squishies squish slowly, 왁뿌볼s squelch and bloop
@@ -2756,6 +2764,7 @@ function blast(cx, cy, cz, mine, fromMob = false, boosted = false) {
 /* ---------- items ---------- */
 const STICK = 64, COALI = 65, RAWIRON = 66, IRONI = 67, APPLE = 68, PORK = 69, CPORK = 70,
   WPICK = 71, SPICK = 72, IPICK = 73, WSWORD = 74, SSWORD = 75, ISWORD = 76;
+const GPICK = 340, DPICK = 341, NPICK = 342, DIAMOND = 343, NETHERITE_SHARD = 344, NETHERITE_INGOT = 345;
 const ITEMS = {};
 const item = (id, n, draw, o = {}) => ITEMS[id] = Object.assign({n, draw}, o);
 function rects(g, c, list) { g.fillStyle = c; for (const [x, y, w = 1, h = 1] of list) g.fillRect(x, y, w, h); }
@@ -2774,6 +2783,21 @@ item(CPORK, 'Cooked porkchop', chop('#a65a2c', '#d89a62'), {food: 8});
 item(WPICK, 'Wooden pickaxe', pick('#b08a52', '#7a5a32'), {pick: 1, dmg: 2, max: 1});
 item(SPICK, 'Stone pickaxe', pick('#9a9a9a', '#5e5e5e'), {pick: 2, dmg: 3, max: 1});
 item(IPICK, 'Iron pickaxe', pick('#eeeeee', '#a8a8a8'), {pick: 3, dmg: 4, max: 1});
+item(GPICK, 'Gold pickaxe', pick('#ffd663', '#b67819'), {pick: 1, miningSpeed: 9, dmg: 2, max: 1});
+item(DPICK, 'Diamond pickaxe', pick('#74e2e4', '#2c969f'), {pick: 4, miningSpeed: 8, dmg: 5, max: 1});
+item(NPICK, 'Netherite pickaxe', pick('#9987ad', '#504260'), {pick: 5, miningSpeed: 11, dmg: 6, max: 1});
+item(DIAMOND, 'Diamond', g => {
+  rects(g, '#38b3c3', [[6, 3, 4, 10], [4, 5, 8, 5], [5, 10, 6, 1]]);
+  rects(g, '#b7f6ee', [[6, 4, 4, 2], [5, 6, 4, 2]]);
+  rects(g, '#23758b', [[8, 9, 2, 3], [10, 7, 1, 3]]);
+});
+item(NETHERITE_SHARD, 'Netherite shard', lump('#756181', '#b8a6c8', '#3a2b44'));
+item(NETHERITE_INGOT, 'Netherite ingot', g => {
+  rects(g, '#917ea0', [[5, 5, 7, 2], [3, 7, 10, 3]]);
+  rects(g, '#4e3f5c', [[3, 10, 10, 2], [11, 7, 2, 3]]);
+  rects(g, '#c7b5d0', [[5, 6, 4, 1]]);
+});
+
 item(WSWORD, 'Wooden sword', sword('#b08a52', '#7a5a32'), {dmg: 4, max: 1});
 item(SSWORD, 'Stone sword', sword('#9a9a9a', '#5e5e5e'), {dmg: 5, max: 1});
 item(ISWORD, 'Iron sword', sword('#eeeeee', '#a8a8a8'), {dmg: 7, max: 1});
@@ -3113,7 +3137,8 @@ const crack = new THREE.Mesh(new THREE.BoxGeometry(1.006, 1.006, 1.006),
 crack.visible = false; scene.add(crack);
 function breakTime(b) {
   const t = toolOf(), rock = MAT[b] === 'rock', tier = rock && t && t.pick ? t.pick : 0;
-  return HARD[b] * ((tier || 0) >= NEED[b] ? 1.5 : 5) / [1, 2, 4, 6][tier];
+  const speed = tier ? t.miningSpeed ?? [1, 2, 4, 6][tier] : 1;
+  return HARD[b] * (tier >= NEED[b] ? 1.5 : 5) / speed;
 }
 function breakBlock(x, y, z) {
   const b = getBlock(x, y, z);
@@ -3997,6 +4022,18 @@ item(FLINT, 'Flint and steel', g => {
 item(PEARL, 'Ender pearl', g => { rects(g, '#1f6a5e', [[5, 4, 6, 8], [4, 5, 8, 6]]); rects(g, '#3fb8a0', [[6, 5, 4, 5]]); rects(g, '#b8f0e0', [[6, 5, 2, 2]]); }, {max: 16});
 PALETTE.push(GOLDI, FLINT, PEARL);
 RECIPES.push([FLINT, 1, [[IRONI, 1], [COBBLE, 1]]]);
+RECIPES.push(
+  [GOLDI, 1, [[B2.gold_ore, 1], [COALI, 1]]],
+  [GPICK, 1, [[GOLDI, 3], [STICK, 2]]],
+  [DIAMOND, 1, [[B2.diamond_ore, 1]]],
+  [DIAMOND, 9, [[B2.diamond_block, 1]]],
+  [DPICK, 1, [[DIAMOND, 3], [STICK, 2]]],
+  [NETHERITE_INGOT, 1, [[NETHERITE_SHARD, 3], [GOLDI, 1]]],
+  [NPICK, 1, [[DPICK, 1], [NETHERITE_INGOT, 1]]],
+);
+HARD[NETHERITE_ORE] = 5; NEED[NETHERITE_ORE] = 4; DROP[NETHERITE_ORE] = NETHERITE_SHARD;
+MAT[NETHERITE_ORE] = 'rock';
+
 HARD[OBSIDIAN] = 15; NEED[OBSIDIAN] = 3; HARD[NETHERRACK] = .5; NEED[NETHERRACK] = 1; HARD[GLOW] = .4; HARD[NGOLD] = 1.6; NEED[NGOLD] = 1; HARD[PORTAL] = 0;
 DROP[NGOLD] = GOLDI; DROP[PORTAL] = 0;
 for (const b of [OBSIDIAN, NETHERRACK, NGOLD]) MAT[b] = 'rock';
@@ -4014,7 +4051,8 @@ function genNether(cx, cz) {
       const e = y < 28 ? (28 - y) / 26 : (y - 28) / (LOW - 30);
       const n = vnoise3(wx / 20, y / 11, wz / 20, 1200) * .7 + vnoise3(wx / 7, y / 7, wz / 7, 1300) * .3;
       if (n + e * e * .95 < .66) continue;
-      d[base + y] = hash3(wx, y, wz, 77) < .02 ? NGOLD : NETHERRACK;
+      const ore = hash3(wx, y, wz, 77);
+      d[base + y] = y < 22 && ore >= .02 && ore < .034 ? NETHERITE_ORE : ore < .02 ? NGOLD : NETHERRACK;
     }
     for (let y = LOW - 3; y > 30; y--) {
       if (d[base + y] && !d[base + y - 1]) {
