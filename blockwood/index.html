@@ -901,6 +901,18 @@ const netheriteTile = tileOf(r => {
     ? J([137, 117, 153], rand, 14) : J([113, 49, 53], rand, 15);
 });
 def(NETHERITE_ORE, 'Netherite ore', netheriteTile);
+const FIRE = 60;
+const fireTile = tileOf(() => (x, y, r) => {
+  const h = 15 - y;
+  const first = Math.abs(x - (6 - h * .20)) < 3.5 - h * .22 && h < 14;
+  const second = Math.abs(x - (10 + h * .20)) < 3.3 - h * .27 && h < 11;
+  if (!first && !second) return [0, 0, 0, 0];
+  return J(h < 4 && x > 4 && x < 11 ? [255, 242, 151] : h < 9 ? [250, 150, 37] : [238, 75, 26], r, 15);
+});
+def(FIRE, 'Fire', fireTile);
+SOLID[FIRE] = AOS[FIRE] = 0;
+TRANSP[FIRE] = LIGHT[FIRE] = 1;
+
 
 const WAKPPU = [B2.wakppu_pink, B2.wakppu_mint, B2.wakppu_purple], ASMR_BLOCKS = [B2.butter_squishy, B2.asmr_keyboard, ...WAKPPU];
 const asmrKind = b => b === B2.butter_squishy ? 'butter' : b === B2.asmr_keyboard ? 'keys' : WAKPPU.includes(b) ? 'ball' : null;
@@ -1285,6 +1297,7 @@ function setBlock(x, y, z, b) {
   if (!mp.applying) {
     if (old === FRIDGE && getBlock(x, y + 1, z) === FRIDGE_TOP) setBlock(x, y + 1, z, AIR);
     if (old === FRIDGE_TOP && getBlock(x, y - 1, z) === FRIDGE) setBlock(x, y - 1, z, AIR);
+    if (SOLID[old] && !SOLID[b] && getBlock(x, y + 1, z) === FIRE) setBlock(x, y + 1, z, AIR);
   }
   lavaPoke(x, y, z, old, b);
   if (dim === 'b' && b === AIR && x === 0 && y === OB_Y && z === 0 && !mp.applying) nextOneBlock();
@@ -1355,6 +1368,7 @@ function buildChunk(c) {
       const pi = col + y, b = pad[pi];
       if (!b) continue;
       if (b === TORCH) { emitTorch(o, ox + x, y, oz + z); continue; }
+      if (b === FIRE) { emitFire(o, ox + x, y, oz + z); continue; }
       if (b === BED) { emitBed(o, ox + x, y, oz + z, litAt(pi), near.length ? torchLight(near, ox + x + .5, y + 1, oz + z + .5, [0, 1, 0]) : 0); continue; }
       if (SHAPE[b]) { emitShape(o, pi, ox + x, y, oz + z, b, litAt(pi), near.length ? torchLight(near, ox + x + .5, y + .5, oz + z + .5, [0, 1, 0]) : 0); continue; }
       const isW = IS_WATER[b] === 1, g = isW ? w : o, tiles = BLOCKS[b].t;
@@ -1582,7 +1596,9 @@ function physics(dt) {
   if (P.y < -4) { if (dim === 'a') { asmrHome(); toast('Boing! Back to the bottom of the tower'); } else if (dim === 'e' || dim === 'b') voidFall(); else otherSide(); }
   portalCheck(dt);
   if (mode === 's') survivalMove(dt, inWater, sprint);
-  lavaTouch(dt, inLava, IS_WATER[inB] === 1);
+  lavaTouch(dt, inLava, IS_WATER[inB] === 1,
+    getBlock(fl(P.x), fl(P.y + .12), fl(P.z)) === FIRE ||
+    getBlock(fl(P.x), fl(P.y + 1.2), fl(P.z)) === FIRE);
   if (P.onGround || inWater || P.fly) st.noFall = false;
   if (inWater && !wasWater && P.vy < -3) noise(.5, 'lowpass', 1400, .7, .7, null, 300);
   wasWater = inWater;
@@ -1691,6 +1707,7 @@ function act(button) {
   if (button === 0) {
     const {x, y, z, b} = target;
     if (isBlastBlock(b)) { lightBlastBlock(target); return; }
+    if (b === FIRE) { setBlock(x, y, z, AIR); sizzleNear(x, y, z); return; }
     if (mode === 'c') breakBlock(x, y, z);
   } else if (button === 2) {
     if (s && (s.id === PLANE || s.id === HELICOPTER)) { placePlane(target.px + .5, target.py, target.pz + .5, s.id === HELICOPTER); return; }
@@ -1705,6 +1722,7 @@ function act(button) {
     if (b === FRIDGE && getBlock(px, py + 1, pz) !== AIR) { toast('The refrigerator needs two clear blocks.'); return; }
     if (SOLID[b] && px + 1 > P.x - HW && px < P.x + HW && pz + 1 > P.z - HW && pz < P.z + HW && py + height > P.y && py < P.y + PHGT) return;
     if (b === TORCH && !SOLID[getBlock(px, py - 1, pz)]) { toast('Torches need a block under them'); return; }
+    if (b === FIRE) { if (placeFire(px, py, pz) && mode === 's') use1(sel); return; }
     if (setBlock(px, py, pz, b)) {
       if (b === FRIDGE) setBlock(px, py + 1, pz, FRIDGE_TOP);
       blockSfx('place', b, px, py, pz);
@@ -1746,6 +1764,7 @@ function unloadFar() {
   }
 }
 function resetWorld() {
+  fireAges.clear();
   villageCache.clear();
   for (const c of chunks.values()) disposeMeshes(c);
   chunks.clear(); urgent.clear();
@@ -2844,6 +2863,7 @@ const HARD = new Float32Array(NB).fill(1), NEED = new Uint8Array(NB), DROP = [];
   [BEDROCK, 10], [COAL, 2], [IRON, 2.4], [SNOW, .3], [TNT, 0], [SBRICK, 1.5], [WOOL, .6], [TORCH, 0]].forEach(([b, h]) => HARD[b] = h);
 for (const b of [STONE, COBBLE, BRICK, COAL, SBRICK]) NEED[b] = 1;
 NEED[IRON] = 2;
+DROP[FIRE] = 0;
 DROP[GRASS] = DIRT; DROP[STONE] = COBBLE; DROP[COAL] = COALI; DROP[IRON] = RAWIRON; DROP[GLASS] = DROP[BEDROCK] = DROP[WATERB] = 0;
 const dropOf = b => b === LEAVES ? (Math.random() < .1 ? APPLE : 0) : DROP[b] !== undefined ? DROP[b] : b;
 const RECIPES = [
@@ -3202,6 +3222,77 @@ function torchNear(x, y, z, r) {
 function colTop(x, z) {
   for (let y = H - 1; y >= 0; y--) { const b = getBlock(x, y, z); if (SOLID[b] && !TRANSP[b]) return y; }
   return -1;
+}
+function emitFire(g, x, y, z) {
+  const [u0, u1, v0, v1] = TUV[fireTile];
+  for (const [ax, az, bx, bz] of [[.1, .1, .9, .9], [.1, .9, .9, .1]]) {
+    const i = g.p.length / 3;
+    g.p.push(x + ax, y, z + az, x + bx, y, z + bz, x + bx, y + .95, z + bz, x + ax, y + .95, z + az);
+    g.u.push(u0, v0, u1, v0, u1, v1, u0, v1);
+    for (let k = 0; k < 4; k++) { g.c.push(1, 1, 1); g.l.push(1, 1); }
+    g.i.push(i, i + 1, i + 2, i, i + 2, i + 3, i, i + 2, i + 1, i, i + 3, i + 2);
+  }
+}
+const FIRE_STEP = .32;
+const BURNABLE = new Set([LOG, PLANKS, LEAVES, WOOL, B2.bookshelf, B2.hay,
+  ...BGROUP.wood, ...BGROUP.leaves, ...BGROUP.wool]);
+const FIRE_NEIGHBORS = N6.filter(([, dy]) => dy >= 0).concat([[0, -1, 0]]);
+let fireEffectsIn = 0, fireAges = new Map();
+function updateFireEffects(dt) {
+  fireEffectsIn -= dt;
+  if (fireEffectsIn > 0) return;
+  fireEffectsIn = FIRE_STEP;
+  const fires = [], nextAges = new Map(), canBurnBlocks = mpLeader(), world = here();
+  let nearest = null, best = 12;
+  torchesAround(Math.floor(P.x / CS), Math.floor(P.z / CS), (x, y, z) => {
+    const distance = Math.hypot(x + .5 - P.x, y + .5 - P.y, z + .5 - P.z);
+    if (distance > 24 || getBlock(x, y, z) !== FIRE) return;
+    if (distance < best) { nearest = [x + .5, y + .72, z + .5]; best = distance; }
+    fires.push([x, y, z]);
+    if (!canBurnBlocks) return;
+    const key = `${world}_${x}_${y}_${z}`, age = (fireAges.get(key) || 0) + FIRE_STEP;
+    if (age < 2.5) { nextAges.set(key, age); return; }
+    const offset = FIRE_NEIGHBORS.find(([dx, dy, dz]) => BURNABLE.has(getBlock(x + dx, y + dy, z + dz)));
+    if (!offset) return;
+    const [dx, dy, dz] = offset, bx = x + dx, by = y + dy, bz = z + dz;
+    const block = getBlock(bx, by, bz);
+    setBlock(bx, by, bz, AIR);
+    burst(bx, by, bz, block);
+    if (dy >= 0) placeFire(bx, by, bz);
+  });
+  fireAges = nextAges;
+  updateCarFire(fires);
+  if (!nearest) return;
+  if (!reduceMotion) tntParticle(...nearest, 'ember');
+  tntParticle(...nearest, 'fuse');
+  noise(.12, 'bandpass', 1700, 1.1, .12, nearest, 740);
+}
+function updateCarFire(fires) {
+  for (const car of cars.slice()) {
+    if (!car.m.tesla || car.borrowedBy || car.jobCar) continue;
+    const c = Math.cos(car.yaw), s = Math.sin(car.yaw);
+    const touching = fires.some(([x, y, z]) => {
+      if (y + 1 <= car.y || y >= car.y + car.m.Ht) return false;
+      const dx = x + .5 - car.x, dz = z + .5 - car.z;
+      return Math.abs(dx * c - dz * s) <= car.m.W / 2 + .5 &&
+        Math.abs(dx * s + dz * c) <= car.m.L / 2 + .5;
+    });
+    car.fireAge = touching ? (car.fireAge || 0) + FIRE_STEP : 0;
+    if (car.fireAge < 1.25) continue;
+    if (passenger && seatCar(passenger) === car) leaveSeat();
+    if (car.rig) for (const key of ['rv_' + car.id, 'rv_fridge_' + car.id, 'rv_trunk_' + car.id]) {
+      if (chestF?.key === key) closeInv(false);
+      if (chests.delete(key) && mp.on) quiet(mp.fb.remove(R('/chests/' + key)));
+    }
+    removeCar(car);
+    saveDirty = true;
+    blast(car.x, car.y + .7, car.z, false);
+    toast(`${car.m.name} caught fire and blew up!`, 2800);
+  }
+}
+function placeFire(x, y, z) {
+  if (y < 1 || y >= H || getBlock(x, y, z) !== AIR || !SOLID[getBlock(x, y - 1, z)]) return false;
+  return setBlock(x, y, z, FIRE);
 }
 function emitTorch(g, x, y, z) {
   const uv = TUV[T.TORCH], du = uv[1] - uv[0], dv = uv[3] - uv[2];
@@ -4155,7 +4246,7 @@ function useFlint() {
   if (isBlastBlock(target.b)) { lightBlastBlock(target); return; }
   noise(.15, 'highpass', 3000, 1, .5);
   if (lightPortal(target.px, target.py, target.pz)) { tone(180, 90, 1.2, .25, 'sawtooth'); toast('The portal is open! Walk into it.', 3000); }
-  else toast('Build an obsidian frame 4 wide and 5 tall, then light the inside', 3200);
+  else if (!placeFire(target.px, target.py, target.pz)) toast('Aim at an empty spot above a solid block, or inside an obsidian portal frame.', 3200);
 }
 function throwPearl() {
   const t = raycast(cam.position, dirV, 40);
@@ -7219,10 +7310,10 @@ mpName.addEventListener('input', () => { $('#timeUp').hidden = !timeIsUp(); });
 let onFire = 0, fireTick = 0, headInLava = false, mobLavaT = 0;
 const fireEl = $('#fire');
 const FIREPROOF = new Set(['magma', 'blaze', 'strider', 'ghast', 'wither_skeleton', 'wither', 'dragon', 'clone']);
-function lavaTouch(dt, inLava, inW) {
-  if (inLava) {
-    onFire = 4;
-    if ((fireTick -= dt) <= 0) { fireTick = .5; hurtPlayer(3); if (mode === 's' && !godMode) tone(120, 60, .2, .18, 'sawtooth'); }
+function lavaTouch(dt, inLava, inW, touchingFire = false) {
+  if (inLava || (touchingFire && !inW)) {
+    onFire = inLava ? 4 : 2;
+    if ((fireTick -= dt) <= 0) { fireTick = inLava ? .5 : 1; hurtPlayer(inLava ? 3 : 1); if (mode === 's' && !godMode) tone(120, 60, .2, .18, 'sawtooth'); }
   } else if (inW || (regionalWeather !== 'clear' && !snowy && dim === 'o' && P.y + 1 >= colTop(Math.floor(P.x), Math.floor(P.z)))) {
     if (onFire > 0) noise(.3, 'highpass', 3000, 1, .25);
     onFire = 0;
@@ -7231,7 +7322,7 @@ function lavaTouch(dt, inLava, inW) {
     if ((fireTick -= dt) <= 0) { fireTick = 1; hurtPlayer(1); }
   }
   const showFire = onFire > 0 && mode === 's' && !godMode && !dead;
-  fireEl.style.opacity = showFire ? .6 + .4 * Math.sin(performance.now() / 70) ** 2 : 0;
+  fireEl.style.opacity = showFire ? (reduceMotion ? .6 : .6 + .4 * Math.sin(performance.now() / 70) ** 2) : 0;
 }
 function updateLavaMobs(dt) {
   if ((mobLavaT -= dt) > 0) return;
@@ -7249,8 +7340,9 @@ const LAVA_F = {is: IS_LAVA, src: LAVA, fall: LFALL, flow: LFLOW, max: 3, q: lav
 const WATER_F = {is: IS_WATER, src: WATERB, fall: WFALL, flow: WFLOW, max: 7, q: waterQ, t: 0, rate: () => .25, infinite: true};
 function fluidCell(F, x, y, z) {
   const b = getBlock(x, y, z);
-  if (b !== AIR && b !== TORCH && !(IS_FLOW[b] && F.is[b])) return;
-  const pass = c => c === AIR || c === TORCH || (IS_FLOW[c] && F.is[c]) === 1, below = getBlock(x, y - 1, z);
+  const pass = c => c === AIR || c === TORCH || c === FIRE || (IS_FLOW[c] && F.is[c]) === 1;
+  if (!pass(b)) return;
+  const below = getBlock(x, y - 1, z);
   let want = AIR;
   if (F.is[getBlock(x, y + 1, z)]) want = F.fall;
   else {
@@ -7267,7 +7359,7 @@ function fluidCell(F, x, y, z) {
     if (F.infinite && srcs >= 2 && (SOLID[below] || below === F.src)) want = F.src;
     else if (lv > 0) want = F.flow[lv];
   }
-  if (b === TORCH && want === AIR) return;
+  if ((b === TORCH || b === FIRE) && want === AIR) return;
   if (want !== AIR) {
     if (F === LAVA_F) {
       if (N6.some(([dx, dy, dz]) => IS_WATER[getBlock(x + dx, y + dy, z + dz)])) { want = IS_WATER[below] ? STONE : COBBLE; sizzleNear(x, y, z); }
@@ -7342,11 +7434,13 @@ function useBucket(s) {
   }
   if (s.id === LAVA_BUCKET) { inv[sel] = {id: BUCKET, n: 1}; renderHotbar(); saveDirty = true; toast('The lava is gone. Here is an empty bucket.'); return; }
   if (!target) return;
-  const {px, py, pz} = target, b = WATERB;
-  if (py < 0 || py >= H || !setBlock(px, py, pz, b)) return;
+  const {x, y, z, px, py, pz} = target;
+  const [wx, wy, wz] = target.b === FIRE ? [x, y, z] : [px, py, pz];
+  const b = WATERB;
+  if (wy < 0 || wy >= H || !setBlock(wx, wy, wz, b)) return;
   noise(.3, 'lowpass', b === LAVA ? 500 : 1400, .8, .5);
   if (mode === 's') { inv[sel] = {id: BUCKET, n: 1}; renderHotbar(); saveDirty = true; }
-  liquidsMeet(px, py, pz);
+  liquidsMeet(wx, wy, wz);
 }
 
 /* ---------- ASMR mode ---------- */
@@ -18636,7 +18730,7 @@ function loop(now) {
       try { updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateLandmarkSigns(dt); updateRiverSigns(dt); updateCruise(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); updateTraffic(dt); updatePeds(dt); } finally { dim = d0; }
     }
     if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b); held.t = .22; } }
-    deliverTrafficThroughPortals(dt); updateRace(dt);
+    deliverTrafficThroughPortals(dt); updateRace(dt); updateFireEffects(dt);
     updateMobs(dt); updatePets(dt); updateClones(dt); secretLife(dt); updateTNT(dt); updatePlanes(dt); updateCars(dt); updateEnd(dt); updateArrows(dt); updateBow(dt); mpTick(dt);
     if (dim === 'b' && frame % 30 === 0 && getBlock(0, OB_Y, 0) === AIR) nextOneBlock();
   } else if (!everPlayed && !reduceMotion) {
