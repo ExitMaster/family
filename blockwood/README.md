@@ -393,8 +393,9 @@ Characters aged 15 or older can visit school whenever they want.
   flat grass. In Survival, bring light blue wool, four beds, and a glowstone block. Press **Ctrl+S** again or tap **Drive** to return to the driver's seat.
   Three friends can ride along by right-clicking the occupied motorhome. From outside, right-click the rear hatch
   to open the 2×3 trunk with six storage slots.
-  Use **[** and **]** (touch: **←** and **→**) for turn signals. A Tesla shows its live side camera on the tablet
-  and driving display while a signal is on. Autopilot signals for navigation turns and highway lane changes.
+  Use **[** and **]** (touch: **←** and **→**) to flash the front, side, and rear lights on the side you're turning toward.
+  A Tesla shows its live side camera on the tablet and driving display while a signal is on. Autopilot signals
+  for navigation turns and highway lane changes. AI cars signal before turning onto another city street or changing highway lanes.
   In the driver's seat, the two side mirrors and the center rear-view mirror show live traffic behind the car.
   It works up on the highways too (올림픽대로 and 경부고속도로):
   it keeps to the lane you're in, goes faster (from 100 km/h) and has no traffic lights to stop for. Tap A or D to
