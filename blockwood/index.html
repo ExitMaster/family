@@ -853,6 +853,7 @@ one('asphalt', 'Asphalt', plainT([52, 54, 58], 14, [72, 74, 78], .12), 'stone');
 one('road_white', 'Road line (white)', plainT([226, 228, 230], 10, [190, 192, 196], .1), 'stone');
 one('road_yellow', 'Road line (yellow)', plainT([236, 190, 40], 12, [200, 160, 30], .1), 'stone');
 // gas stations: fuel pumps, electric chargers and a GAS sign
+let chargerTiles;
 {
   const grey = tileOf(plainT([120, 122, 126], 8));
   nb('fuel_pump', 'Fuel pump', grey, grey, tileOf(() => (x, y, r) => {
@@ -862,12 +863,16 @@ one('road_yellow', 'Road line (yellow)', plainT([236, 190, 40], 12, [200, 160, 3
     return J([208, 40, 40], r, 10);
   }));
   const wtop = tileOf(plainT([236, 236, 240], 6));
-  nb('ev_charger', 'EV charger', wtop, wtop, tileOf(() => (x, y, r) => {
-    if (y <= 2) return [216, 30, 40];
-    if (y >= 4 && y <= 7 && x >= 4 && x <= 10) return y === 5 && x >= 5 && x <= 9 ? [80, 170, 255] : [20, 24, 30];
-    if ((x === 12 || x === 13) && y >= 6 && y <= 13) return [30, 30, 32]; // the cable
-    return J([238, 238, 242], r, 6);
+  const red = [220, 25, 46], white = [238, 238, 242];
+  nb('ev_charger', 'Tesla Supercharger', wtop, wtop, tileOf(() => (x, y) => {
+    if (x < 2 || x > 13 || (x === 2 || x === 13) && (y === 0 || y === 15)) return [0, 0, 0, 0];
+    if (y >= 4 && y <= 10 && x >= 5 && x <= 10) return x === 5 || x === 10 || y === 4 || y === 10 ? red : [0, 0, 0, 0];
+    return white;
   }));
+  AOS[B2.ev_charger] = 0;
+  const wordmark = ['### ## ## #  .#.','.#. #. #. #  #.#','.#. ## ## #  ###','.#. #. .# #  #.#','.#. ## ## ## #.#'];
+  chargerTiles = {white: wtop, red: tileOf(plainT(red, 4)), cable: tileOf(plainT([26, 27, 30], 4)), base: grey,
+    badge: tileOf(() => (x, y) => wordmark[y - 5]?.[x] === '#' ? red : white)};
   const L = {G: ['.##.', '#...', '#...', '#.##', '#..#', '#..#', '.##.'], A: ['.##.', '#..#', '#..#', '####', '#..#', '#..#', '#..#'], S: ['.###', '#...', '#...', '.##.', '...#', '...#', '###.']};
   const sign = tileOf(() => (x, y, r) => { for (const [ch, x0] of [['G', 1], ['A', 6], ['S', 11]]) { const row = L[ch][y - 4]; if (row && x >= x0 && x < x0 + 4 && row[x - x0] === '#') return [255, 255, 255]; } return J([200, 30, 36], r, 8); });
   nb('gas_sign', 'GAS sign', sign, sign, sign, 'light');
@@ -1369,7 +1374,7 @@ function fillPad(cx, cz) {
 const lavaTop = b => 1 - LAVA_DROP[b];
 const waterTop = b => 1 - WATER_DROP[b];
 function drawFace(b, nb) {
-  if (nb === AIR) return true;
+  if (nb === AIR || nb === B2.ev_charger) return true;
   if (IS_WATER[b]) return IS_WATER[nb] === 1 && waterTop(nb) < waterTop(b);
   if (IS_WATER[nb]) return true;
   if (IS_LAVA[b]) return IS_LAVA[nb] ? lavaTop(nb) < lavaTop(b) : (TRANSP[nb] || !SOLID[nb]);
@@ -1389,6 +1394,7 @@ function buildChunk(c) {
       if (b === TORCH) { emitTorch(o, ox + x, y, oz + z); continue; }
       if (isFire(b)) { emitFire(o, ox + x, y, oz + z, b === WILDFIRE); continue; }
       if (b === BED) { emitBed(o, ox + x, y, oz + z, litAt(pi), near.length ? torchLight(near, ox + x + .5, y + 1, oz + z + .5, [0, 1, 0]) : 0); continue; }
+      if (b === B2.ev_charger) { emitCharger(o, pi, ox + x, y, oz + z, near); continue; }
       if (SHAPE[b]) { emitShape(o, pi, ox + x, y, oz + z, b, litAt(pi), near.length ? torchLight(near, ox + x + .5, y + .5, oz + z + .5, [0, 1, 0]) : 0); continue; }
       const isW = IS_WATER[b] === 1, g = isW ? w : o, tiles = BLOCKS[b].t;
       for (let f = 0; f < 6; f++) {
@@ -1423,6 +1429,55 @@ function buildChunk(c) {
   c.water = makeMesh(w, matWater);
   if (c.water) c.water.renderOrder = 1;
   c.built = true; c.dirty = false;
+}
+// Bake the Supercharger shell and cable into the chunk. The red recess is open from either side.
+const CHARGER_OUTER = [[.24,.05],[.76,.05],[.84,.13],[.84,.86],[.74,.97],[.26,.97],[.16,.86],[.16,.13]];
+const CHARGER_INNER = [[.39,.31],[.61,.31],[.70,.39],[.70,.71],[.61,.79],[.39,.79],[.30,.71],[.30,.39]];
+function emitCharger(g, pi, x, y, z, near) {
+  const sl = Math.max(litAt(pi + NOFF[2]), ...[0, 1, 4, 5].map(f => litAt(pi + NOFF[f])));
+  const tl = torchLight(near, x + .5, y + .6, z + .5, [0, 1, 0]);
+  const quad = (points, tile, shade, reverse = false) => {
+    const [u0, u1, v0, v1] = TUV[tile], i = g.p.length / 3;
+    for (let k = 0; k < 4; k++) {
+      const [px, py, pz] = points[k];
+      g.p.push(x + px, y + py, z + pz);
+      g.c.push(shade, shade, shade); g.l.push(sl, tl);
+      g.u.push(k === 0 || k === 3 ? u0 : u1, k < 2 ? v0 : v1);
+    }
+    if (reverse) g.i.push(i, i + 2, i + 1, i, i + 3, i + 2);
+    else g.i.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  };
+  const {white, red, cable, base, badge} = chargerTiles;
+  const box = (lo, hi, tile) => FACES.forEach(F =>
+    quad(F.c.map(cv => cv.map((v, i) => v ? hi[i] : lo[i])), tile, F.shade));
+  const outer = depth => CHARGER_OUTER.map(([px, py]) => [px, py, depth]);
+  const inner = depth => CHARGER_INNER.map(([px, py]) => [px, py, depth]);
+  const back = outer(.37), front = outer(.63), openingBack = inner(.42), openingFront = inner(.58);
+  box([.15, 0, .34], [.85, .08, .66], base);
+  for (let i = 0; i < front.length; i++) {
+    const j = (i + 1) % front.length;
+    quad([back[i], back[j], front[j], front[i]], white, .77);
+    quad([openingFront[i], openingFront[j], openingBack[j], openingBack[i]], red, .71);
+    for (const side of [-1, 1]) {
+      const shell = side < 0 ? back : front, hole = side < 0 ? openingBack : openingFront;
+      const lip = k => [shell[k][0] * .25 + hole[k][0] * .75, shell[k][1] * .25 + hole[k][1] * .75, shell[k][2]];
+      quad([shell[i], shell[j], lip(j), lip(i)], white, .95, side < 0);
+      quad([lip(i), lip(j), hole[j], hole[i]], red, .97, side < 0);
+    }
+  }
+  quad([[.30,.82,.631],[.70,.82,.631],[.70,.94,.631],[.30,.94,.631]], badge, .96);
+  quad([[.70,.82,.369],[.30,.82,.369],[.30,.94,.369],[.70,.94,.369]], badge, .96);
+  const cord = [[.77,.72],[.86,.57],[.88,.33],[.86,.16],[.78,.12],[.69,.18],[.65,.32],[.66,.57]];
+  for (let i = 0; i + 1 < cord.length; i++) {
+    const [ax, ay] = cord[i], [bx, by] = cord[i + 1], len = Math.hypot(bx - ax, by - ay);
+    const dx = (by - ay) * .016 / len, dy = (ax - bx) * .016 / len;
+    const strip = depth => [[ax+dx,ay+dy,depth],[bx+dx,by+dy,depth],[bx-dx,by-dy,depth],[ax-dx,ay-dy,depth]];
+    const nearCord = strip(.64), farCord = strip(.61);
+    quad(nearCord, cable, .95); quad(farCord, cable, .72, true);
+    quad([farCord[0], farCord[1], nearCord[1], nearCord[0]], cable, .82);
+    quad([farCord[2], farCord[3], nearCord[3], nearCord[2]], cable, .72);
+  }
+  box([.63,.56,.57], [.710,.68,.67], cable);
 }
 function makeMesh(g, mat) {
   if (!g.i.length) return null;
@@ -1499,7 +1554,8 @@ function burst(x, y, z, b, col) {
 }
 
 /* ---------- player ---------- */
-const HW = .3, PHGT = 1.8, EYE = 1.62, DAY = 600;
+const HW = .3, PHGT = 1.8, EYE = 1.62;
+const GAME_DAY_SECONDS = 600, CLOCK_RATE = .3, DAY = GAME_DAY_SECONDS / CLOCK_RATE;
 const P = {x: 0, y: 40, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -.15, onGround: false, fly: false};
 let subRide = null; // riding a subway train
 let won = 10000000, job = null, prevHour = null, parkRide = null, fRide = null, fhRide = null; // your money, your delivery job
@@ -1885,6 +1941,7 @@ function serialize() {
 function persist() {
   saveDirty = false; lastSave = performance.now();
   if (mp.on) return; // a shared room never overwrites your own saved world
+  if (driving?.owe) settleCharging(driving);
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch (e) {}
 }
 function loadSaved() {
@@ -1955,10 +2012,10 @@ function applySave(s, startInBigWorld = true) {
     (planeStash[dim] || []).forEach(a => addPlane(...a));
     delete planeStash[dim];
     clearCars(); carStash = {};
-    const okC = a => Array.isArray(a) ? a.filter(v => Array.isArray(v) && v.length >= 5 && v.length <= 7 && v.every(Number.isFinite)) : [];
+    const okC = a => Array.isArray(a) ? a.filter(v => Array.isArray(v) && v.length >= 5 && v.length <= 8 && v.every(Number.isFinite)) : [];
     if (s.carsX && typeof s.carsX === 'object') for (const [k, v] of Object.entries(s.carsX)) if (/^([oneba]|w\d{1,3})$/.test(k)) carStash[k] = okC(v);
     carStash[savedCarWorld] = okC(s.cars);
-    (carStash[here()] || []).forEach(a => addCar(a[0], a[1], a[2], a[3], a[4], false, a[5], a[6]));
+    (carStash[here()] || []).forEach(restoreCar);
     delete carStash[here()];
     if (dim === 'o') dropGarageCars(); else if (Array.isArray(carStash.o)) carStash.o = carStash.o.filter(a => !strayGarageCar(a[0], a[2]));
     if (dim !== savedDim) {
@@ -4240,7 +4297,7 @@ function switchDim(to) {
   carStash[here()] = carList(); clearCars();
   clearMobs(); resetWorld();
   dim = to;
-  (carStash[here()] || []).forEach(a => addCar(+a[0], +a[1], +a[2], +a[3], +a[4], false, +a[5] || 0, +a[6] || 0)); carStash[here()] = [];
+  (carStash[here()] || []).forEach(restoreCar); carStash[here()] = [];
   showFriendCars();
   (planeStash[to] || []).forEach(a => addPlane(...a)); planeStash[to] = [];
   saveDirty = true;
@@ -5522,7 +5579,7 @@ function updateWeather(dt) {
       if (dim !== 'n' && dim !== 'e') toast(W_NAME[weather], 2000);
     }
   }
-  seasonAge += dt;
+  seasonAge += dt * CLOCK_RATE;
   const loc = localClimate(), manual = mp.on ? (mp.sky?.manualUntil || 0) > serverNow() : weatherOverride > performance.now() / 1000;
   regionalWeather = loc && !manual ? climateWeather(loc, serverNow() / 1000) : weather;
   if (sanDiegoMild(P.x, P.z)) snowy = false;
@@ -8313,7 +8370,17 @@ function syncCar(c, dt) {
   });
 }
 function removeCar(c) { if (driving === c) exitCar(); scene.remove(c.g); cars.splice(cars.indexOf(c), 1); }
-function carList(parkedOnly) { return cars.filter(c => !c.jobCar && (!parkedOnly || (c !== driving && !c.borrowedBy))).map(c => [c.x, c.y, c.z, c.yaw].map(v => Math.round(v * 100) / 100).concat(c.color, c.id, c.mi)); }
+function carList(parkedOnly) {
+  return cars.filter(c => !c.jobCar && (!parkedOnly || (c !== driving && !c.borrowedBy))).map(c => {
+    const a = [c.x, c.y, c.z, c.yaw].map(v => Math.round(v * 100) / 100).concat(c.color, c.id, c.mi);
+    if (!parkedOnly) a.push(Math.round((c.bat ?? 100) * 100) / 100);
+    return a;
+  });
+}
+function restoreCar([x, y, z, yaw, color, id, model, battery]) {
+  const c = addCar(x, y, z, yaw, color, false, id, model);
+  if (Number.isFinite(battery)) c.bat = Math.min(100, Math.max(0, battery));
+}
 function clearCars() { while (cars.length) removeCar(cars[0]); }
 // the corners and sides of the car, in the world
 function carPts(x, z, yaw, m = MODELS[0]) {
@@ -8379,7 +8446,7 @@ function vehicleTravel(c, hit, trafficRide = null) {
     return;
   }
   const from = here(), [kind, px, pz] = hit;
-  const saved = [c.x, c.y, c.z, c.yaw, c.color, c.id, c.mi], view = carView;
+  const saved = [c.x, c.y, c.z, c.yaw, c.color, c.id, c.mi, c.bat ?? 100], view = carView;
   const info = {yaw: c.yaw, color: c.color, id: trafficRide ? 0 : c.id, mi: c.mi, bat: c.bat};
   if (trafficRide) { leaveSeat(); removeTraffic(trafficRide); } else removeCar(c);
   if (kind === PORTAL) travelNether(px + .5, pz + .5, Math.ceil(c.m.L / 2) + 2);
@@ -8470,6 +8537,7 @@ function enterCar(c, quietEntry = false) {
 function exitCar() {
   const c = driving;
   if (!c) return;
+  settleCharging(c);
   driving = null; autoPark = null; autopilot = null; cruiseSpeed = null; c.brake = false; c.lightsOn = false; c.show = 0; c.lightsOff = false; c.allOpen = false; $('#teslaHud').hidden = true; $('#bExit').hidden = true; humOff();
   c.signal = c.signalManual = c.signalUntil = 0;
   $('#carSignals').hidden = true;
@@ -10555,30 +10623,53 @@ function updateTrafficLights(dt) {
 }
 
 /* ---------- the Tesla's battery and filling up ---------- */
-// Driving slowly uses up the battery (about 8 minutes flat out). Stop next to a pump or charger at a gas station
-// and it fills back up. With an empty battery the car only crawls.
-function nearPump(c) {
-  const fl = Math.floor;
+// The V3 Supercharger curve peaks at 250 kW and tapers as the battery fills.
+const CHARGE_CURVE = [[0, 50], [5, 120], [10, 220], [14, 250], [25, 190], [40, 145], [55, 95], [68, 65], [80, 45], [90, 25], [100, 8]];
+const BATTERY_KWH = {s: 100, x: 100, ct: 123};
+function superchargerPower(battery) {
+  const i = CHARGE_CURVE.findIndex(([percent]) => percent > battery);
+  if (i < 1) return CHARGE_CURVE.at(-1)[1];
+  const [lo, lowKW] = CHARGE_CURVE[i - 1], [hi, highKW] = CHARGE_CURVE[i];
+  return lowKW + (highKW - lowKW) * (battery - lo) / (hi - lo);
+}
+function nearChargePoint(c) {
+  const fl = Math.floor, x = fl(c.x), y = fl(c.y), z = fl(c.z);
+  let best = Infinity, point = 0;
   for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) for (let dy = 0; dy <= 2; dy++) {
-    const b = getBlock(fl(c.x) + dx, fl(c.y) + dy, fl(c.z) + dz);
-    if (b === B2.fuel_pump || b === B2.ev_charger) return true;
+    const b = getBlock(x + dx, y + dy, z + dz);
+    if (b !== B2.fuel_pump && b !== B2.ev_charger) continue;
+    const d = (x + dx + .5 - c.x) ** 2 + dy ** 2 + (z + dz + .5 - c.z) ** 2;
+    if (d < best) { best = d; point = b; }
   }
-  return false;
+  return point;
+}
+function settleCharging(c) {
+  if (!c.owe) return;
+  won = Math.max(0, won - Math.round(c.owe));
+  c.owe = 0;
+  saveWon();
 }
 function carBattery(c, dt) {
+  c.chargeKW = 0;
   if (c.bat === undefined) c.bat = 100;
   if (c.bat <= 0) c.speed = Math.max(-2, Math.min(3, c.speed));
   c.bat = Math.max(0, c.bat - Math.abs(c.speed) * dt * .011); // about 4½ minutes flat out
   if (c.bat < 15 && !c.lowWarned) { c.lowWarned = true; toast(c.bat <= 0 ? 'Out of battery! Crawl to a gas station to fill up' : 'Battery low! Find a gas station to fill up', 3500); }
-  if (Math.abs(c.speed) >= 1) { c.atPump = false; c.fillT = 0; return; }
+  if (Math.abs(c.speed) >= 1) { c.chargePoint = 0; c.fillT = 0; settleCharging(c); return; }
   c.fillT = (c.fillT || 0) - dt;
-  if (c.fillT <= 0) { c.fillT = .3; c.atPump = nearPump(c); }
-  if (!c.atPump || c.bat >= 100) return;
+  if (c.fillT <= 0) { c.fillT = .3; c.chargePoint = nearChargePoint(c); }
+  if (!c.chargePoint || c.bat >= 100) { settleCharging(c); return; }
   if (won <= 0) { if (!c.broke) { c.broke = true; toast(`잔액이 부족합니다: charging costs ₩300 a percent. Try /job`, 3000); } return; }
   c.broke = false;
-  const was = Math.floor(c.bat / 10), add = Math.min(100 - c.bat, 3 * dt);
-  c.bat += add; // about 30 seconds from empty to full
-  c.owe = (c.owe || 0) + add * 300; if (c.owe >= 1000 || c.bat >= 100) { won = Math.max(0, won - Math.round(c.owe)); c.owe = 0; saveWon(); }
+  const chargingKW = c.chargePoint === B2.ev_charger ? superchargerPower(c.bat) : 0;
+  const rate = chargingKW ? chargingKW / (36 * (BATTERY_KWH[c.m.key] ?? 75)) : 3;
+  const was = Math.floor(c.bat / 10), percent = Math.floor(c.bat);
+  const add = Math.min(100 - c.bat, rate * dt, Math.max(0, won - (c.owe || 0)) / 300);
+  c.bat += add;
+  c.chargeKW = c.bat < 100 && add > 0 ? chargingKW : 0;
+  if (Math.floor(c.bat) !== percent) saveDirty = true;
+  c.owe = (c.owe || 0) + add * 300;
+  if (c.owe >= 1000 || c.owe >= won || c.bat >= 100) settleCharging(c);
   if (c.bat >= 15) c.lowWarned = false;
   if (Math.floor(c.bat / 10) !== was) { toast(c.bat >= 100 ? `Full! Battery 100% · 💰 ${fmtWon(won)}` : `Charging… ${Math.floor(c.bat)}% (₩300/%) · 💰 ${fmtWon(won)}`, 1200); tone(700 + c.bat * 4, 700 + c.bat * 4, .06, .05, 'sine'); }
 }
@@ -11793,7 +11884,7 @@ function drawHud(c) {
   $('#bSignalLeft').classList.toggle('on', c.signal < 0);
   $('#bSignalRight').classList.toggle('on', c.signal > 0);
   $('#hudAp').textContent = c.signal ? (c.signal < 0 ? '← LEFT' : 'RIGHT →') + (c.m.tesla ? ' CAMERA' : '') : cruiseSpeed !== null ? `CRUISE ${Math.round(cruiseSpeed * 3.6)}`
-    : taxiRide && autopilot ? 'TAXI' : autopilot?.blocked ? 'AUTOPILOT · WAITING' : autopilot ? (autopilot.dest ? `NAV ${Math.round(Math.abs(autopilot.dest.x - c.x) + Math.abs(autopilot.dest.z - c.z))} m · ${autopilot.dest.name}` : `AUTOPILOT ${Math.round(autopilot.set * 3.6)}`) : autoPark ? 'AUTOPARK' : c.show > 0 ? 'LIGHT SHOW' : '';
+    : c.chargeKW ? `CHARGING · ${Math.round(c.chargeKW)} kW` : taxiRide && autopilot ? 'TAXI' : autopilot?.blocked ? 'AUTOPILOT · WAITING' : autopilot ? (autopilot.dest ? `NAV ${Math.round(Math.abs(autopilot.dest.x - c.x) + Math.abs(autopilot.dest.z - c.z))} m · ${autopilot.dest.name}` : `AUTOPILOT ${Math.round(autopilot.set * 3.6)}`) : autoPark ? 'AUTOPARK' : c.show > 0 ? 'LIGHT SHOW' : '';
   if (reality) return;
   // park assist lines
   const w = parkCv.width = parkCv.clientWidth, h = parkCv.height = parkCv.clientHeight, s = w / 12, cx = w / 2, cy = h / 2;
@@ -16314,7 +16405,7 @@ function salmonColumn(u, v, put) {
   if (Math.abs(u) > 12 && v % 13 === 0) zooTree(u, v, put, Math.sign(u) * 16, v);
 }
 const GAME_SEASONS = ['spring', 'summer', 'fall', 'winter'];
-const SEASON_LENGTH = DAY * 3;
+const SEASON_LENGTH = GAME_DAY_SECONDS * 3;
 let seasonAge = 2 * SEASON_LENGTH;
 const currentSeason = () => GAME_SEASONS[Math.floor(seasonAge / SEASON_LENGTH) % GAME_SEASONS.length];
 CMDS.season = arg => {

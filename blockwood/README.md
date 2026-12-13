@@ -268,7 +268,7 @@ Characters aged 15 or older can visit school whenever they want.
   it and it follows you everywhere: it catches up if you run off, and comes with you through portals,
   into multiplayer rooms and after a reload (pets are saved with your world). Right-click it again to
   let it go. Holding an **apple** makes any animal nearby follow you.
-- 10-minute day/night cycle with sun, moon and sunset sky.
+- The game clock runs at 30% of its original speed. A full day/night cycle takes 33 minutes 20 seconds.
 - **Weather**: clear spells and rain take turns. On snowy ground and high mountains it snows instead,
   and roofs keep you dry. **Thunderstorms** darken the sky with lightning and thunder, and are dark
   enough for monsters to come out in the daytime (sleeping through one clears it). Change it with
@@ -329,10 +329,12 @@ Characters aged 15 or older can visit school whenever they want.
   red lights, keep a gap behind each other and stop and honk if you (or a friend) are in their way (you can
   bump into them, but not get in). In multiplayer everyone sees the same traffic: one player near each group
   drives it and shares it.
-  **Gas stations** have a red canopy over two fuel pumps, two electric chargers, a little shop and a GAS sign.
+  **Gas stations** have a red canopy over two fuel pumps, two Tesla Superchargers, a little shop and a GAS sign.
   The Tesla's battery runs down as you drive (about 4½ minutes flat out; the info line shows it), and when it's
-  empty the car only crawls: stop next to a pump or charger to fill it back up (about 30 seconds from empty). Asphalt, the road lines, pumps,
-  chargers and the GAS sign are in the Creative inventory.
+  empty the car only crawls. Stop next to a Supercharger to charge, and watch the charging power on the driving display.
+  The red-and-white chargers use a V3-style curve that peaks at 250 kW and slows as the battery fills. A 75 kWh car
+  takes about 30 real minutes to go from 10% to 80%, and the battery level saves with the car. Fuel pumps
+  refill at the previous speed. Asphalt, road lines, pumps, chargers, and the GAS sign are in the Creative inventory.
 
 - **Houses and cave houses**: the roads are lined with buildings now. **Mansions** are two storeys tall, with a columned
   porch and a balcony, tall windows, a sloping roof, a grand staircase, an **elevator**, a living room with a sofa,
