@@ -159,8 +159,11 @@ Characters aged 15 or older can visit school whenever they want.
   sky on the other side of the world. Do it again to come home.
 - **Fire**: right-click a solid surface with flint and steel, or choose Fire from the Creative
   inventory. It lights up the area, gives off sparks, and burns players who touch it in Survival.
-  Fire can spread through nearby wood, leaves, and wool. It can also blow up a Tesla that stays in the
-  flames. Hit a flame or pour water on it to put it out.
+  When fire reaches wood, leaves, or wool, it can become a **wildfire**, which spreads faster and burns
+  up to two neighboring blocks at a time. Fire can also blow up a Tesla that stays in the flames.
+  Hit a flame or pour water on it to put it out.
+- **Magma blocks** glow and hurt you when you stand on them in Survival. Find them low in the Nether,
+  craft one from 2 netherrack and 1 glowstone, or pick one from the Creative inventory.
 - **TNT**: hit it to light the hissing, smoking fuse. The blast sends up dust and embers with a sharp crack
   and a low boom. It blows a hole, sets off nearby TNT, and knocks you back.
 - **Animals**: pigs, sheep, cows, chickens and hopping rabbits wander the land, and fish swim in
