@@ -159,15 +159,16 @@ Characters aged 15 or older can visit school whenever they want.
   sky on the other side of the world. Do it again to come home.
 - **Fire**: right-click a solid surface with flint and steel, or choose Fire from the Creative
   inventory. It lights up the area, gives off sparks, and burns players who touch it in Survival.
-  When fire reaches wood, leaves, or wool, it can become a **wildfire**, which spreads faster and burns
-  up to two neighboring blocks at a time. Fire and wildfire deal 67% more damage than before.
+  Fire burns solid blocks, including stone, glass, and metal. Bedrock and magma are fireproof.
+  When flames spread, they can become a **wildfire**, which burns up to two neighboring blocks at a time.
+  Fire lights TNT's fuse. Fire and wildfire deal 67% more damage than before.
   Fire can also blow up a Tesla that stays in the flames.
   Hit a flame or pour water on it to put it out.
 - **Lava** is back in deep caves and in the Nether. Choose Lava or a Lava Bucket in Creative.
   In Survival, use an empty bucket on a lava source to collect it. Water cools lava into obsidian or
   cobblestone. Lava flows and can set you on fire.
 - **Magma blocks** glow, hurt you when you stand on them in Survival, and start fires when exposed.
-  They can ignite wood, leaves, or wool above or beside them. Cover the top with stone or water to stop new flames.
+  They can ignite blocks beside them and wood, leaves, or wool directly above them. Cover the top with stone or water to stop new flames.
   Find magma low in the Nether, craft it from 2 netherrack and 1 glowstone, or pick it from the Creative inventory.
 - **TNT**: hit it to light the hissing, smoking fuse. The blast sends up dust and embers with a sharp crack
   and a low boom. It blows a hole, sets off nearby TNT, and knocks you back.
