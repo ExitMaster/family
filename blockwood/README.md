@@ -162,6 +162,9 @@ Characters aged 15 or older can visit school whenever they want.
   When fire reaches wood, leaves, or wool, it can become a **wildfire**, which spreads faster and burns
   up to two neighboring blocks at a time. Fire can also blow up a Tesla that stays in the flames.
   Hit a flame or pour water on it to put it out.
+- **Lava** is back in deep caves and in the Nether. Choose Lava or a Lava Bucket in Creative.
+  In Survival, use an empty bucket on a lava source to collect it. Water cools lava into obsidian or
+  cobblestone. Lava flows and can set you on fire.
 - **Magma blocks** glow and hurt you when you stand on them in Survival. Find them low in the Nether,
   craft one from 2 netherrack and 1 glowstone, or pick one from the Creative inventory.
 - **TNT**: hit it to light the hissing, smoking fuse. The blast sends up dust and embers with a sharp crack

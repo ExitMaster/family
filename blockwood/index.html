@@ -970,11 +970,13 @@ function lavaPoke(x, y, z, old, b) {
   let lava = IS_LAVA[old] || IS_LAVA[b], water = IS_WATER[old] || IS_WATER[b];
   for (const [dx, dy, dz] of N6) { const n = getBlock(x + dx, y + dy, z + dz); if (IS_LAVA[n]) lava = 1; else if (IS_WATER[n]) water = 1; }
   if (!lava && !water) return;
+  if (lava) wakeFluid(lavaQ, x, y, z);
+  if (water) wakeFluid(waterQ, x, y, z);
+}
+function wakeFluid(queue, x, y, z) {
   if (lavaQDim !== here()) { lavaQ.clear(); waterQ.clear(); lavaQDim = here(); }
-  for (const q of lava && water ? [lavaQ, waterQ] : [lava ? lavaQ : waterQ]) {
-    q.add(x + ',' + y + ',' + z);
-    for (const [dx, dy, dz] of N6) q.add((x + dx) + ',' + (y + dy) + ',' + (z + dz));
-  }
+  queue.add(x + ',' + y + ',' + z);
+  for (const [dx, dy, dz] of N6) queue.add((x + dx) + ',' + (y + dy) + ',' + (z + dz));
 }
 const N6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
@@ -1203,7 +1205,10 @@ function genData(cx, cz) {
     for (let y = 0; y < H; y++) {
       let b;
       if (y === 0 || (y === 1 && hash3(wx, 1, wz) < .5)) b = BEDROCK;
-      else if (y >= 2 && y <= caveTop && caveAt(wx, y, wz)) continue;
+      else if (y >= 2 && y <= caveTop && caveAt(wx, y, wz)) {
+        if (y <= 6) d[base + y] = LAVA;
+        continue;
+      }
       else if (y < h - 3) b = (y < h - 5 && hash3(wx, y, wz) < .012) ? COAL : (y < 34 && hash3(wx, y, wz, 43) < .007) ? IRON : (y < 7 && hash3(wx, y, wz, 59) < .03) ? OBSIDIAN : underStone(wx, y, wz);
       else if (y < h) b = peak ? STONE : beach ? SAND : DIRT;
       else if (y === h) b = peak ? (h > WATER + 21 ? SNOW : STONE) : beach || dry ? SAND : tundra ? SNOW : GRASS;
@@ -1256,13 +1261,21 @@ function genData(cx, cz) {
   for (const city of clearedCities) clearCityFromChunk(d, cx, cz, city);
   for (const area of atomicBlasts.values()) clearAtomicChunk(d, cx, cz, area);
   const e = edits.get(ck(cx, cz));
-  if (e) for (const [i, b] of e) d[i] = IS_LAVA[b] ? AIR : b;
+  if (e) for (const [i, b] of e) d[i] = b;
   return d;
 }
 function getChunk(cx, cz) {
   const k = ck(cx, cz);
   let c = chunks.get(k);
-  if (!c) { const data = genData(cx, cz); c = {cx, cz, data, torches: torchSet(data), mesh: null, water: null, built: false, dirty: false}; chunks.set(k, c); }
+  if (!c) {
+    const data = genData(cx, cz);
+    c = {cx, cz, data, torches: torchSet(data), mesh: null, water: null, built: false, dirty: false};
+    chunks.set(k, c);
+    const changes = edits.get(k);
+    if (changes && !mp.on) for (const [i, b] of changes) if (IS_LAVA[b]) {
+      wakeFluid(lavaQ, cx * CS + Math.floor(i / H) % CS, i % H, cz * CS + Math.floor(i / (H * CS)));
+    }
+  }
   return c;
 }
 function getBlock(x, y, z) {
@@ -1275,7 +1288,6 @@ const urgent = new Set();
 function markDirty(cx, cz) { const c = chunks.get(ck(cx, cz)); if (c && c.built) { c.dirty = true; urgent.add(c); } }
 let saveDirty = false;
 function setBlock(x, y, z, b) {
-  if (IS_LAVA[b]) b = AIR; // there's no more lava
   if (y < 0 || y >= H) return false;
   const cx = Math.floor(x / CS), cz = Math.floor(z / CS), lx = x - cx * CS, lz = z - cz * CS;
   const c = getChunk(cx, cz), i = idxOf(lx, y, lz), old = c.data[i];
@@ -1767,6 +1779,7 @@ function unloadFar() {
   }
 }
 function resetWorld() {
+  lavaQ.clear(); waterQ.clear();
   fireAges.clear();
   villageCache.clear();
   for (const c of chunks.values()) disposeMeshes(c);
@@ -2823,7 +2836,7 @@ const SHAPES = [['curve', 'curved slope'], ['pillar', 'round pillar'], ['ball', 
 const SHAPE_MATS = [['stone', 'Stone', STONE], ['quartz', 'Quartz', B2.quartz], ['wood', 'Wooden', PLANKS], ['brick', 'Brick', BRICK], ['sandstone', 'Sandstone', B2.sandstone], ['slate', 'Slate', B2.slate]];
 { let id = 31;
   for (const [mk, mn, m] of SHAPE_MATS) SHAPES.forEach(([sk, sn], s) => { const t = BLOCKS[m].t; def(id, `${mn} ${sn}`, t[0], t[1], t[2]); B2[mk + '_' + sk] = id; SHAPE[id] = s + 1; SHAPE_MAT[id] = m; TRANSP[id] = 1; AOS[id] = 0; id++; }); }
-const PALETTE = [...BLOCKS.keys()].filter(i => BLOCKS[i] && i !== FRIDGE_TOP && i !== WILDFIRE && !IS_FLOW[i] && !IS_LAVA[i]).concat(Object.keys(ITEMS).map(Number));
+const PALETTE = [...BLOCKS.keys()].filter(i => BLOCKS[i] && i !== FRIDGE_TOP && i !== WILDFIRE && !IS_FLOW[i]).concat(Object.keys(ITEMS).map(Number));
 function outline(c) {
   const g = c.getContext('2d'), im = g.getImageData(0, 0, 16, 16), d = im.data, a = i => d[i * 4 + 3];
   const add = [];
@@ -4153,7 +4166,10 @@ function genNether(cx, cz) {
       if (y === 0 || y === LOW - 1 || (y === 1 && hash3(wx, 1, wz) < .5) || (y === LOW - 2 && hash3(wx, LOW - 2, wz) < .5)) { d[base + y] = BEDROCK; continue; }
       const e = y < 28 ? (28 - y) / 26 : (y - 28) / (LOW - 30);
       const n = vnoise3(wx / 20, y / 11, wz / 20, 1200) * .7 + vnoise3(wx / 7, y / 7, wz / 7, 1300) * .3;
-      if (n + e * e * .95 < .66) continue;
+      if (n + e * e * .95 < .66) {
+        if (y <= 9) d[base + y] = LAVA;
+        continue;
+      }
       const ore = hash3(wx, y, wz, 77);
       d[base + y] = y < 22 && ore >= .02 && ore < .034 ? NETHERITE_ORE : ore < .02 ? NGOLD : y < 16 && ore > .96 ? MAGMA_BLOCK : NETHERRACK;
     }
@@ -4165,7 +4181,7 @@ function genNether(cx, cz) {
     }
   }
   const e = edits.get(ck(cx, cz));
-  if (e) for (const [i, b] of e) d[i] = IS_LAVA[b] ? AIR : b;
+  if (e) for (const [i, b] of e) d[i] = b;
   return d;
 }
 
@@ -4390,7 +4406,7 @@ function genEnd(cx, cz) {
     }
   }
   const e = edits.get(ck(cx, cz));
-  if (e) for (const [i, b] of e) d[i] = IS_LAVA[b] ? AIR : b;
+  if (e) for (const [i, b] of e) d[i] = b;
   return d;
 }
 function useEye() {
@@ -4606,7 +4622,7 @@ function genOneBlock(cx, cz) {
   const d = new Uint8Array(CS * CS * H);
   if (!cx && !cz) d[idxOf(0, OB_Y, 0)] = GRASS;
   const e = edits.get(ck(cx, cz));
-  if (e) for (const [i, b] of e) d[i] = IS_LAVA[b] ? AIR : b;
+  if (e) for (const [i, b] of e) d[i] = b;
   return d;
 }
 function nextOneBlock() {
@@ -7073,7 +7089,7 @@ function genDream(cx, cz) {
     if (hash2(wx, wz, 611) < .006) { const n = 3 + Math.floor(hash2(wx, wz, 612) * 6); for (let k = 1; k <= n; k++) d[base + h + k] = m; }
   }
   const e = edits.get(ck(cx, cz));
-  if (e) for (const [i, b] of e) d[i] = IS_LAVA[b] ? AIR : b;
+  if (e) for (const [i, b] of e) d[i] = b;
   return d;
 }
 function useDreamPortal(t) {
@@ -7423,7 +7439,7 @@ const bucketT = fill => g => {
 item(BUCKET, 'Bucket', bucketT(null), {max: 16});
 item(LAVA_BUCKET, 'Lava bucket', bucketT(['#f07a14', '#ffe27a']), {max: 1});
 item(WATER_BUCKET, 'Water bucket', bucketT(['#2c62c4', '#8ab8ff']), {max: 1});
-PALETTE.push(BUCKET, WATER_BUCKET);
+PALETTE.push(BUCKET, LAVA_BUCKET, WATER_BUCKET);
 RECIPES.push([BUCKET, 1, [[IRONI, 3]]]);
 PROFS.smith.trades.push([BUCKET, 1, [[EMERALD, 1]]]);
 // the first water or lava you're looking at (the normal aim goes straight through liquids)
@@ -7439,7 +7455,7 @@ function liquidHit(maxD) {
 function useBucket(s) {
   if (s.id === BUCKET) {
     const h = liquidHit(5);
-    if (!h) { toast('Look at some water to fill the bucket'); return; }
+    if (!h) { toast('Look at a water or lava source to fill the bucket'); return; }
     setBlock(h.x, h.y, h.z, AIR);
     const full = h.b === LAVA ? LAVA_BUCKET : WATER_BUCKET;
     if (s.n > 1) { s.n--; give(full, 1); } else inv[sel] = {id: full, n: 1};
@@ -7447,12 +7463,11 @@ function useBucket(s) {
     renderHotbar(); saveDirty = true;
     return;
   }
-  if (s.id === LAVA_BUCKET) { inv[sel] = {id: BUCKET, n: 1}; renderHotbar(); saveDirty = true; toast('The lava is gone. Here is an empty bucket.'); return; }
   if (!target) return;
   const {x, y, z, px, py, pz} = target;
   const [wx, wy, wz] = isFire(target.b) ? [x, y, z] : [px, py, pz];
-  const b = WATERB;
-  if (wy < 0 || wy >= H || !setBlock(wx, wy, wz, b)) return;
+  const b = s.id === LAVA_BUCKET ? LAVA : WATERB;
+  if (wy < 0 || wy >= H || SOLID[getBlock(wx, wy, wz)] || !setBlock(wx, wy, wz, b)) return;
   noise(.3, 'lowpass', b === LAVA ? 500 : 1400, .8, .5);
   if (mode === 's') { inv[sel] = {id: BUCKET, n: 1}; renderHotbar(); saveDirty = true; }
   liquidsMeet(wx, wy, wz);
@@ -7503,7 +7518,7 @@ function genAsmr(cx, cz) {
     }
   }
   const e = edits.get(ck(cx, cz));
-  if (e) for (const [i, b] of e) d[i] = IS_LAVA[b] ? AIR : b;
+  if (e) for (const [i, b] of e) d[i] = b;
   return d;
 }
 function asmrHome() {
@@ -13109,7 +13124,7 @@ function refreshClearedChunks(clear) {
   for (const [key, c] of chunks) {
     if (!clear(c.data, c.cx, c.cz)) continue;
     const e = edits.get(key);
-    if (e) for (const [i, b] of e) c.data[i] = IS_LAVA[b] ? AIR : b;
+    if (e) for (const [i, b] of e) c.data[i] = b;
     c.torches = torchSet(c.data);
     changed.push(c);
   }
