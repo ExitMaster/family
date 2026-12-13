@@ -377,7 +377,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Subway</dt><dd>Take the stairs down from the street (or type <code>/subway</code>), wait on the platform and right-click the train to get on. <kbd>W</kbd>/<kbd>S</kbd> walk inside, <kbd>Shift</kbd> gets off at a station</dd>
       <dt>San Diego beaches</dt><dd>Use <code>/beaches</code> for a list or try <code>/tp la jolla shores</code> and <code>/tp mission bay</code>.</dd>
       <dt>Shows and sports</dt><dd><code>/opera</code> plays an aria at Sydney Opera House. Try <code>/arena rogers arena</code> for hockey or <code>/ballpark petco park</code> for baseball.</dd>
-      <dt>Turn signals</dt><dd><kbd>[</kbd> and <kbd>]</kbd> flash the front, side and rear lights on the side you're turning toward. Teslas also show that side's camera.</dd>
+      <dt>Turn signals</dt><dd><kbd>[</kbd> and <kbd>]</kbd> signal left and right. Tesla Autopilot follows your signal at the next available intersection or changes one lane on the highway.</dd>
       <dt>Camping</dt><dd><code>/camp pine</code> and <code>/camp gumtree</code> take you to camp and park your motorhome if you’re driving it.</dd>
       <dt>Appliances</dt><dd>Right-click the electric cooktop to cook raw food without coal. Right-click either door of a refrigerator to open it. The refrigerator needs two blocks of height.</dd>
       <dt>Road tunnels</dt><dd><code>/tp hakone tunnel</code> or <code>/tp sydney tunnel</code>.</dd>
@@ -2186,7 +2186,7 @@ addEventListener('keydown', e => {
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { exitCar(); return; }
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if (e.code === 'KeyC' && !e.repeat) toggleCarView();
-    if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && !e.repeat) signalTurn(driving, e.code === 'BracketLeft' ? -1 : 1);
+    if ((e.code === 'BracketLeft' || e.code === 'BracketRight') && !e.repeat) driverSignal(e.code === 'BracketLeft' ? -1 : 1);
     if (e.code === 'KeyH') honk();
     if (!e.repeat && PAINT_KEYS[e.code] !== undefined) paintCar(driving, PAINT_KEYS[e.code]);
     if (e.code === 'KeyG' && !e.repeat) startAutoPark();
@@ -8480,8 +8480,8 @@ function signalTurn(c, side, timed = false) {
   c.signalTurned = false;
   c.signalUntil = timed ? performance.now() + 3400 : 0;
 }
-$('#bSignalLeft').addEventListener('click', () => signalTurn(driving, -1));
-$('#bSignalRight').addEventListener('click', () => signalTurn(driving, 1));
+$('#bSignalLeft').addEventListener('click', () => driverSignal(-1));
+$('#bSignalRight').addEventListener('click', () => driverSignal(1));
 function honk() {
   if (hornT > 0) return; hornT = .35;
   tone(420, 420, .32, .16, 'square'); tone(530, 530, .32, .12, 'square');
@@ -11802,7 +11802,7 @@ function toggleAutopilot(c) {
     const base = C && (axis === 'x' ? C.z : C.x), street = base + 48 * Math.round((across - base - 2.5) / 48);
     if (tunnel || C && Math.abs(across - (street + 2.5)) <= 3.3) {
       const left = COUNTRY[zoneAt(c.x, c.z)]?.left;
-      autopilot = {axis, dir, line: tunnel ? T.x : street, foreign: true,
+      autopilot = {axis, dir, line: tunnel ? T.x : street, foreign: true, city: tunnel ? null : C,
         off: tunnel ? (left ? 1 : -1) * dir * 3 : fLane(C, axis, dir), set: 50 / 3.6};
       autoPark = null; toast('Autopilot on. Steer to take over.', 2200);
       return;
@@ -11822,13 +11822,54 @@ CMDS.fsd = () => {
 // move one lane left (-1, towards the median) or right (+1) on the highway, if that lane is there and free
 function hwyApLane(c, side, asked) {
   const ap = autopilot, lanes = HW_LANES[ap.axis][ap.dir > 0 ? 0 : 1], n = lanes.indexOf(ap.off) + side, along = ap.axis === 'x' ? c.x : c.z;
+  const across = ap.axis === 'x' ? c.z : c.x;
+  if (Math.abs(across - ap.line - ap.off) > .65) { if (asked) toast('Finish the current lane change first', 1200); return false; }
   if (n < 0 || n > 2) { if (asked) toast(side < 0 ? 'Already in the fast lane' : 'Already in the outside lane', 1200); return false; }
-  const busy = traffic.some(o => o.hwy && o.axis === ap.axis && o.line === ap.line && o.dir === ap.dir && inLane(o, lanes[n]) && (o.a - along) * ap.dir > -10 && (o.a - along) * ap.dir < 18);
+  const busy = traffic.some(o => o.hwy && o.axis === ap.axis && o.line === ap.line && o.dir === ap.dir && inLane(o, lanes[n]) && (o.a - along) * ap.dir > -10 && (o.a - along) * ap.dir < 18)
+    || [...cars, ...friendCarList()].some(o => o !== c && o.g.visible && Math.abs(o.y - c.y) < 2
+      && Math.abs((ap.axis === 'x' ? o.z : o.x) - ap.line - lanes[n]) < (o.m.W + c.m.W) / 2
+      && Math.abs((ap.axis === 'x' ? o.x : o.z) - along) < (c.m.L + o.m.L) / 2 + 10);
   if (busy) { if (asked) toast('Lane change cancelled: a car is in that lane', 1500); return false; }
-  ap.off = lanes[n]; ap.lcT = 3; ap.idle = 0; signalTurn(c, side, true);
+  ap.off = lanes[n]; ap.lcT = 3; ap.idle = 0; ap.scanT = 0; c.signalManual = 0; signalTurn(c, side, true);
   if (asked) toast(side < 0 ? '← Changing lanes' : 'Changing lanes →', 1200);
   for (let i = 0; i < 3; i++) tone(660, 660, .06, .04, 'square', null, i * .35); // the indicator ticking
   return true;
+}
+function driverSignal(side) {
+  const c = driving, ap = autopilot;
+  if (!c || rvLiving) return;
+  if (!ap || !c.m.tesla || taxiRide || ap.odawara !== undefined) { signalTurn(c, side); return; }
+  if (ap.hwy) { hwyApLane(c, side, true); return; }
+  const rear = c.rig ? RV_LENGTH : 0;
+  const x = c.x - Math.sin(c.yaw) * rear, z = c.z - Math.cos(c.yaw) * rear;
+  const a = ap.axis === 'x', along = a ? x : z, from = ap.line + (ap.off ?? laneOff(ap.axis, ap.dir));
+  const current = ap.indicator;
+  if (current && indicatorCorner(c, ap, current, x, z).inside) { toast('Finish the current turn first', 1300); return; }
+  if (current?.side === side) {
+    delete ap.indicator; c.signal = c.signalUntil = 0; ap.scanT = 0;
+    toast('Turn cancelled', 1300); return;
+  }
+  const heading = laneYaw(ap.axis, ap.dir) - c.yaw;
+  if (Math.cos(heading) < .92 || Math.abs((a ? z : x) - from) > 3) { toast('Wait until Autopilot is lined up with the road', 1500); return; }
+  const C = ap.city;
+  if (ap.foreign && !C) { toast('Turn requests work at town intersections', 1500); return; }
+  const axis = a ? 'z' : 'x', dir = side * ap.dir * (a ? 1 : -1), spacing = C ? 48 : ROAD_G;
+  const origin = C ? (a ? C.x : C.z) : ROAD_O;
+  const approach = along + ap.dir * Math.max(c.rig ? 4.8 : 4, c.speed ** 2 / 24 + 4);
+  const first = origin + spacing * (ap.dir > 0 ? Math.ceil((approach - origin) / spacing) : Math.floor((approach - origin) / spacing));
+  for (let k = 0; k < 3; k++) {
+    const line = first + k * spacing * ap.dir;
+    const jx = a ? line : ap.line, jz = a ? ap.line : line;
+    const ox = jx + (a ? 0 : dir * 16), oz = jz + (a ? dir * 16 : 0);
+    if (C ? cityAt(ox, oz) !== C || flmAt(jx, jz, 16) || flmAt(ox, oz, 3)
+      : zoneAt(ox, oz) !== 'kr' || airportAt(jx, jz, 20) || roadH(axis, line, ap.line + dir * 12) !== ROAD_Y) continue;
+    const off = C ? fLane(C, axis, dir) : laneOff(axis, dir);
+    ap.indicator = {axis, dir, line, off, side};
+    ap.scanT = 0; c.signalManual = 0; signalTurn(c, side, true);
+    toast(side < 0 ? 'Autopilot: next left' : 'Autopilot: next right', 2000);
+    return;
+  }
+  toast('No turn found on this road', 1500);
 }
 function steerCarToward(c, ax, az, dt) {
   let d = Math.atan2(-(ax - c.x), -(az - c.z)) - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -11863,7 +11904,8 @@ function autopilotStep(c, dt) {
   // The articulated rig turns around the cab, so track that point through corners.
   const rear = c.rig ? RV_LENGTH : 0;
   const x = c.x - Math.sin(c.yaw) * rear, z = c.z - Math.cos(c.yaw) * rear;
-  const turn = ap.legs ? navSteering(c, ap, x, z) : null;
+  const requestedTurn = ap.indicator;
+  const turn = requestedTurn ? followSignalTurn(c, ap, x, z) : ap.legs ? navSteering(c, ap, x, z) : null;
   if (!autopilot) return;
   const along = ap.axis === 'x' ? x : z;
   const across = ap.line + (ap.off ?? laneOff(ap.axis, ap.dir));
@@ -11874,9 +11916,9 @@ function autopilotStep(c, dt) {
   const [ax, az] = pose(turn ? Math.min(4.2, look) : look);
   steerAlongPath(c, x, z, ax, az, turn ? .78 : .46, dt);
 
-  const room = ap.foreign || turn?.inside ? Infinity :
+  const room = ap.foreign || turn?.inside && !requestedTurn ? Infinity :
     trafficRoom({axis: ap.axis, line: ap.line, dir: ap.dir, a: along, c, honkT: 99, hwy: ap.hwy, off: ap.off, ignorePlayer: true});
-  const goal = ap.legs?.[0];
+  const goal = requestedTurn ? null : ap.legs?.[0];
   const end = goal?.end !== undefined ? Math.max(0, (goal.end - (ap.axis === 'x' ? c.x : c.z)) * ap.dir) * 1.15 : Infinity;
   if (ap.cornerExit !== undefined && ((ap.axis === 'x' ? c.x : c.z) - ap.cornerExit) * ap.dir >= 0) delete ap.cornerExit;
   const speed = turn?.speed ?? (ap.cornerExit !== undefined ? 5 : Infinity);
@@ -12094,9 +12136,33 @@ function roadCorner(c, x, z, jx, jz, a, i, o) {
   };
   return {pose, inside, progress, straight, done: across > radius - .45 && remaining > .9 && Math.abs(straight) < 1.45};
 }
+function indicatorCorner(c, ap, next, x, z) {
+  const a = ap.axis === 'x', from = ap.line + (ap.off ?? laneOff(ap.axis, ap.dir)), to = next.line + next.off;
+  return roadCorner(c, x, z, a ? to : from, a ? from : to, a, ap.dir, next.dir);
+}
+function cornerSpeed(c, corner) {
+  const tail = c.rig ? RV_LENGTH : 0, turnSpeed = c.rig ? 3 : 4.3;
+  return Math.sqrt(turnSpeed ** 2 + 9 * Math.max(0, -corner.progress - tail * .65));
+}
+function followSignalTurn(c, ap, x, z) {
+  const next = ap.indicator, corner = indicatorCorner(c, ap, next, x, z);
+  if (!corner.done) {
+    signalTurn(c, next.side, true);
+    return {pose: corner.pose, speed: cornerSpeed(c, corner)};
+  }
+  ap.axis = next.axis; ap.dir = next.dir; ap.line = next.line;
+  if (ap.foreign) ap.off = next.off;
+  delete ap.indicator;
+  ap.scanT = 0; c.signal = c.signalUntil = 0;
+  if (c.rig) ap.cornerExit = (ap.axis === 'x' ? c.x : c.z) + ap.dir * c.m.L * .8;
+  if (ap.dest) {
+    ap.legs = planRoute(c, ap.dest);
+    if (!ap.legs) { delete ap.dest; toast('Navigation route unavailable. Autopilot is staying in this lane.', 2200); }
+  }
+  return null;
+}
 function navSteering(c, ap, x, z) {
   let leg = ap.legs[0];
-  const tail = c.rig ? RV_LENGTH : 0;
   if (leg.turnAt !== undefined && ap.legs.length > 1) {
     const next = ap.legs[1], a = leg.axis === 'x', i = leg.dir, o = next.dir;
     const from = leg.line + laneOff(leg.axis, i), jx = a ? leg.turnAt : from, jz = a ? from : leg.turnAt;
@@ -12106,9 +12172,8 @@ function navSteering(c, ap, x, z) {
       ap.legs.shift(); leg = ap.legs[0]; ap.scanT = 0;
       if (c.rig) ap.cornerExit = (a ? c.z : c.x) + o * c.m.L * .8;
     } else {
-      const turnSpeed = c.rig ? 3 : 4.3;
       // Start slowing before the cab reaches the corner and keep the turn speed until the rear is following it.
-      return {pose: corner.pose, inside: corner.inside, speed: Math.sqrt(turnSpeed ** 2 + 9 * Math.max(0, -corner.progress - tail * .65))};
+      return {pose: corner.pose, inside: corner.inside, speed: cornerSpeed(c, corner)};
     }
   }
   ap.axis = leg.axis; ap.line = leg.line; ap.dir = leg.dir;

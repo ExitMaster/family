@@ -396,6 +396,8 @@ Characters aged 15 or older can visit school whenever they want.
   Use **[** and **]** (touch: **←** and **→**) to flash the front, side, and rear lights on the side you're turning toward.
   A Tesla shows its live side camera on the tablet and driving display while a signal is on. Autopilot signals
   for navigation turns and highway lane changes. AI cars signal before turning onto another city street or changing highway lanes.
+  With Tesla Autopilot on, the signal buttons also request a left or right turn at the next available city intersection.
+  Press the same signal again before the turn starts to cancel it. On highways the signal requests one lane change when the lane is clear.
   In the driver's seat, the two side mirrors and the center rear-view mirror show live traffic behind the car.
   It works up on the highways too (올림픽대로 and 경부고속도로):
   it keeps to the lane you're in, goes faster (from 100 km/h) and has no traffic lights to stop for. Tap A or D to
