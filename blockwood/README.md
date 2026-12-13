@@ -166,8 +166,9 @@ Characters aged 15 or older can visit school whenever they want.
 - **Lava** is back in deep caves and in the Nether. Choose Lava or a Lava Bucket in Creative.
   In Survival, use an empty bucket on a lava source to collect it. Water cools lava into obsidian or
   cobblestone. Lava flows and can set you on fire.
-- **Magma blocks** glow and hurt you when you stand on them in Survival. Find them low in the Nether,
-  craft one from 2 netherrack and 1 glowstone, or pick one from the Creative inventory.
+- **Magma blocks** glow, hurt you when you stand on them in Survival, and start fires when exposed.
+  They can ignite wood, leaves, or wool above or beside them. Cover the top with stone or water to stop new flames.
+  Find magma low in the Nether, craft it from 2 netherrack and 1 glowstone, or pick it from the Creative inventory.
 - **TNT**: hit it to light the hissing, smoking fuse. The blast sends up dust and embers with a sharp crack
   and a low boom. It blows a hole, sets off nearby TNT, and knocks you back.
 - **Animals**: pigs, sheep, cows, chickens and hopping rabbits wander the land, and fish swim in
