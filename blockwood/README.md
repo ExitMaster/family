@@ -129,7 +129,8 @@ Characters aged 15 or older can visit school whenever they want.
   hover, and land without a runway. The cockpit tablet shows speed, altitude, heading, and the direction
   and distance to an airport. The twin arcade rifles hit hostile monsters.
   In multiplayer, up to two friends can right-click or tap your helicopter while you are in the pilot’s seat.
-  Passengers use **C** or **View** to switch between the cabin and trailing camera, and **Shift** or **Exit** to get out.
+  Passengers press **V** or tap **Seat** to move to an empty seat. Use **C** or **View** to switch between the cabin and trailing camera,
+  and **Shift** or **Exit** to get out.
   A parachute opens if they leave in midair.
 - **Beds** (3 wool + 3 planks): sleep through the night if no monsters are close, and wake up
   there after dying.
@@ -308,7 +309,8 @@ Characters aged 15 or older can visit school whenever they want.
   In multiplayer, friends see your car: the one you're driving moves, steers, spins its wheels and lights its
   brake lights with you in the driver's seat, and your parked cars show up for them too. Friends can **ride with
   you**: they right-click your car (parked or while you drive) to sit in the front passenger seat, or a back
-  seat if that's taken (3 passengers at most), and Shift gets them out. Friends can also **drive your car**: right-clicking it
+  seat if that's taken, press **V** or tap **Seat** to cycle through empty passenger seats, and press **Shift** to get out.
+  Friends can also **drive your car**: right-clicking it
   while it's parked puts them in the driver's seat (your copy disappears until they're done), and when they get
   out it stays parked where they stopped, still yours. In the driver's seat, **1** to **9** paint the
   car (Stealth Grey, Glacier Blue, Pearl White, Ultra Red, Diamond Black, Quicksilver, Marine Blue, Midnight

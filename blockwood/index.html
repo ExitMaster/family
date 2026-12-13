@@ -307,6 +307,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
   <div id="tbtns">
     <div id="carSignals" hidden><button class="tb" id="bSignalLeft" type="button" aria-label="Left turn signal">←</button><button class="tb" id="bSignalRight" type="button" aria-label="Right turn signal">→</button></div>
     <button class="tb" id="bExit" type="button" hidden>Exit</button>
+    <button class="tb" id="bSeat" type="button" aria-label="Switch passenger seat" hidden>Seat</button>
     <button class="tb" id="bAssist" type="button" hidden>Cruise</button>
     <button class="tb" id="bRvCabin" type="button" hidden>Cabin</button>
     <button class="tb" id="bRvUse" type="button" hidden>Use</button>
@@ -378,6 +379,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>San Diego beaches</dt><dd>Use <code>/beaches</code> for a list or try <code>/tp la jolla shores</code> and <code>/tp mission bay</code>.</dd>
       <dt>Shows and sports</dt><dd><code>/opera</code> plays an aria at Sydney Opera House. Try <code>/arena rogers arena</code> for hockey or <code>/ballpark petco park</code> for baseball.</dd>
       <dt>Turn signals</dt><dd><kbd>[</kbd> and <kbd>]</kbd> signal left and right. Tesla Autopilot follows your signal at the next available intersection or changes one lane on the highway.</dd>
+      <dt>Passenger seats</dt><dd>Press <kbd>V</kbd> to move to an empty seat in a car, motorhome, or helicopter.</dd>
       <dt>Camping</dt><dd><code>/camp pine</code> and <code>/camp gumtree</code> take you to camp and park your motorhome if you’re driving it.</dd>
       <dt>Appliances</dt><dd>Right-click the electric cooktop to cook raw food without coal. Right-click either door of a refrigerator to open it. The refrigerator needs two blocks of height.</dd>
       <dt>Road tunnels</dt><dd><code>/tp hakone tunnel</code> or <code>/tp sydney tunnel</code>.</dd>
@@ -397,6 +399,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
     <dl class="keys" id="keysTouch" hidden>
       <dt>Move</dt><dd>Left stick</dd>
       <dt>Look</dt><dd>Drag anywhere on the right</dd>
+      <dt>Passenger seats</dt><dd>Tap <b>Seat</b> to move to an empty seat while riding.</dd>
       <dt>Dig / build</dt><dd>Tap the screen to break or place the block under the crosshair. Switch with the Break / Place button.</dd>
       <dt>Jump, Fly</dt><dd>Buttons on the right</dd>
       <dt>Pick block</dt><dd>Tap a hotbar slot</dd>
@@ -2234,10 +2237,8 @@ addEventListener('keydown', e => {
   }
   if (passenger) {
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { leaveSeat(); return; }
-    if (e.code === 'KeyC' && !e.repeat) {
-      if (passenger.heli) toggleAirView();
-      else { seatView = 1 - seatView; toast(seatView ? 'Your seat' : 'Chase camera', 1200); }
-    }
+    if (e.code === 'KeyC' && !e.repeat) { if (passenger.heli) toggleAirView(); else toggleCarView(); }
+    if (e.code === 'KeyV' && !e.repeat) switchPassengerSeat();
     if (e.code === 'KeyT' || e.code === 'Enter') { e.preventDefault(); openChat(''); return; }
     return;
   }
@@ -3761,6 +3762,7 @@ function board(pl) {
   $('#bExit').hidden = $('#bAirView').hidden = false; $('#bLand').hidden = !!pl.heli;
   if (pl.heli) {
     pl.flightId = Math.floor(performance.now() * 1000) + Date.now() * 1000; pl.crew = HELI_SEATS.map(() => '');
+    pl.seatRequests = new Map();
     if (mp.on) mp.sendT = 0;
     boardHelicopter(pl);
   }
@@ -5001,7 +5003,7 @@ mpJoin.addEventListener('click', () => mp.on ? mpLeave() : mpJoinRoom());
 for (const el of [mpName, mpRoom]) el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') mpJoin.click(); });
 
 function hashStr(t) { let h = 0; for (const ch of t || '') h = Math.imul(h, 31) + ch.codePointAt(0) | 0; return h; }
-const mpMe = () => ({tx: job && job.kind === 'taxi' && driving ? (job.real ? 2 : 1) : 0, n: mp.name, c: mp.color, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(2), pitch: +P.pitch.toFixed(2), d: here(), s: mode === 's' && !dead ? 1 : 0, v: pvp ? 1 : 0, k: dead ? (ghost ? 2 : 1) : 0, r: mount ? +rideOff().toFixed(2) : 0, cb: driving && driving.borrow ? driving.borrow.owner : 0, cv: driving ? [driving.color, +driving.yaw.toFixed(2), +driving.steer.toFixed(2), +driving.speed.toFixed(1), driving.brake ? 1 : 0, +driving.y.toFixed(2), driving.id, driving.mi, doorMask(driving), driving.lightsOff ? 1 : 0, ...(driving.rig ? [driving.x, driving.z, ...driving.bends, rvLiving ? 1 : 0] : []), driving.signal] : 0, rc: passenger && !passenger.t && !passenger.heli ? [passenger.owner, passenger.id, passenger.seat] : 0, hv: pilotHelicopter(), rh: passenger?.heli ? [passenger.owner, passenger.id] : 0, t: mp.fb.serverTimestamp()});
+const mpMe = () => ({tx: job && job.kind === 'taxi' && driving ? (job.real ? 2 : 1) : 0, n: mp.name, c: mp.color, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(2), pitch: +P.pitch.toFixed(2), d: here(), s: mode === 's' && !dead ? 1 : 0, v: pvp ? 1 : 0, k: dead ? (ghost ? 2 : 1) : 0, r: mount ? +rideOff().toFixed(2) : 0, cb: driving && driving.borrow ? driving.borrow.owner : 0, cv: driving ? [driving.color, +driving.yaw.toFixed(2), +driving.steer.toFixed(2), +driving.speed.toFixed(1), driving.brake ? 1 : 0, +driving.y.toFixed(2), driving.id, driving.mi, doorMask(driving), driving.lightsOff ? 1 : 0, ...(driving.rig ? [driving.x, driving.z, ...driving.bends, rvLiving ? 1 : 0] : []), driving.signal] : 0, rc: passenger && !passenger.t && !passenger.heli ? [passenger.owner, passenger.id, passenger.seat] : 0, hv: pilotHelicopter(), rh: passenger?.heli ? [passenger.owner, passenger.id] : 0, hs: passenger?.seatRequest ? [passenger.seatRequest.seat, passenger.seatRequest.at] : 0, t: mp.fb.serverTimestamp()});
 // every block change in a shared world goes to the room (called from setBlock)
 function mpSendEdit(x, y, z, b) { quiet(mp.fb.set(R(`/edits/${here()}_${x}_${y}_${z}`), b)); }
 function mpApplyEdit(key, v) {
@@ -5081,7 +5083,7 @@ function mpTick(dt) {
   }
   if ((mp.sendT -= dt) > 0) return;
   mp.sendT = .15;
-  const me = mpMe(), sig = [me.x, me.y, me.z, me.yaw, me.pitch, me.d, me.s, me.v, me.k, me.r, me.cv, me.rc, me.hv, me.rh].join();
+  const me = mpMe(), sig = [me.x, me.y, me.z, me.yaw, me.pitch, me.d, me.s, me.v, me.k, me.r, me.cv, me.rc, me.hv, me.rh, me.hs].join();
   mpPublishCars();
   const heartbeat = (me.hv || me.rh) && Date.now() - (mp.heliPing || 0) > 4000;
   if (sig !== mp.last || heartbeat) {
@@ -8807,6 +8809,11 @@ function carCam() {
   chaseBehind(c);
 }
 function toggleCarView() {
+  if (passenger && !passenger.heli) {
+    seatView = 1 - seatView;
+    toast(seatView ? 'Your seat' : 'Chase camera', 1200);
+    return;
+  }
   if (!driving) return;
   carView = (carView + 1) % CAR_VIEWS.length;
   toast(CAR_VIEWS[carView][lang === 'en' ? 0 : 1], 1200);
@@ -8923,14 +8930,42 @@ function takeSeat(c) {
   openDoor(c, seat + 1);
   if (mount) dismount();
   passenger = {owner: c.owner, id: c.id, seat, lost: 0}; P.fly = false; P.yaw = c.yaw; P.pitch = -.15; mine.on = false; held = null;
-  $('#bExit').hidden = false;
+  $('#bExit').hidden = $('#bCarView').hidden = false; $('#bSeat').hidden = c.m.seats.length < 3;
   tone(660, 660, .08, .08, 'sine'); tone(990, 990, .1, .08, 'sine', null, .1);
-  toast(`You're in ${ownerName(c.owner)}'s car, ${seat ? 'in the back seat' : 'in the front passenger seat'}! C changes the view · Shift gets out`, 4500);
+  toast(c.m.seats.length < 3 ? (TOUCH ? 'Tap View to change the camera' : 'C changes the view · Shift gets out')
+    : TOUCH ? 'Tap Seat to switch · View changes the camera' : 'V switches seats · C changes the view · Shift gets out', 3000);
 }
+function switchPassengerSeat() {
+  const ps = passenger;
+  if (!ps || dead) return;
+  if (ps.heli) {
+    const pl = passengerHelicopter(ps);
+    if (!pl || ps.seat < 0 || ps.seatRequest) return;
+    const seat = pl.crew.indexOf('');
+    if (seat < 0) { toast('No other passenger seat is free.', 1600); return; }
+    ps.seatRequest = {seat, at: Date.now()};
+    mp.sendT = 0;
+    return;
+  }
+  const c = seatCar(ps);
+  if (!c) return;
+  const taken = ps.t ? new Set() : seatTaken(c), count = c.m.seats.length - 1;
+  for (let i = 1; i < count; i++) {
+    const next = (ps.seat + i) % count;
+    if (taken.has(next)) continue;
+    ps.seat = next;
+    if (mp.on) mp.sendT = 0;
+    toast(`Passenger seat ${next + 1} of ${count}`, 1400);
+    return;
+  }
+  toast('No other passenger seat is free.', 1600);
+}
+$('#bSeat').addEventListener('click', switchPassengerSeat);
 function leaveSeat(why) {
   const ps = passenger;
   if (!ps) return;
-  passenger = null; $('#bExit').hidden = true;
+  passenger = null; $('#bExit').hidden = $('#bSeat').hidden = $('#bCarView').hidden = true;
+  if (mp.on) mp.sendT = 0;
   P.vx = P.vy = P.vz = 0; st.fallY = null;
   if (ps.heli) { leaveHeliSeat(ps, why); return; }
   const c = seatCar(ps);
@@ -8947,11 +8982,12 @@ function rideSeat(dt) {
   const c = seatCar(passenger);
   if (!c) { if ((passenger.lost += dt) > 2.5) leaveSeat('The car went away, so you got out'); return; }
   passenger.lost = 0;
-  if (c.rig && seatTaken(c, passenger.seat).has(passenger.seat)) {
+  if (!passenger.t && seatTaken(c, passenger.seat).has(passenger.seat)) {
     const taken = seatTaken(c);
     const seat = c.m.seats.slice(1).findIndex((_, i) => !taken.has(i));
-    if (seat < 0) { leaveSeat('The motorhome is full.'); return; }
+    if (seat < 0) { leaveSeat('The car is full.'); return; }
     passenger.seat = seat;
+    mp.sendT = 0;
   }
   const [x, z] = seatPos(c, passenger.seat);
   P.x = x; P.z = z; P.y = c.vis + .35; P.vx = P.vy = P.vz = 0; st.fallY = null;
@@ -8996,6 +9032,14 @@ function pilotHelicopter() {
   if (!pl?.heli || !pl.flightId) return 0;
   for (let i = 0; i < HELI_SEATS.length; i++) {
     if (pl.crew[i] && !helicopterClaim(avatars.get(pl.crew[i])?.p, mp.uid, pl.flightId)) pl.crew[i] = '';
+  }
+  for (const [seat, id] of pl.crew.entries()) {
+    const request = avatars.get(id)?.p?.hs;
+    if (!Array.isArray(request) || request.length !== 2) continue;
+    const [next, stamp] = request;
+    if (!Number.isInteger(next) || next < 0 || next >= pl.crew.length || !Number.isSafeInteger(stamp) || pl.seatRequests.get(id) === stamp) continue;
+    pl.seatRequests.set(id, stamp);
+    if (pl.crew[next] === '') { pl.crew[seat] = ''; pl.crew[next] = id; }
   }
   // Only the pilot assigns seat numbers, even when two friends board at once.
   for (const [id, a] of avatars) {
@@ -9059,12 +9103,19 @@ function rideHeliSeat(dt) {
   }
   if (ps.seat < 0) {
     P.yaw = pl.yaw; P.pitch = -.12;
-    toast(TOUCH ? 'You are aboard. Tap View or Exit.' : 'You are aboard. C changes the view. Shift gets out.', 3000);
+    $('#bSeat').hidden = HELI_SEATS.length < 2;
+    toast(TOUCH ? 'Tap Seat to switch · View changes the camera' : 'V switches seats · C changes the view · Shift gets out', 3000);
   } else if (seatView === 1) {
     const turn = pl.yaw - ps.yaw;
     P.yaw += Math.atan2(Math.sin(turn), Math.cos(turn));
   }
   ps.seat = seat; ps.lost = 0; ps.last = pl; ps.yaw = pl.yaw;
+  const request = ps.seatRequest;
+  if (request && (seat === request.seat || pl.crew[request.seat] || Date.now() - request.at > 5000)) {
+    if (seat === request.seat) toast(`Passenger seat ${seat + 1} of ${HELI_SEATS.length}`, 1400);
+    else toast(pl.crew[request.seat] ? 'That passenger seat is occupied.' : 'Seat switch timed out.', 1600);
+    ps.seatRequest = null; mp.sendT = 0;
+  }
   const pos = pl.g.localToWorld(heliEye.set(HELI_SEATS[seat], .5, HELI_SEAT_Z));
   P.x = pos.x; P.y = pos.y; P.z = pos.z; P.vx = P.vy = P.vz = 0; st.fallY = null;
 }
@@ -11227,7 +11278,7 @@ function rideTraffic(t) {
   if (mount) dismount();
   const seat = t.c.m.seats.length > 1 ? 0 : -1;
   passenger = {t, seat, lost: 0}; P.fly = false; P.yaw = t.c.yaw; P.pitch = -.15; mine.on = false; held = null;
-  $('#bExit').hidden = false;
+  $('#bExit').hidden = $('#bCarView').hidden = false; $('#bSeat').hidden = t.c.m.seats.length < 3;
   openDoor(t.c, seat + 1);
   tone(660, 660, .08, .06, 'sine'); tone(990, 990, .1, .06, 'sine', null, .1);
   toast(`You hopped in a ${t.c.m.name}! It keeps driving its route. C changes the view · Shift gets out`, 4000);
