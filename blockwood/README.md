@@ -681,6 +681,10 @@ Characters aged 15 or older can visit school whenever they want.
   up to 190 blocks per second. `C` (touch: View) switches from the trailing view to the forward view, and `/job quit`
   stops the job. The taxi, bus or jet you're
   given goes away when the job ends (it isn't saved and can't be picked up), so it's not a free car in Survival.
+- **Construction**: Type `/job build` to take a job at a Korean construction site, then `/tp construction` to reach it.
+  Right-click or tap the yellow controls (or type `/build` nearby) for each lift. The tower crane raises, swings, and
+  lowers the load to add three office floors and a roof. Finish all four lifts to earn ₩50,000. Finished floors
+  stay in the world, so you can resume a job you left partway through.
 - **Train drivers (기관사)**: `/job ktx`, `/job srt`, `/job itx`, `/job arex` or `/job subway` puts you in the cab of
   that line's train at its nearest station (`/job ktx 호남`, `/job ktx 강릉` for the other KTX lines), facing the way
   you look. W is the power, S the brake, let go and it coasts. Stop beside each platform (the distance reaches 0 m)

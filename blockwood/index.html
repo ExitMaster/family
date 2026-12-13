@@ -368,6 +368,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Driver assist</dt><dd><kbd>U</kbd> toggles Tesla Autopilot or cruise control in other cars. With cruise control, you steer and braking cancels it. Use <code>/nav X Z</code> for Tesla routes on Korean town roads.</dd>
       <dt>Time trials</dt><dd><code>/race singapore</code> or <code>/race sydney</code>. Drive through the glowing gates and try for gold.</dd>
       <dt>Money</dt><dd><code>/money</code> shows your ₩. <code>/job</code> gives you a delivery, <code>/job taxi</code>, <code>/job bus</code>, <code>/job pilot</code> (at an airport), <code>/job police</code>, <code>/job fire</code>, <code>/job ktx</code> (or srt, itx, arex, subway: drive the train), <code>/buy</code> and <code>/sell</code> at a store, <code>/buy car tesla model y l</code>, <code>/pay NAME 5000</code></dd>
+      <dt>Construction</dt><dd><code>/job build</code> gives you a building to finish. Use <code>/tp construction</code> to reach the site, then right-click or tap the yellow crane controls for each lift.</dd>
       <dt>KTX · SRT · ITX</dt><dd><code>/tp ktx 서울</code>, <code>/tp 수서</code> (SRT), <code>/tp 강릉</code>, <code>/tp itx 춘천</code>, <code>/tp 인천공항1터미널</code> (공항철도). 환승 gates on the platforms take you to the other lines at real transfer stations, wait on the platform and right-click the train. Each stretch is paid as it leaves; <kbd>Shift</kbd> gets off at a station</dd>
       <dt>Express bus</dt><dd>At the 고속버스터미널 (<code>/tp 고속터미널</code>), <code>/고속버스 부산</code> buys a ticket down 경부고속도로</dd>
       <dt>Hi-Pass</dt><dd>City toll plazas charge ₩1,000. Drive through the blue lane to pay automatically, or slow to a crawl in a regular lane. <code>/tp hipass daejeon</code> takes you to Daejeon. <code>/hipass cities</code> lists the plazas.</dd>
@@ -1287,7 +1288,7 @@ function getBlock(x, y, z) {
 const urgent = new Set();
 function markDirty(cx, cz) { const c = chunks.get(ck(cx, cz)); if (c && c.built) { c.dirty = true; urgent.add(c); } }
 let saveDirty = false;
-function setBlock(x, y, z, b) {
+function setBlock(x, y, z, b, publish = true) {
   if (y < 0 || y >= H) return false;
   const cx = Math.floor(x / CS), cz = Math.floor(z / CS), lx = x - cx * CS, lz = z - cz * CS;
   const c = getChunk(cx, cz), i = idxOf(lx, y, lz), old = c.data[i];
@@ -1308,7 +1309,7 @@ function setBlock(x, y, z, b) {
   if (dz) markDirty(cx, cz + dz);
   if (dx && dz) markDirty(cx + dx, cz + dz);
   saveDirty = true;
-  if (mp.on && !mp.applying) mpSendEdit(x, y, z, b);
+  if (publish && mp.on && !mp.applying) mpSendEdit(x, y, z, b);
   if (!mp.applying) {
     if (old === FRIDGE && getBlock(x, y + 1, z) === FRIDGE_TOP) setBlock(x, y + 1, z, AIR);
     if (old === FRIDGE_TOP && getBlock(x, y - 1, z) === FRIDGE) setBlock(x, y - 1, z, AIR);
@@ -1659,6 +1660,7 @@ function act(button) {
     return;
   }
   if (dead || sleeping || riding || driving || passenger || subRide || flight || ktxRide || fhRide || voyage || ski || coach || signEditing) return;
+  if ((button === 2 || button === 0 && TOUCH) && useCraneControls()) return;
   if (button === 2 && inv[sel] && inv[sel].id === BOW) { drawBow(); return; }
   if (button === 0 || button === 2) {
     const far = target ? Math.hypot(target.x + .5 - cam.position.x, target.y + .5 - cam.position.y, target.z + .5 - cam.position.z) : 5;
@@ -10227,6 +10229,7 @@ function garageSpec(axis, line, j) {
   { const o0 = line + s * 3, o1 = line + s * 19, [x0, x1, z0, z1] = axis === 'x' ? [along - 16, along + 16, Math.min(o0, o1), Math.max(o0, o1)] : [Math.min(o0, o1), Math.max(o0, o1), along - 16, along + 16]; if (riverInRect(x0, z0, x1, z1)) return null; } // not in the 한강 or its parks
   const kr = hash2(j, line * 11 + (axis === 'x' ? 3 : 7), 781);
   let kind = kr < .1 ? 'gas' : kr < .45 ? 'house' : kr < .6 ? 'apt' : kr < .65 ? 'cave' : kr < .72 ? 'garage' : kr < .79 ? 'school' : kr < .9 ? 'store' : 'park';
+  if (kr >= .95 && Math.abs(along - nearLine(along)) >= 28) kind = 'construction';
   if (kind === 'apt' && aptFloors(F) < 3) kind = 'house'; // up in the hills there's no room for a tower
   return {axis, line, along, s, F, kind};
 }
@@ -10335,6 +10338,7 @@ function buildRoads(cx, cz, d) {
         if (g.kind === 'store') { buildStore(g, inC, lay, set, at, fillUnder); continue; }
         if (g.kind === 'park') { buildPark(g, inC, lay, set, at, fillUnder); continue; }
         if (g.kind === 'apt') { buildApt(g, inC, lay, set, at, fillUnder); continue; }
+        if (g.kind === 'construction') { buildConstructionSite(g, inC, set, fillUnder); continue; }
         buildGarageAt(g, inC, lay, set, at, fillUnder);
       }
     }
@@ -12872,7 +12876,8 @@ CMDS.job = CMDS.delivery = CMDS['배달'] = CMDS['알바'] = a => {
   if (/^(pilot|plane|비행기|조종사|파일럿)/.test(q)) return startPilot(q.replace(/^\S+\s*/, ''));
   if (/^(police|cop|경찰)/.test(q)) return startPolice();
   if (/^(fire|firefighter|소방|119)/.test(q)) return startFire();
-  if (q && !/^(delivery|배달)/.test(q)) return 'Jobs: /job (배달 delivery), /job taxi, /job bus, /job pilot, /job police, /job fire, /job ktx, /job srt, /job itx, /job arex, /job subway';
+  if (/^(build|construction|건설|공사)$/.test(q)) return startBuildJob();
+  if (q && !/^(delivery|배달)/.test(q)) return 'Jobs: /job (배달 delivery), /job taxi, /job bus, /job pilot, /job police, /job fire, /job build, /job ktx, /job srt, /job itx, /job arex, /job subway';
   if (dim !== 'o') return 'Delivery jobs are in the big world';
   for (let k = 0; k < 300; k++) {
     const axis = Math.random() < .5 ? 'x' : 'z', across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z;
@@ -18105,6 +18110,7 @@ function endJob() {
 }
 function updateJobs(dt) {
   if (!job || job.kind === 'delivery' || !job.kind) return;
+  if (job.kind === 'build') { updateBuildJob(dt); return; }
   const near = (r, v) => Math.hypot(job.x - (driving ? driving.x : P.x), job.z - (driving ? driving.z : P.z)) < r && (!driving || Math.abs(driving.speed) < v);
   if (job.kind === 'taxi' && driving && !friendTaxiStep(dt)) {
     if (job.stage === 'pickup' && near(6, 1.2)) {
@@ -18133,6 +18139,225 @@ function updateJobs(dt) {
     if (pl.x >= B.rwX0 && pl.x <= B.rwX1 && Math.abs(pl.z - B.rwZ) <= 13 && pl.speed < 8 && planeHits(pl.x, pl.y - .08, pl.z)) {
       const pay = job.pay; endJob(); addWon(pay, lang === 'en' ? `✈ Smooth landing at ${apName(B)}, captain!` : `✈ ${apName(B)} 착륙 성공! 기장님 수고하셨어요`);
     }
+  }
+}
+
+/* ---------- tower cranes and construction jobs ---------- */
+const BUILD_LIFTS = 4, BUILD_TIME = 6, BUILD_PAY = JOB_PAY_RATE * 25000;
+const craneSites = new Map();
+let craneScanT = 0;
+const craneKey = g => `${g.axis}:${g.line}:${g.along}`;
+const craneControl = g => gCell(g, -4, 5);
+function buildConstructionSite(g, inC, set, fillUnder) {
+  const F = g.F;
+  for (let du = -10; du <= 9; du++) for (let off = 4; off <= 15; off++) {
+    const [x, z] = gCell(g, du, off);
+    if (!inC(x, z)) continue;
+    const footing = du >= -9 && du <= -7 && off >= 11 && off <= 13;
+    set(x, F, z, footing ? B2.iron_block : off === 4 && du % 2 === 0 ? B2.road_white : B2.smooth_stone);
+    fillUnder(x, F, z, 4);
+    for (let y = F + 1; y <= F + 15; y++) set(x, y, z, AIR);
+  }
+  const [x, z] = craneControl(g);
+  if (inC(x, z)) set(x, F + 1, z, B2.yellow_wool);
+}
+function nearbyConstruction(x, z, range) {
+  const sites = [];
+  for (const axis of ['x', 'z']) {
+    const across = axis === 'x' ? z : x, along = axis === 'x' ? x : z;
+    for (let line = nearLine(across - range); line <= across + range; line += ROAD_G) {
+      for (let j = Math.floor((along - range) / GSLOT); j <= Math.floor((along + range) / GSLOT); j++) {
+        const g = garageSpec(axis, line, j);
+        if (g?.kind !== 'construction') continue;
+        const [sx, sz] = craneControl(g), distance = Math.hypot(sx - x, sz - z);
+        if (distance <= range && zoneAt(sx, sz) === 'kr' && !clearedCityAt(sx, sz)) sites.push({g, distance});
+      }
+    }
+  }
+  return sites.sort((a, b) => a.distance - b.distance).map(s => s.g);
+}
+const buildFloor = (g, i) => g.F + 1 + i * 4;
+function buildProgress(g) {
+  // Each lift sets its corner post last, so the next shift can resume from saved world blocks.
+  const [x, z] = gCell(g, 0, 8);
+  for (let i = 0; i < BUILD_LIFTS; i++) if (getBlock(x, buildFloor(g, i), z) !== B2.iron_block) return i;
+  return BUILD_LIFTS;
+}
+function nextConstruction() {
+  if (dim !== 'o') return null;
+  const open = g => buildProgress(g) < BUILD_LIFTS;
+  if (zoneAt(P.x, P.z) === 'kr') {
+    const near = nearbyConstruction(P.x, P.z, 720).find(open);
+    if (near) return near;
+  }
+  return nearbyConstruction(8, 8, 1100).find(open);
+}
+function buildSection(g, i) {
+  const blocks = [], y = buildFloor(g, i), roof = i === BUILD_LIFTS - 1;
+  const put = (du, off, h, b) => { const [x, z] = gCell(g, du, off); blocks.push([x, y + h, z, b]); };
+  for (let du = 0; du <= 6; du++) for (let off = 8; off <= 14; off++) {
+    if (du === 0 && off === 8) continue; // completion post
+    const edge = du === 0 || du === 6 || off === 8 || off === 14;
+    if (!i || roof || du !== 2 || off < 10 || off > 12) put(du, off, 0, edge ? B2.smooth_stone : roof ? B2.slate : du === 4 && off === 11 ? B2.lamp : PLANKS);
+    if (roof) { if (edge) put(du, off, 1, B2.quartz); continue; }
+    if (edge) {
+      if (i || off !== 8 || du !== 3) {
+        put(du, off, 1, B2.quartz);
+        put(du, off, 2, (du === 0 || du === 6) && (off === 8 || off === 14) ? B2.quartz : GLASS);
+      }
+      put(du, off, 3, B2.quartz);
+    }
+    if (i < BUILD_LIFTS - 2 && du === 2 && off >= 10 && off <= 12) put(du, off, off - 9, B2.smooth_stone);
+  }
+  if (!roof) for (let h = 1; h <= 3; h++) put(0, 8, h, B2.quartz);
+  else put(0, 8, 1, B2.quartz);
+  put(0, 8, 0, B2.iron_block);
+  return blocks;
+}
+function startBuildJob() {
+  const g = nextConstruction();
+  if (!g) return 'No construction jobs available here.';
+  const [x, z] = craneControl(g);
+  job = {kind: 'build', site: g, seed: SEED, room: mp.room, x: x + .5, y: g.F + 1, z: z + .5, i: buildProgress(g)};
+  buildJobLabel(job);
+  updateInfo();
+  return `🏗 Earn ${fmtWon(BUILD_PAY)} for finishing an office. Use /tp construction, then ${TOUCH ? 'tap' : 'right-click'} the yellow controls.`;
+}
+function buildJobLabel(j) {
+  j.label = `🏗 ${j.lift ? 'Crane lifting' : 'Yellow crane controls'} · ${j.i}/${BUILD_LIFTS} lifts done`;
+}
+function checkBuildSite(blocks) {
+  const people = [P];
+  for (const a of avatars.values()) if (a.g.visible && a.p?.d === here()) people.push(a.p);
+  for (const [x, y, z, b] of blocks) {
+    const old = getBlock(x, y, z);
+    if (old !== AIR && old !== b) return 'Clear the blocks in the building area before lifting.';
+    if (old !== b && people.some(p => Math.abs(p.x - x - .5) < .8 && Math.abs(p.z - z - .5) < .8 && p.y < y + 1 && p.y + PHGT > y)) return 'Someone is in the building area. Move clear before lifting.';
+  }
+  return null;
+}
+function startCraneLift() {
+  const j = job;
+  if (j?.kind !== 'build') return 'Type /job build to start a construction job.';
+  if (dim !== 'o' || dead || riding || driving || passenger || Math.hypot(P.x - j.x, P.z - j.z) > 5 || Math.abs(P.y - j.y) > 2) return 'Stand beside the yellow crane controls. Use /tp construction to get there.';
+  if (j.lift) return 'The crane is finishing its lift.';
+  j.i = buildProgress(j.site);
+  if (j.i >= BUILD_LIFTS) { endJob(); return 'This building is already finished. Type /job build for another.'; }
+  const blocks = buildSection(j.site, j.i), blocked = checkBuildSite(blocks);
+  if (blocked) return blocked;
+  j.lift = {t: 0, blocks};
+  buildJobLabel(j); updateInfo();
+  tone(260, 390, .2, .055, 'triangle', [j.x, j.y, j.z]);
+  return null;
+}
+function useCraneControls() {
+  if (dim !== 'o' || target?.b !== B2.yellow_wool || job?.kind !== 'build') return false;
+  if (target.x !== Math.floor(job.x) || target.y !== job.y || target.z !== Math.floor(job.z)) return false;
+  const msg = startCraneLift();
+  if (msg) toast(msg);
+  return true;
+}
+function updateBuildJob(dt) {
+  const j = job;
+  if (j.seed !== SEED || j.room !== mp.room) { endJob(); return; }
+  if (!j.lift || dim !== 'o') return;
+  if ((j.lift.t += dt) < BUILD_TIME) return;
+  const {blocks} = j.lift;
+  j.lift = null;
+  const current = buildProgress(j.site), blocked = checkBuildSite(blocks);
+  if (current === j.i && !blocked) {
+    const changes = {};
+    for (const [x, y, z, b] of blocks) if (setBlock(x, y, z, b, false) && mp.on) changes[`o_${x}_${y}_${z}`] = b;
+    if (mp.on) quiet(mp.fb.update(R('/edits'), changes));
+    else persist();
+    j.i++;
+    if (j.i === BUILD_LIFTS) { endJob(); addWon(BUILD_PAY, '🏗 Building finished!'); return; }
+    toast(`🏗 ${j.i}/${BUILD_LIFTS} lifts done. Use the yellow controls again.`);
+  } else {
+    j.i = current;
+    if (current === BUILD_LIFTS) { endJob(); toast('This building is already finished.'); return; }
+    toast(blocked || 'That lift is already done. Use the controls for the next one.');
+  }
+  buildJobLabel(j); updateInfo();
+}
+CMDS.build = startCraneLift;
+CMDS.tpConstruction = CMDS.tp;
+CMDS.tp = arg => {
+  if (!/^(construction|build site|공사장)$/i.test((arg || '').trim())) return CMDS.tpConstruction(arg);
+  const g = job?.kind === 'build' && dim === 'o' ? job.site : nextConstruction();
+  if (!g) return 'No unfinished construction site nearby.';
+  const [x, z] = gCell(g, -4, 4), [cx, cz] = craneControl(g);
+  goTo(x, g.F + 1, z);
+  P.fly = false; P.yaw = Math.atan2(x - cx, z - cz); P.pitch = Math.atan2(.5 - EYE, Math.hypot(x - cx, z - cz));
+  return job?.kind === 'build' ? '🏗 Right-click or tap the yellow controls to start the lift.' : '🏗 Construction site. Type /job build to start work.';
+};
+function makeCrane(g) {
+  const root = new THREE.Group(), boom = new THREE.Group(), trolley = new THREE.Group();
+  const [x, z] = gCell(g, -8, 12);
+  root.position.set(x + .5, g.F + 1, z + .5);
+  const H = 18, orange = cMat('craneOrange', () => new THREE.MeshLambertMaterial({color: 0xf5a826}));
+  const dark = cMat('craneDark', () => new THREE.MeshLambertMaterial({color: 0x343943}));
+  const blue = cMat('craneCab', () => new THREE.MeshLambertMaterial({color: 0x4785a3}));
+  const steel = cMat('craneSteel', () => new THREE.MeshLambertMaterial({color: 0xbdb7ac}));
+  const box = (parent, mat, w, h, d, x, y, z) => {
+    const mesh = new THREE.Mesh(boxG, mat);
+    mesh.scale.set(w, h, d); mesh.position.set(x, y, z); parent.add(mesh);
+    return mesh;
+  };
+  for (const dx of [-.65, .65]) for (const dz of [-.65, .65]) box(root, orange, .18, H, .18, dx, H / 2, dz);
+  for (let y = 1; y < H; y += 2) for (const side of [-.65, .65]) {
+    box(root, orange, 1.55, .12, .13, 0, y, side);
+    box(root, orange, .13, 2.3, .12, 0, y + 1, side).rotation.z = (y % 4 === 1 ? 1 : -1) * .56;
+    box(root, orange, .13, 2.3, .12, side, y + 1, 0).rotation.x = (y % 4 === 1 ? 1 : -1) * .56;
+  }
+  boom.position.y = H; root.add(boom); boom.add(trolley);
+  box(boom, dark, 1.9, .45, 1.9, 0, 0, 0);
+  box(boom, blue, 1.4, 1.25, 1.1, .9, .45, 1);
+  for (const d of [-.42, .42]) {
+    box(boom, orange, 20, .16, .15, 5, .55, d);
+    box(boom, orange, 20, .16, .15, 5, 1.35, d);
+    for (let i = -4; i < 15; i++) box(boom, orange, .13, 1.26, .13, i, .95, d).rotation.z = (i % 2 ? -1 : 1) * .83;
+  }
+  box(boom, orange, 1.4, .14, 1.1, 0, 1.4, 0);
+  box(boom, dark, 2.2, .95, 1.6, -3.75, .85, 0);
+  box(trolley, dark, .7, .25, 1, 0, .37, 0);
+  const cable = box(trolley, dark, .045, 1, .045, 0, 0, 0);
+  const hook = new THREE.Group(); trolley.add(hook);
+  box(hook, orange, .28, .3, .28, 0, 0, 0);
+  const load = new THREE.Group(); hook.add(load);
+  box(load, steel, 4.6, .12, 4.6, 0, -1.52, 0);
+  box(load, steel, 4.4, 1.05, 4.4, 0, -.95, 0);
+  for (const d of [-1.45, 1.45]) box(load, dark, .13, 1.13, 4.45, d, -.95, 0);
+  const [cx, cz] = craneControl(g);
+  const faceRoad = g.axis === 'x' ? (g.s > 0 ? Math.PI : 0) : -g.s * Math.PI / 2;
+  const sign = riverSign('CRANE CONTROLS', cx - x, 2.5, cz - z, faceRoad, 4, '#583616');
+  root.add(sign); scene.add(root);
+  const arm = (du, off) => {
+    const [ax, az] = gCell(g, du, off);
+    return {angle: Math.atan2(z - az, ax - x), reach: Math.hypot(ax - x, az - z)};
+  };
+  return {root, boom, trolley, cable, hook, load, sign, H, pickup: arm(-7, 6), landing: arm(3, 11)};
+}
+function updateCranes(dt) {
+  if ((craneScanT -= dt) <= 0) {
+    craneScanT = 1;
+    const near = new Map(dim === 'o' && zoneAt(P.x, P.z) === 'kr' ? nearbyConstruction(P.x, P.z, 160).map(g => [craneKey(g), g]) : []);
+    for (const [key, c] of craneSites) if (!near.has(key)) { scene.remove(c.root); c.sign.geometry.dispose(); craneSites.delete(key); }
+    for (const [key, g] of near) if (!craneSites.has(key)) craneSites.set(key, makeCrane(g));
+  }
+  const active = job?.kind === 'build' && job.lift && dim === 'o' ? craneKey(job.site) : '';
+  for (const [key, c] of craneSites) {
+    c.root.visible = dim === 'o';
+    const lifting = key === active, t = lifting ? job.lift.t / BUILD_TIME : 0;
+    const swing = smooth(.25, .7, t), delta = c.landing.angle - c.pickup.angle;
+    c.boom.rotation.y = c.pickup.angle + Math.atan2(Math.sin(delta), Math.cos(delta)) * swing;
+    c.trolley.position.x = THREE.MathUtils.lerp(c.pickup.reach, c.landing.reach, swing);
+    const top = c.H - 1, down = lifting ? job.i * 4 + 1.58 : 2;
+    const height = t < .7 ? THREE.MathUtils.lerp(1.58, top, smooth(0, .25, t)) : THREE.MathUtils.lerp(top, down, smooth(.7, 1, t));
+    c.load.visible = lifting;
+    c.hook.position.y = (lifting ? height : 2) - c.H;
+    c.cable.scale.y = -c.hook.position.y;
+    c.cable.position.y = c.hook.position.y / 2;
   }
 }
 
@@ -18812,6 +19037,7 @@ function loop(now) {
   updateGrouse();
   updateFlyovers();
   updateWhistlerSkiers();
+  updateCranes(dt);
   updateChunks();
   if (frame % 60 === 0) unloadFar();
   if (mount && !mobs.includes(mount)) dismount();
