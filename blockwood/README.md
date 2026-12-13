@@ -160,7 +160,8 @@ Characters aged 15 or older can visit school whenever they want.
 - **Fire**: right-click a solid surface with flint and steel, or choose Fire from the Creative
   inventory. It lights up the area, gives off sparks, and burns players who touch it in Survival.
   When fire reaches wood, leaves, or wool, it can become a **wildfire**, which spreads faster and burns
-  up to two neighboring blocks at a time. Fire can also blow up a Tesla that stays in the flames.
+  up to two neighboring blocks at a time. Fire and wildfire deal 67% more damage than before.
+  Fire can also blow up a Tesla that stays in the flames.
   Hit a flame or pour water on it to put it out.
 - **Lava** is back in deep caves and in the Nether. Choose Lava or a Lava Bucket in Creative.
   In Survival, use an empty bucket on a lava source to collect it. Water cools lava into obsidian or

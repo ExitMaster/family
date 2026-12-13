@@ -1937,7 +1937,7 @@ function applySave(s, startInBigWorld = true) {
     if (s.invs) { invs.c = unpackInv(s.invs.c) || invs.c; invs.s = unpackInv(s.invs.s) || invs.s; }
     else if (Array.isArray(s.hotbar)) s.hotbar.forEach((b, i) => { if (i < 9 && BLOCKS[b]) invs.c[i] = {id: b, n: 1}; });
     mode = s.mode === 's' ? 's' : 'c'; inv = invs[mode]; ensurePlane();
-    if (typeof s.hp === 'number') st.hp = Math.max(1, Math.min(20, s.hp | 0));
+    if (Number.isFinite(s.hp)) st.hp = s.hp > 0 ? Math.min(20, s.hp) : 1;
     if (typeof s.food === 'number') st.food = Math.max(0, Math.min(20, s.food | 0));
     if (validPosition(s.spawn, 3)) spawnPt = s.spawn.slice(0, 3);
     sel = (s.sel | 0) % 9;
@@ -3056,8 +3056,8 @@ function drawStats() {
   statsKey = key;
   sctx.clearRect(0, 0, 190, 18);
   for (let i = 0; i < 10; i++) {
-    const full = st.hp >= i * 2 + 2, half = st.hp === i * 2 + 1;
-    drawIcon(HEART, i * 9 + 1, 11, x => full || (half && x < 4) ? (x === 1 ? '#ff9c90' : '#e8322a') : '#3c1414');
+    const fill = Math.ceil((st.hp - i * 2) * 3.5);
+    drawIcon(HEART, i * 9 + 1, 11, x => x < fill ? (x === 1 ? '#ff9c90' : '#e8322a') : '#3c1414');
     const ff = st.food >= i * 2 + 2, fh = st.food === i * 2 + 1;
     drawIcon(MEAT, 182 - i * 9, 10, (x, v) => ff || (fh && x > 3) ? (v === '2' ? '#f4f0e0' : '#c0773a') : '#3a2614');
     if (headInWater && air > i) drawIcon(BUB, 182 - i * 9, 1, () => '#a6dcff');
@@ -3126,7 +3126,7 @@ function updateSurvival(dt) {
   st.inv -= dt;
   exhaust(dt * .02);
   while (st.ex >= 4) { st.ex -= 4; st.food = Math.max(0, st.food - 1); }
-  if (st.food >= 16 && st.hp < 20) { if ((st.regen += dt) >= 3) { st.regen = 0; st.hp++; exhaust(1.5); } } else st.regen = 0;
+  if (st.food >= 16 && st.hp < 20) { if ((st.regen += dt) >= 3) { st.regen = 0; st.hp = Math.min(20, st.hp + 1); exhaust(1.5); } } else st.regen = 0;
   if (st.food <= 0) { if ((st.starve += dt) >= 4) { st.starve = 0; if (st.hp > 2) hurtPlayer(1); } } else st.starve = 0;
   if (headInWater) {
     st.air = Math.max(0, st.air - dt);
@@ -7336,19 +7336,28 @@ mpName.addEventListener('input', () => { $('#timeUp').hidden = !timeIsUp(); });
 /* ---------- lava ---------- */
 // Lava burns you (and keeps you on fire for a few seconds after), burns most mobs, and turns to obsidian when water touches it.
 // A bucket (3 iron ingots) scoops up lava or water and pours it out again.
-let onFire = 0, fireTick = 0, headInLava = false, mobLavaT = 0;
+const FLAME_DAMAGE = 1.67;
+let onFire = 0, flameAfterburn = false, fireTick = 0, headInLava = false, mobLavaT = 0;
 const fireEl = $('#fire');
 const FIREPROOF = new Set(['magma', 'blaze', 'strider', 'ghast', 'wither_skeleton', 'wither', 'dragon', 'clone']);
 function lavaTouch(dt, inLava, inW, contactHeat = 0) {
   if (inLava || (contactHeat && !inW)) {
-    if (inLava || contactHeat > 1) onFire = inLava ? 4 : contactHeat;
-    if ((fireTick -= dt) <= 0) { fireTick = inLava || contactHeat === 3 ? .5 : 1; hurtPlayer(inLava ? 3 : Number(contactHeat)); if (mode === 's' && !godMode) tone(120, 60, .2, .18, 'sawtooth'); }
+    if (inLava || contactHeat > 1) {
+      onFire = inLava ? 4 : contactHeat;
+      flameAfterburn = !inLava;
+    }
+    if ((fireTick -= dt) <= 0) {
+      fireTick = inLava || contactHeat === 3 ? .5 : 1;
+      const damage = inLava ? 3 : contactHeat > 1 ? contactHeat * FLAME_DAMAGE : 1;
+      hurtPlayer(damage);
+      if (mode === 's' && !godMode) tone(120, 60, .2, .18, 'sawtooth');
+    }
   } else if (inW || (regionalWeather !== 'clear' && !snowy && dim === 'o' && P.y + 1 >= colTop(Math.floor(P.x), Math.floor(P.z)))) {
     if (onFire > 0) noise(.3, 'highpass', 3000, 1, .25);
     onFire = 0;
   } else if (onFire > 0) {
     onFire -= dt;
-    if ((fireTick -= dt) <= 0) { fireTick = 1; hurtPlayer(1); }
+    if ((fireTick -= dt) <= 0) { fireTick = 1; hurtPlayer(flameAfterburn ? FLAME_DAMAGE : 1); }
   }
   const showFire = onFire > 0 && mode === 's' && !godMode && !dead;
   fireEl.style.opacity = showFire ? (reduceMotion ? .6 : .6 + .4 * Math.sin(performance.now() / 70) ** 2) : 0;
@@ -7363,7 +7372,7 @@ function updateLavaMobs(dt) {
     const heat = IS_LAVA[atFeet] ? 4 : fireHeat(atFeet) || (m.ground && getBlock(x, fl(m.y - .08), z) === MAGMA_BLOCK ? 1 : 0);
     if (!heat) continue;
     burst(fl(m.x), fl(m.y + 1), fl(m.z), 0, new THREE.Color(0xff8a20));
-    hurtMob(m, heat);
+    hurtMob(m, isFire(atFeet) ? heat * FLAME_DAMAGE : heat);
   }
 }
 // liquid ticks: water every .25 s, lava every .5 s (faster in the Nether), like Minecraft
