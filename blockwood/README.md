@@ -408,7 +408,7 @@ Characters aged 15 or older can visit school whenever they want.
   Press the same signal again before the turn starts to cancel it. On highways the signal requests one lane change when the lane is clear.
   In the driver's seat, the two side mirrors and the center rear-view mirror show live traffic behind the car.
   It works up on the highways too (올림픽대로 and 경부고속도로):
-  it keeps to the lane you're in, goes faster (from 100 km/h) and has no traffic lights to stop for. Tap A or D to
+  it keeps to the lane you're in and sets its speed to the highway limit or the car's top speed, whichever is lower. Tap A or D to
   change lanes (holding it takes over), and it passes slower cars by itself and then moves back out of the fast lane.
   **Highway traffic** drives in all three lanes each way and overtakes slow trucks. Every town road has an on-ramp up
   and an off-ramp down on both sides. At **출퇴근 시간 (rush hour)**, 7:00–9:30 and 17:30–20:00, there are twice as
@@ -707,8 +707,9 @@ Characters aged 15 or older can visit school whenever they want.
   couple of seconds and it pulls over (₩60,000), then the next call comes. `/job fire` gives you a red 119 fire engine
   with a ladder: a building somewhere is burning (flames and smoke); drive there, stop close by and the hose puts it
   out (₩100,000), then the next fire.
-- **Traffic rules**: speed limits like in Korea (50 km/h in town, 100 km/h on the highways; shown under your money).
-  과속 단속 cameras (a pole with a camera over the road and a red 50 sign) stand along the town roads, and every
+- **Traffic rules**: road speed limits are 99.5 km/h in town and 199 km/h on highways, up by 99%. Car top speeds
+  and AI car cruising speeds are up by 67%. Speed limits are shown while you drive.
+  과속 단속 cameras (a pole with a camera over the road and a red limit sign) stand along the town roads, and every
   highway gantry has one: drive past more than 10 km/h too fast and there's a flash and a fine (₩40,000 / ₩70,000 /
   ₩100,000). Driving into a crossing on red is a ₩60,000 신호위반 fine. Autopilot now keeps to the limit (W can still
   push it faster, at your own risk). Police cars and fire engines on a job are let off, like real emergency vehicles.

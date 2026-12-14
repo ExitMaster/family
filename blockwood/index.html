@@ -8017,7 +8017,8 @@ const MODELS = [
     cabin: [-8.72, -5.75].map(rvZ), floor: 1.05, eye: 2.26, seats: [[-.56, rvZ(-7.22)], [.56, rvZ(-7.22)], ...RV_REAR_SEATS.map(z => [.84, rvZ(z) - RV_LENGTH / 2])],
     doors: [[rvZ(-8.15), rvZ(-6.2)]], doorY: [.48, 1.77]},
 ];
-MODELS.forEach((m, i) => { m.i = i; m.tesla = m.name.startsWith('Tesla '); m.wb = m.rv ? rvZ(3.7) : m.axles[m.axles.length - 1] - m.axles[0]; m.yb = m.yb || .28; m.vmax = m.vmax || 56; m.Ht = Math.max(...m.top.map(p => p[1]), ...(m.glass || []).map(p => p[1])); });
+const CAR_SPEED_SCALE = 1.67;
+MODELS.forEach((m, i) => { m.i = i; m.tesla = m.name.startsWith('Tesla '); m.wb = m.rv ? rvZ(3.7) : m.axles[m.axles.length - 1] - m.axles[0]; m.yb = m.yb || .28; m.vmax = (m.vmax || 56) * CAR_SPEED_SCALE; m.Ht = Math.max(...m.top.map(p => p[1]), ...(m.glass || []).map(p => p[1])); });
 const MODEL_BY_ITEM = {}; MODELS.forEach(m => { MODEL_BY_ITEM[m.item] = m; });
 const modelOf = i => MODELS[Math.max(0, Math.min(MODELS.length - 1, i | 0))] || MODELS[0];
 // a little side-view picture of each model for the hotbar, drawn from its outline
@@ -9300,6 +9301,7 @@ function roadH(axis, line, a) { return axis === 'z' && a >= 1196 && a <= 1316 &&
 // roads (tunnels through hills). At every town road crossing an on-ramp climbs up beside it, and green overhead
 // signs say where you're going.
 const HW_G = 512, HW_O = 104, HW_Y = ROAD_Y + 8, HW_W = 9;
+const TOWN_SPEED_LIMIT = 50 * 1.99, HIGHWAY_SPEED_LIMIT = 100 * 1.99;
 const nearHwy = v => HW_G * Math.floor((v - HW_O + HW_G / 2) / HW_G) + HW_O;
 const HWY_NAME = {x: ['올림픽대로', '잠실 →', '← 김포'], z: ['경부고속도로', '부산 ↓', '↑ 서울']};
 const HIGHWAY_TOLLS = [
@@ -9449,6 +9451,13 @@ function updateHwySigns(dt) {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(width, 2.6), new THREE.MeshBasicMaterial({map: hwyTex(name, dirTxt, bg)}));
         const x = axis === 'x' ? a + .5 + (rot < 0 ? -.6 : .6) : L + w + .5, z = axis === 'x' ? L + w + .5 : a + .5 + (rot === Math.PI ? -.6 : .6);
         m.position.set(x, HW_Y + 5.6, z); m.rotation.y = rot; grp.add(m);
+      }
+      if (!toll) for (const direction of [-1, 1]) {
+        const sign = speedLimitSign(HIGHWAY_SPEED_LIMIT, 1.6);
+        sign.rotation.y = direction > 0 ? plusRot : minusRot;
+        sign.position.set(axis === 'x' ? a + .5 : L + 4.5 * side * direction + .5, HW_Y + 8.55,
+          axis === 'x' ? L + 4.5 * side * direction + .5 : a + .5);
+        grp.add(sign);
       }
       scene.add(grp); hwySigns.set(k, grp);
     }
@@ -10731,7 +10740,8 @@ function spawnTraffic() {
   const c = addCar(0, 0, 0, laneYaw(axis, dir), bus ? busRoute(axis, line).color : mm.color !== undefined && Math.random() < .6 ? mm.color : Math.floor(Math.random() * 14), true, 0, mi);
   c.lightsOn = true;
   if (bus) busSigns(c, axis, line);
-  const slow = rushHour() ? .6 : 1, t = {c, axis, line, dir, a, bus, v: (8 + Math.random() * 6) * slow, cruise: (bus ? 8 + Math.random() * 3 : 9 + Math.random() * 6) * slow, honkT: 0, id: ++trafficSeq};
+  const slow = (rushHour() ? .6 : 1) * (bus ? 1 : CAR_SPEED_SCALE);
+  const t = {c, axis, line, dir, a, bus, v: (8 + Math.random() * 6) * slow, cruise: (bus ? 8 + Math.random() * 3 : 9 + Math.random() * 6) * slow, honkT: 0, id: ++trafficSeq};
   placeTraffic(t); c.vis = c.y;
   traffic.push(t);
 }
@@ -10750,7 +10760,7 @@ function spawnHwyTraffic() {
   const c = addCar(0, 0, 0, laneYaw(axis, dir), mm.color !== undefined && Math.random() < .6 ? mm.color : Math.floor(Math.random() * 14), true, 0, mi);
   c.lightsOn = true;
   // the outside lane is the slow one, the one by the median the fast one
-  const k = lanes.indexOf(off), cruise = Math.min(mm.vmax || 30, 20 + (2 - k) * 2 + Math.random() * 6) * (rushHour() ? .5 : 1); // a jam at rush hour
+  const k = lanes.indexOf(off), cruise = Math.min(mm.vmax, (20 + (2 - k) * 2 + Math.random() * 6) * CAR_SPEED_SCALE) * (rushHour() ? .5 : 1);
   const t = {c, axis, line, dir, a, hwy: true, off, offV: off, v: cruise * .8, cruise, honkT: 0, lcT: 2 + Math.random() * 2, id: ++trafficSeq};
   placeTraffic(t); c.vis = c.y;
   traffic.push(t);
@@ -11967,7 +11977,7 @@ function toggleAutopilot(c) {
   if (dim === 'o' && zoneAt(c.x, c.z) === 'kr' && Math.abs(across - hl) < HW_W && c.y > HW_Y + .5) { // up on the highway: keep to the lane you're nearest
     const lanes = HW_LANES[axis][dir > 0 ? 0 : 1], off = lanes.reduce((b, o) => Math.abs(hl + o - across) < Math.abs(hl + b - across) ? o : b);
     autoPark = null;
-    autopilot = {axis, dir, line: hl, hwy: true, off, set: 100 / 3.6};
+    autopilot = {axis, dir, line: hl, hwy: true, off, set: Math.min(c.m.vmax, HIGHWAY_SPEED_LIMIT / 3.6)};
     toast(`Autopilot on ${tr(HWY_NAME[axis][0])}: W/S change the speed, steer to take over`, 2500); tone(500, 800, .15, .06, 'sine'); tone(800, 1100, .15, .06, 'sine', null, .15);
     return;
   }
@@ -11979,14 +11989,14 @@ function toggleAutopilot(c) {
     if (tunnel || C && Math.abs(across - (street + 2.5)) <= 3.3) {
       const left = COUNTRY[zoneAt(c.x, c.z)]?.left;
       autopilot = {axis, dir, line: tunnel ? T.x : street, foreign: true, city: tunnel ? null : C,
-        off: tunnel ? (left ? 1 : -1) * dir * 3 : fLane(C, axis, dir), set: 50 / 3.6};
+        off: tunnel ? (left ? 1 : -1) * dir * 3 : fLane(C, axis, dir), set: Math.min(c.m.vmax, TOWN_SPEED_LIMIT / 3.6)};
       autoPark = null; toast('Autopilot on. Steer to take over.', 2200);
       return;
     }
   }
   if (dim !== 'o' || foreign || Math.abs(across - line) > 5) { toast('Autopilot needs a road or a highway: drive onto one first', 2000); return; }
   autoPark = null;
-  autopilot = {axis, dir, line, set: 50 / 3.6};
+  autopilot = {axis, dir, line, set: Math.min(c.m.vmax, TOWN_SPEED_LIMIT / 3.6)};
   toast('Autopilot on: W/S change the speed, steer to take over', 2500); tone(500, 800, .15, .06, 'sine'); tone(800, 1100, .15, .06, 'sine', null, .15);
 }
 CMDS.fsd = () => {
@@ -17158,7 +17168,7 @@ function spawnFTraffic(C) {
   const color = bus ? 0 : taxi ? (F_TAXI[C.c] || [16, 0])[Math.floor(Math.random() * 2)] : mm.color !== undefined && Math.random() < .6 ? mm.color : Math.floor(Math.random() * 14);
   const c = addCar(x, CITY_Y + 1, z, laneYaw(axis, dir), color, true, 0, mi);
   c.lightsOn = true;
-  const t = {c, C, axis, line, dir, a, bus, v: 6, cruise: bus ? 7 + Math.random() * 2 : 8 + Math.random() * 5};
+  const t = {c, C, axis, line, dir, a, bus, v: 6 * (bus ? 1 : CAR_SPEED_SCALE), cruise: bus ? 7 + Math.random() * 2 : (8 + Math.random() * 5) * CAR_SPEED_SCALE};
   fTraffic.push(t); fPlace(t); c.vis = c.y;
 }
 function fPlace(t) {
@@ -18736,10 +18746,14 @@ function startPolice() {
   return null;
 }
 function nextSuspect() {
-  const pool = traffic.filter(t => !t.remote && !t.bus && Math.hypot(t.c.x - P.x, t.c.z - P.z) > 30 && Math.hypot(t.c.x - P.x, t.c.z - P.z) < 130);
+  const pool = traffic.filter(t => {
+    const d = Math.hypot(t.c.x - P.x, t.c.z - P.z), limit = t.hwy ? HIGHWAY_SPEED_LIMIT : TOWN_SPEED_LIMIT;
+    return !t.remote && !t.bus && d > 30 && d < 130 && Math.min(t.c.m.vmax, job.car.m.vmax - 3) * 3.6 > limit + 10;
+  });
   if (!pool.length) { job.sus = null; job.label = lang === 'en' ? '🚓 Patrolling… waiting for a call' : '🚓 순찰 중… 신고를 기다려요'; job.x = P.x; job.z = P.z; job.wait = 2; return; }
   const t = pool[Math.floor(Math.random() * pool.length)];
-  t.suspect = true; t.oldCruise = t.cruise; t.cruise = t.hwy ? 34 : 20;
+  t.suspect = true; t.oldCruise = t.cruise;
+  t.cruise = Math.min(t.c.m.vmax, job.car.m.vmax - 3, ((t.hwy ? HIGHWAY_SPEED_LIMIT : TOWN_SPEED_LIMIT) + 22) / 3.6);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .6), new THREE.MeshBasicMaterial({map: hangulTex('🚨 과속', '#c8102e', 256, 96), side: THREE.DoubleSide})); m.position.set(0, t.c.m.Ht + 1, 0); t.c.g.add(m); t.mark = m;
   Object.assign(job, {sus: t, close: 0, label: lang === 'en' ? '🚓 Catch the speeding car 🚨' : '🚓 과속 차량을 잡으세요 🚨'});
   toast(lang === 'en' ? '📻 "A car is speeding nearby! Pull it over"' : '📻 "근처에 과속 차량 발생! 단속하세요"', 3000);
@@ -18811,14 +18825,14 @@ function updateEmergency(dt) {
   }
 }
 /* ---------- traffic rules: speed limits, speed cameras, red-light cameras ---------- */
-// Like in Korea: 50 km/h in town, 100 km/h on the highways. 과속 단속 cameras stand by the town roads (and on every
+// 과속 단속 cameras stand by the town roads (and on every
 // highway gantry); driving past one more than 10 km/h over the limit costs a fine (₩40,000 up to 20 over,
 // ₩70,000 up to 40 over, ₩100,000 beyond), with a flash. Going through a crossing on red is ₩60,000 (신호위반).
 // Police cars and fire engines on a job are let off.
 const CAM_OFF = 96, CAM_G = 256;
 function speedLimitAt(x, y, z) {
-  for (const axis of ['x', 'z']) { const ac = axis === 'x' ? z : x; if (Math.abs(ac - nearHwy(ac)) <= HW_W && y > HW_Y + .5) return 100; }
-  return 50;
+  if (y > HW_Y + .5 && [x, z].some(ac => Math.abs(ac - nearHwy(ac)) <= HW_W)) return HIGHWAY_SPEED_LIMIT;
+  return TOWN_SPEED_LIMIT;
 }
 let ruleLast = null;
 function fine(n, why) {
@@ -18834,7 +18848,7 @@ function trafficRules() {
   const hwy = Math.abs(ac - nearHwy(ac)) <= HW_W && c.y > HW_Y + .5, line = hwy ? nearHwy(ac) : nearLine(ac), onRoad = hwy || Math.abs(ac - line) <= ROAD_W + .5;
   const prev = ruleLast; ruleLast = {axis, a, line, hwy};
   if (!onRoad || !prev || prev.axis !== axis || prev.line !== line || prev.hwy !== hwy || airportAt(c.x, c.z, 4)) return;
-  const kmh = Math.abs(c.speed) * 3.6, limit = hwy ? 100 : 50;
+  const kmh = Math.abs(c.speed) * 3.6, limit = hwy ? HIGHWAY_SPEED_LIMIT : TOWN_SPEED_LIMIT;
   // a speed camera between where we were and where we are now
   const G = hwy ? 128 : CAM_G, O = hwy ? HW_O : ROAD_O + CAM_OFF, k0 = Math.floor((prev.a - O) / G), k1 = Math.floor((a - O) / G);
   if (k0 !== k1 && kmh > limit + 10) { const over = kmh - limit; fine(over <= 20 ? 40000 : over <= 40 ? 70000 : 100000, `${lang === 'en' ? 'Speeding' : '과속'} ${Math.round(kmh)} km/h (${lang === 'en' ? 'limit' : '제한'} ${limit})`); }
@@ -18844,7 +18858,14 @@ function trafficRules() {
     if (d0 > 5.5 && d1 <= 5.5 && d1 > -3 && Math.abs(c.speed) > 2 && tlState(axis) === 'r') fine(60000, lang === 'en' ? 'Ran a red light' : '신호위반');
   }
 }
-// the speed cameras by the town roads: a pole, an arm over the road, the camera and a 50 sign
+const SPEED_LIMIT_SIGN = new THREE.PlaneGeometry(1.5, 1);
+function speedLimitSign(limit, size) {
+  const mat = cMat('roadLimit' + limit, () => new THREE.MeshBasicMaterial({map: hangulTex(String(limit), '#d01c1c', 192, 128)}));
+  const sign = new THREE.Mesh(SPEED_LIMIT_SIGN, mat);
+  sign.scale.set(size, size, 1);
+  return sign;
+}
+// the speed cameras by the town roads: a pole, an arm over the road, the camera and a limit sign
 const camSigns = new Map();
 let camT = 0;
 function updateSpeedCams(dt) {
@@ -18861,7 +18882,9 @@ function updateSpeedCams(dt) {
       const grp = new THREE.Group(), y0 = roadH(axis, line, a) + 1, grey = cMat('camPole', () => new THREE.MeshLambertMaterial({color: 0x8a9096})), dark = cMat('camBox', () => new THREE.MeshLambertMaterial({color: 0x2a2d33}));
       const b = (m, sx, sy, sz, px, py, pz) => { const o = new THREE.Mesh(boxG, m); o.scale.set(sx, sy, sz); o.position.set(px, py, pz); grp.add(o); };
       b(grey, .2, 5.5, .2, 0, 2.75, 0); b(grey, .15, .15, 3.4, 0, 5.4, -1.7); b(dark, .5, .45, .8, 0, 5.1, -3.3);
-      const s = new THREE.Mesh(new THREE.PlaneGeometry(.9, .9), new THREE.MeshBasicMaterial({map: hangulTex('50', '#d01c1c', 128, 128), side: THREE.DoubleSide})); s.position.set(0, 3.4, 0); s.rotation.y = Math.PI / 2; grp.add(s);
+      for (const dir of [-1, 1]) {
+        const s = speedLimitSign(TOWN_SPEED_LIMIT, .9); s.position.set(dir * .11, 3.4, 0); s.rotation.y = dir * Math.PI / 2; grp.add(s);
+      }
       const t = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .4), new THREE.MeshBasicMaterial({map: hangulTex('과속단속', '#1f4e9c', 256, 80), side: THREE.DoubleSide})); t.position.set(0, 2.6, 0); t.rotation.y = Math.PI / 2; grp.add(t);
       grp.position.set(x + .5, y0, z + .5); grp.rotation.y = axis === 'x' ? 0 : -Math.PI / 2;
       scene.add(grp); camSigns.set(k, grp);
