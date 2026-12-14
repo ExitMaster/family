@@ -8577,6 +8577,16 @@ function signalTurn(c, side, timed = false) {
 }
 $('#bSignalLeft').addEventListener('click', () => driverSignal(-1));
 $('#bSignalRight').addEventListener('click', () => driverSignal(1));
+function steerManually(c, input, dt) {
+  const speed = Math.abs(c.speed);
+  // Limit cornering acceleration at speed while retaining full steering lock for parking.
+  const lateralLimit = c.rig ? 3.4 : 5.4;
+  const lock = Math.min(.55, Math.atan(c.m.wb * lateralLimit / Math.max(1, speed * speed)));
+  const turn = Math.max(-1, Math.min(1, input));
+  const target = lock * (.65 * turn + .35 * turn ** 3);
+  const response = 7 - 2.5 * Math.min(1, speed / 28);
+  c.steer += (target - c.steer) * -Math.expm1(-response * dt);
+}
 function honk() {
   if (hornT > 0) return; hornT = .35;
   tone(420, 420, .32, .16, 'square'); tone(530, 530, .32, .12, 'square');
@@ -8617,8 +8627,7 @@ function driveCar(dt) {
   else c.speed -= Math.sign(c.speed) * Math.min(Math.abs(c.speed), 1.6 * dt);
   c.speed = Math.max(-7, Math.min(c.m.vmax, c.speed));
   carBattery(c, dt);
-  const want = Math.max(-1, Math.min(1, turn)) * (.55 - Math.min(.35, Math.abs(c.speed) / 60)); // less steering at speed
-  c.steer += (want - c.steer) * Math.min(1, 6 * dt);
+  steerManually(c, turn, dt);
   }
   if (c.show > 0) showStep(c, dt);
   const oldYaw = c.yaw, oldBends = c.bends;

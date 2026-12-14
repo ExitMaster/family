@@ -306,6 +306,8 @@ Characters aged 15 or older can visit school whenever they want.
   between the chase camera and the driver's seat, **H** honks, **L** switches the lights on and off, **Shift** gets out. Headlights glow and shine beams and a pool
   of light on the road (much brighter at night) whenever a car is being driven. It hums like an electric car,
   climbs one-block bumps, stops at walls and knocks mobs aside. On a phone the stick drives it.
+  Manual steering turns tightly at parking speeds and makes gentler turns at highway speeds. Small touch-stick
+  movements make fine corrections, and the motorhome steers more gently at speed.
   In multiplayer, friends see your car: the one you're driving moves, steers, spins its wheels and lights its
   brake lights with you in the driver's seat, and your parked cars show up for them too. Friends can **ride with
   you**: they right-click your car (parked or while you drive) to sit in the front passenger seat, or a back
