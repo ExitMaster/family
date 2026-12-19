@@ -366,6 +366,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Villagers</dt><dd>Right click a villager to trade for emeralds (Survival)</dd>
       <dt>Taxi</dt><dd><code>/taxi 강남역</code> (or school, mart, maple xi, X Z): a 택시 drives you there and you pay the meter</dd>
       <dt>Motorhome</dt><dd>Right-click a friend’s motorhome to take one of three passenger seats. When parked, the driver presses <kbd>Ctrl</kbd>+<kbd>S</kbd> or taps Cabin. Walk up to the cooktop, refrigerator, storage, bunks, or tent kit and press <kbd>E</kbd> or tap Use. Right-click the rear hatch from outside to open the trunk.</dd>
+      <dt>Underground parking</dt><dd>Type <code>/tp parking</code> to find a connected Maple Xe car park. Slow down for one wide turn off the street, then go straight down the ramp to the long motorhome bays. Follow the lit passage to the other garage.</dd>
       <dt>Driver assist</dt><dd><kbd>U</kbd> toggles Tesla Autopilot or cruise control in other cars. With cruise control, you steer and braking cancels it. Use <code>/nav X Z</code> for Tesla routes on Korean town roads.</dd>
       <dt>Time trials</dt><dd><code>/race singapore</code> or <code>/race sydney</code>. Drive through the glowing gates and try for gold.</dd>
       <dt>Money</dt><dd><code>/money</code> shows your ₩. <code>/job</code> gives you a delivery, <code>/job taxi</code>, <code>/job bus</code>, <code>/job pilot</code> (at an airport), <code>/job police</code>, <code>/job fire</code>, <code>/job ktx</code> (or srt, itx, arex, subway: drive the train), <code>/buy</code> and <code>/sell</code> at a store, <code>/buy car tesla model y l</code>, <code>/pay NAME 5000</code></dd>
@@ -382,6 +383,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Passenger seats</dt><dd>Press <kbd>V</kbd> to move to an empty seat in a car, motorhome, or helicopter.</dd>
       <dt>Camping</dt><dd><code>/camp pine</code> and <code>/camp gumtree</code> take you to camp and park your motorhome if you’re driving it.</dd>
       <dt>Appliances</dt><dd>Right-click the electric cooktop to cook raw food without coal. Right-click either door of a refrigerator to open it. The refrigerator needs two blocks of height.</dd>
+      <dt>Wooden door</dt><dd>Craft one from six planks and place it on a solid floor with two blocks of space. Right-click either half to open or close it. On touch screens, select Place and tap the door.</dd>
       <dt>Road tunnels</dt><dd><code>/tp hakone tunnel</code> or <code>/tp sydney tunnel</code>.</dd>
       <dt>Helicopter</dt><dd><kbd>Space</kbd>/<kbd>↓</kbd> climb and descend, <kbd>W</kbd>/<kbd>S</kbd> move forward and back, <kbd>←</kbd>/<kbd>→</kbd> turn, <kbd>C</kbd> opens the cockpit view, <kbd>N</kbd> changes the airport waypoint, and <kbd>F</kbd> fires the arcade rifles at monsters. <kbd>Shift</kbd> gets out.</dd>
       <dt>Airplane</dt><dd>Place it, right click to get in. <kbd>W</kbd>/<kbd>S</kbd> speed up and slow down, arrow keys steer (<kbd>↑</kbd> climb, <kbd>↓</kbd> dive, <kbd>←</kbd><kbd>→</kbd> turn), <kbd>C</kbd> changes the view, <kbd>V</kbd> autopilots to the nearest villager's house, <kbd>Shift</kbd> to get out</dd>
@@ -563,7 +565,7 @@ def(ENDFRAME, 'End portal frame', T.ENDFRAME);
 def(EGG, 'Dragon egg', T.EGG);
 def(CHEST, 'Chest', T.CHEST_TOP, T.CHEST_TOP, T.CHEST_SIDE);
 
-const NB = 256, SOLID = new Uint8Array(NB), TRANSP = new Uint8Array(NB), AOS = new Uint8Array(NB);
+const NB = 512, SOLID = new Uint8Array(NB), TRANSP = new Uint8Array(NB), AOS = new Uint8Array(NB);
 for (let i = 1; i < NB; i++) { SOLID[i] = i !== WATERB ? 1 : 0; AOS[i] = (i !== WATERB && i !== GLASS) ? 1 : 0; }
 TRANSP[AIR] = TRANSP[WATERB] = TRANSP[GLASS] = TRANSP[LEAVES] = TRANSP[TORCH] = TRANSP[BED] = TRANSP[PORTAL] = TRANSP[ENDPORTAL] = 1;
 SOLID[TORCH] = AOS[TORCH] = AOS[BED] = SOLID[PORTAL] = AOS[PORTAL] = SOLID[ENDPORTAL] = AOS[ENDPORTAL] = 0;
@@ -962,6 +964,23 @@ const LFLOW = [0, B2.lava_flow1, B2.lava_flow2, B2.lava_flow3], LFALL = B2.lava_
 for (let i = 1; i <= 7; i++) nb('water_flow' + i, 'Flowing water', T.WATER);
 nb('water_fall', 'Flowing water', T.WATER);
 const WFLOW = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i ? B2['water_flow' + i] : 0), WFALL = B2.water_fall, WATER_FLOWS = [...WFLOW.slice(1), WFALL];
+// Keep the door states above the item IDs used by existing saves.
+const WOOD_DOOR = 384, DOOR_PARTS = [];
+{
+  const tiles = [false, true].map(top => tileOf(() => (x, y, rand) => {
+    if (!top && x >= 12 && x <= 13 && y >= 2 && y <= 3) return J([232, 181, 81], rand, 8);
+    const frame = x < 2 || x > 13 || y === 0 || y === 15;
+    const panel = x > 3 && x < 12 && y > 3 && y < 12;
+    return J(frame ? [117, 75, 40] : panel ? [155, 105, 61] : [181, 126, 75], rand, 10);
+  }));
+  for (const acrossZ of [true, false]) for (const open of [false, true]) for (const upper of [false, true]) {
+    const id = WOOD_DOOR + DOOR_PARTS.length;
+    def(id, 'Wooden door', T.PLANKS, T.PLANKS, tiles[+upper]);
+    SOLID[id] = +!open; AOS[id] = 0; TRANSP[id] = 1;
+    DOOR_PARTS.push({upper, open, bounds: acrossZ !== open ? [1, 1, .16] : [.16, 1, 1]});
+  }
+}
+const doorPart = b => DOOR_PARTS[b - WOOD_DOOR];
 // how they look and behave
 const LEAFY = new Uint8Array(NB); LEAFY[LEAVES] = 1;
 for (const id of BGROUP.leaves) TRANSP[id] = LEAFY[id] = 1;
@@ -1212,7 +1231,7 @@ function genData(cx, cz) {
   if (dim === 'b') return genOneBlock(cx, cz);
   if (dim === 'a') return genAsmr(cx, cz);
   if (dim === 'w') return genDream(cx, cz);
-  const d = new Uint8Array(CS * CS * H), ox = cx * CS, oz = cz * CS, W = CS + 4;
+  const d = new Uint16Array(CS * CS * H), ox = cx * CS, oz = cz * CS, W = CS + 4;
   const hg = new Int16Array(W * W);
   for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) hg[x + z * W] = heightAt(ox + x - 2, oz + z - 2);
   for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
@@ -1266,7 +1285,7 @@ function genData(cx, cz) {
     }
     for (let dy = 1; dy <= th; dy++) put(tx, h + dy, tz, tLog, false);
   }
-  buildRoads(cx, cz, d);
+  const finishParking = buildRoads(cx, cz, d);
   const dokdo = dokdoNear(ox + CS / 2, oz + CS / 2, CS / 2);
   if (dokdo) buildDokdo(ox, oz, put);
   const ulleungdo = ulleungdoNear(ox + CS / 2, oz + CS / 2, CS / 2);
@@ -1275,6 +1294,7 @@ function genData(cx, cz) {
   const korea = ox < ATLAS_X && zoneAt(ox + CS / 2, oz + CS / 2) === 'kr';
   if (korea) { buildSeoulAttraction(d, ox, oz, SEOUL_ZOO); buildSeoulAttraction(d, ox, oz, SEOUL_HOTEL); buildSeoulAttraction(d, ox, oz, RV_CAMPS[0], 0); for (const Hp of KOREAN_HOSPITALS) buildSeoulAttraction(d, ox, oz, Hp, 0); }
   if (ox < ATLAS_X && !bcShore(ox + 8, oz + 8, 36) && !localHabitat(ox + 8, oz + 8, 36) && !dokdo && !ulleungdo && !seoulAttractionNear(SEOUL_ZOO, ox + 8, oz + 8, 48) && !seoulAttractionNear(SEOUL_HOTEL, ox + 8, oz + 8, 48) && !seoulAttractionNear(RV_CAMPS[0], ox + 8, oz + 8, 48) && !KOREAN_HOSPITALS.some(Hp => seoulAttractionNear(Hp, ox + 8, oz + 8, 24)) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
+  if (finishParking) finishParking();
   // Riverbanks, plazas and villages can clear blocks above street level. Lay the elevated deck after them.
   if (korea) buildHighways(cx, cz, d, put);
   for (const city of clearedCities) clearCityFromChunk(d, cx, cz, city);
@@ -1331,6 +1351,12 @@ function setBlock(x, y, z, b, publish = true) {
   if (!mp.applying) {
     if (old === FRIDGE && getBlock(x, y + 1, z) === FRIDGE_TOP) setBlock(x, y + 1, z, AIR);
     if (old === FRIDGE_TOP && getBlock(x, y - 1, z) === FRIDGE) setBlock(x, y - 1, z, AIR);
+    const door = doorPart(old);
+    if (door && !doorPart(b)) {
+      const otherY = y + (door.upper ? -1 : 1), other = doorPart(getBlock(x, otherY, z));
+      if (other && other.upper !== door.upper) setBlock(x, otherY, z, AIR);
+    }
+    if (SOLID[old] && !SOLID[b] && doorPart(getBlock(x, y + 1, z))?.upper === false) setBlock(x, y + 1, z, AIR);
     if (SOLID[old] && !SOLID[b] && getBlock(x, y + 1, z) === FIRE) setBlock(x, y + 1, z, AIR);
     if (SOLID[old] && !SOLID[b]) for (const [tx, tz] of attachedWallTorches(x, y, z)) setBlock(tx, y, tz, AIR);
   }
@@ -1360,7 +1386,7 @@ for (const F of FACES) {
   });
 }
 const AOL = [.45, .64, .82, 1];
-const pad = new Uint8Array(PH * PX * PX), tops = new Int16Array(PX * PX);
+const pad = new Uint16Array(PH * PX * PX), tops = new Int16Array(PX * PX);
 // sky light: 1 under open sky, .7 right next to an open column (under eaves and overhangs), else dark
 const litAt = p => {
   const col = (p / PH) | 0, y = p - col * PH - 1;
@@ -1404,6 +1430,7 @@ function buildChunk(c) {
       if (!b) continue;
       if (isTorch(b)) { emitTorch(o, ox + x, y, oz + z, wallTorchSupport(b)); continue; }
       if (isFire(b)) { emitFire(o, ox + x, y, oz + z, b === WILDFIRE); continue; }
+      if (doorPart(b)) { emitWoodDoor(o, pi, ox + x, y, oz + z, b, near); continue; }
       if (b === BED) { emitBed(o, ox + x, y, oz + z, litAt(pi), near.length ? torchLight(near, ox + x + .5, y + 1, oz + z + .5, [0, 1, 0]) : 0); continue; }
       if (b === B2.ev_charger) { emitCharger(o, pi, ox + x, y, oz + z, near); continue; }
       if (SHAPE[b]) { emitShape(o, pi, ox + x, y, oz + z, b, litAt(pi), near.length ? torchLight(near, ox + x + .5, y + .5, oz + z + .5, [0, 1, 0]) : 0); continue; }
@@ -1440,6 +1467,20 @@ function buildChunk(c) {
   c.water = makeMesh(w, matWater);
   if (c.water) c.water.renderOrder = 1;
   c.built = true; c.dirty = false;
+}
+function emitWoodDoor(g, pi, x, y, z, b, near) {
+  const {bounds} = doorPart(b);
+  const [u0, u1, v0, v1] = TUV[BLOCKS[b].t[2]];
+  for (let f = 0; f < FACES.length; f++) {
+    const face = FACES[f], i = g.p.length / 3;
+    const sl = litAt(pi + NOFF[f]), tl = torchLight(near, x + .5, y + .5, z + .5, face.n);
+    for (const [k, [dx, dy, dz]] of face.c.entries()) {
+      g.p.push(x + dx * bounds[0], y + dy, z + dz * bounds[2]);
+      g.c.push(face.shade, face.shade, face.shade); g.l.push(sl, tl);
+      g.u.push(k === 0 || k === 3 ? u0 : u1, k < 2 ? v0 : v1);
+    }
+    g.i.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  }
 }
 // Bake the Supercharger shell and cable into the chunk. The red recess is open from either side.
 const CHARGER_OUTER = [[.24,.05],[.76,.05],[.84,.13],[.84,.86],[.74,.97],[.26,.97],[.16,.86],[.16,.13]];
@@ -1610,11 +1651,21 @@ function collides() {
   const z0 = Math.floor(P.z - HW), z1 = Math.floor(P.z + HW);
   for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
     const b = getBlock(x, y, z);
+    const door = doorPart(b);
+    if (door) {
+      if (doorTouchesPlayer(x, y, z, b, 1)) return true;
+      continue;
+    }
     if (!SOLID[b] || (b === BED && P.y >= y + BEDH - .001)) continue;
     if (SHAPE[b] && P.y >= y + shapeTopAt(b, x, y, z) - .001) continue;
     return true;
   }
   return false;
+}
+function doorTouchesPlayer(x, y, z, b, height = 2) {
+  const [width, , depth] = doorPart(b).bounds;
+  return x + width > P.x - HW && x < P.x + HW && z + depth > P.z - HW && z < P.z + HW &&
+    y + height > P.y && y < P.y + PHGT;
 }
 let canStep = false;
 function moveAxis(a, d) {
@@ -1698,6 +1749,21 @@ function physics(dt) {
 
 /* ---------- targeting ---------- */
 const dirV = new THREE.Vector3();
+function rayHitsDoor(o, d, x, y, z, door, maxD) {
+  let enter = 0, exit = maxD;
+  const min = [x, y, z], origin = [o.x, o.y, o.z], dir = [d.x, d.y, d.z];
+  for (let i = 0; i < 3; i++) {
+    const start = min[i] - origin[i], end = start + door.bounds[i];
+    if (Math.abs(dir[i]) < 1e-9) {
+      if (start > 0 || end < 0) return false;
+      continue;
+    }
+    const a = start / dir[i], b = end / dir[i];
+    enter = Math.max(enter, Math.min(a, b)); exit = Math.min(exit, Math.max(a, b));
+    if (exit < enter) return false;
+  }
+  return true;
+}
 function raycast(o, d, maxD) {
   let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
   const sx = Math.sign(d.x), sy = Math.sign(d.y), sz = Math.sign(d.z);
@@ -1708,7 +1774,9 @@ function raycast(o, d, maxD) {
   let px = x, py = y, pz = z;
   for (let i = 0; i < 64; i++) {
     const b = getBlock(x, y, z);
-    if (b !== AIR && !LIQUID[b] && b !== PORTAL && b !== ENDPORTAL) return {x, y, z, px, py, pz, b};
+    const door = doorPart(b);
+    if (b !== AIR && !LIQUID[b] && b !== PORTAL && b !== ENDPORTAL &&
+        (!door || rayHitsDoor(o, d, x, y, z, door, maxD))) return {x, y, z, px, py, pz, b};
     px = x; py = y; pz = z;
     if (tmx < tmy && tmx < tmz) { if (tmx > maxD) break; x += sx; tmx += tdx; }
     else if (tmy < tmz) { if (tmy > maxD) break; y += sy; tmy += tdy; }
@@ -1723,7 +1791,7 @@ function updateTarget() {
   highlight.visible = !!target && playing;
   if (target) highlight.position.set(target.x + .5, target.y + .5, target.z + .5);
 }
-function act(button) {
+function act(button, repeat = false) {
   noiseAt = performance.now();
   if (rvLiving) {
     if (!dead && (button === 2 || TOUCH)) useRvCabin();
@@ -1769,6 +1837,10 @@ function act(button) {
     if (!m && gv && LAND.includes(gv.kind)) { toast(`That ${gv.kind} lives in a friend's game`); return; }
   }
   if (button === 2 && target?.b === COOKTOP) { openInv(ELECTRIC_COOKTOP); return; }
+  if (button === 2 && doorPart(target?.b)) {
+    if (!repeat) toggleWoodDoor(target);
+    return;
+  }
   if (button === 2 && (target?.b === FRIDGE || target?.b === FRIDGE_TOP)) {
     const {x, y, z, b} = target;
     if (b === FRIDGE || getBlock(x, y - 1, z) === FRIDGE) openChestAtKey(chestKey(x, b === FRIDGE ? y : y - 1, z), 'Refrigerator');
@@ -1804,7 +1876,10 @@ function act(button) {
     if (s && s.id === ENDEYE) { useEye(); return; }
     if (!s || !isBlock(s.id)) return;
     const {px, py, pz} = target;
+    if (doorPart(getBlock(px, py, pz))) return;
     let b = s.id;
+    if (b === WOOD_DOOR) { placeWoodDoor(px, py, pz); return; }
+    if (doorPart(b)) return;
     const height = b === FRIDGE ? 2 : 1;
     if (py < 0 || py + height > H || b === FRIDGE_TOP) return;
     if (b === FRIDGE && getBlock(px, py + 1, pz) !== AIR) { toast('The refrigerator needs two clear blocks.'); return; }
@@ -1825,11 +1900,41 @@ function act(button) {
     }
   } else if (button === 1) {
     if (target.b === BEDROCK) return;
-    const pick = target.b === FRIDGE_TOP ? FRIDGE : isTorch(target.b) ? TORCH : target.b;
+    const pick = target.b === FRIDGE_TOP ? FRIDGE : isTorch(target.b) ? TORCH : doorPart(target.b) ? WOOD_DOOR : target.b;
     const at = inv.slice(0, 9).findIndex(t => t && t.id === pick);
     if (at >= 0) selectSlot(at);
     else if (mode === 'c') { inv[sel] = {id: pick, n: 1}; renderHotbar(); selectSlot(sel); saveDirty = true; }
   }
+}
+function writeWoodDoor(x, y, z, id) {
+  setBlock(x, y, z, id, false);
+  setBlock(x, y + 1, z, id + 1, false);
+  if (mp.on) {
+    const world = here();
+    const key = level => [world, x, level, z].join('_');
+    quiet(mp.fb.update(R('/edits'), {[key(y)]: id, [key(y + 1)]: id + 1}));
+  }
+}
+function placeWoodDoor(x, y, z) {
+  if (y < 1 || y + 1 >= H || !SOLID[getBlock(x, y - 1, z)] ||
+      getBlock(x, y, z) !== AIR || getBlock(x, y + 1, z) !== AIR) {
+    toast('A door needs a solid floor and two clear blocks.');
+    return;
+  }
+  const id = WOOD_DOOR + (Math.abs(Math.sin(P.yaw)) > Math.abs(Math.cos(P.yaw)) ? 4 : 0);
+  if (doorTouchesPlayer(x, y, z, id)) return;
+  writeWoodDoor(x, y, z, id);
+  blockSfx('place', id, x, y, z);
+  if (mode === 's') use1(sel);
+}
+function toggleWoodDoor({x, y, z, b}) {
+  if (doorPart(b).upper) y--;
+  const base = getBlock(x, y, z), door = doorPart(base);
+  if (!door || door.upper || !doorPart(getBlock(x, y + 1, z))?.upper) return;
+  const id = base + (door.open ? -2 : 2);
+  if (doorTouchesPlayer(x, y, z, id)) { toast('Step clear of the door.'); return; }
+  writeWoodDoor(x, y, z, id);
+  noise(.12, 'bandpass', 540, 2, .45, [x + .5, y + 1, z + .5]);
 }
 
 /* ---------- chunk scheduling ---------- */
@@ -2916,7 +3021,8 @@ const SHAPES = [['curve', 'curved slope'], ['pillar', 'round pillar'], ['ball', 
 const SHAPE_MATS = [['stone', 'Stone', STONE], ['quartz', 'Quartz', B2.quartz], ['wood', 'Wooden', PLANKS], ['brick', 'Brick', BRICK], ['sandstone', 'Sandstone', B2.sandstone], ['slate', 'Slate', B2.slate]];
 { let id = 31;
   for (const [mk, mn, m] of SHAPE_MATS) SHAPES.forEach(([sk, sn], s) => { const t = BLOCKS[m].t; def(id, `${mn} ${sn}`, t[0], t[1], t[2]); B2[mk + '_' + sk] = id; SHAPE[id] = s + 1; SHAPE_MAT[id] = m; TRANSP[id] = 1; AOS[id] = 0; id++; }); }
-const PALETTE = [...BLOCKS.keys()].filter(i => BLOCKS[i] && i !== FRIDGE_TOP && i !== WILDFIRE && !IS_FLOW[i] && !wallTorchSupport(i)).concat(Object.keys(ITEMS).map(Number));
+const PALETTE = [...BLOCKS.keys()].filter(i => BLOCKS[i] && i !== FRIDGE_TOP && i !== WILDFIRE && !IS_FLOW[i] &&
+  !wallTorchSupport(i) && (!doorPart(i) || i === WOOD_DOOR)).concat(Object.keys(ITEMS).map(Number));
 function outline(c) {
   const g = c.getContext('2d'), im = g.getImageData(0, 0, 16, 16), d = im.data, a = i => d[i * 4 + 3];
   const add = [];
@@ -2955,8 +3061,12 @@ for (let i = 0; i < TORCH_WALL_DIRS.length; i++) {
   const id = TORCH_WALL_FIRST + i;
   DROP[id] = TORCH; HARD[id] = HARD[TORCH];
 }
+for (let i = WOOD_DOOR; i < WOOD_DOOR + DOOR_PARTS.length; i++) {
+  DROP[i] = WOOD_DOOR; HARD[i] = HARD[PLANKS]; MAT[i] = 'wood';
+}
 const RECIPES = [
   [PLANKS, 4, [[LOG, 1]]],
+  [WOOD_DOOR, 1, [[PLANKS, 6]]],
   [STICK, 4, [[PLANKS, 2]]],
   [WPICK, 1, [[PLANKS, 3], [STICK, 2]]],
   [WSWORD, 1, [[PLANKS, 2], [STICK, 1]]],
@@ -4312,7 +4422,7 @@ PROFS.smith.trades.unshift([FLINT, 1, [[IRONI, 1]]], [OBSIDIAN, 4, [[EMERALD, 1]
 
 // a huge cavern of netherrack between a bedrock floor and ceiling, glowstone hanging from the roof
 function genNether(cx, cz) {
-  const d = new Uint8Array(CS * CS * H), ox = cx * CS, oz = cz * CS;
+  const d = new Uint16Array(CS * CS * H), ox = cx * CS, oz = cz * CS;
   for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const wx = ox + x, wz = oz + z, base = H * (x + CS * z);
     for (let y = 0; y < LOW; y++) {
@@ -4536,7 +4646,7 @@ const freshEnd = () => ({dead: false, hp: DRAGON_HP, cr: Array(8).fill(true)});
 let endState = freshEnd();
 
 function genEnd(cx, cz) {
-  const d = new Uint8Array(CS * CS * H), ox = cx * CS, oz = cz * CS;
+  const d = new Uint16Array(CS * CS * H), ox = cx * CS, oz = cz * CS;
   for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const wx = ox + x, wz = oz + z, base = H * (x + CS * z), r = Math.hypot(wx + .5, wz + .5);
     const R = 50 + (vnoise(wx / 14, wz / 14, 1500) - .5) * 16;
@@ -4772,7 +4882,7 @@ let obN = 0;
 const obPhase = n => { const k = n % OB_CYCLE; let ph = OB_PHASES[0]; for (const p of OB_PHASES) if (k >= p.at) ph = p; return ph; };
 const pickW = list => { let r = Math.random() * list.reduce((a, b) => a + b[1], 0); for (const [v, w] of list) if ((r -= w) < 0) return v; return list[0][0]; };
 function genOneBlock(cx, cz) {
-  const d = new Uint8Array(CS * CS * H);
+  const d = new Uint16Array(CS * CS * H);
   if (!cx && !cz) d[idxOf(0, OB_Y, 0)] = GRASS;
   const e = edits.get(ck(cx, cz));
   if (e) for (const [i, b] of e) d[i] = b;
@@ -7234,7 +7344,7 @@ const dreamPortals = new Map(); // `${place}_${x}_${y}_${z}` -> block put inside
 const dreamKey = (x, y, z) => `${here()}_${x}_${y}_${z}`;
 const NO_DREAM = new Set([PORTAL, ENDPORTAL, TORCH, BED]);
 function genDream(cx, cz) {
-  const d = new Uint8Array(CS * CS * H), ox = cx * CS, oz = cz * CS, m = dreamMat, under = LIGHT[m] ? STONE : m;
+  const d = new Uint16Array(CS * CS * H), ox = cx * CS, oz = cz * CS, m = dreamMat, under = LIGHT[m] ? STONE : m;
   for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const wx = ox + x, wz = oz + z, h = Math.min(LOW - 12, heightAt(wx, wz)), base = H * (x + CS * z);
     d[base] = BEDROCK;
@@ -7652,7 +7762,7 @@ function asmrStair(x, z) { // where a stair cell sits on its lap (0..1), or -1 i
   return sPos / (8 * c);
 }
 function genAsmr(cx, cz) {
-  const d = new Uint8Array(CS * CS * H), ox = cx * CS, oz = cz * CS;
+  const d = new Uint16Array(CS * CS * H), ox = cx * CS, oz = cz * CS;
   const floor = [B2.pink_wool, B2.lightblue_wool, B2.yellow_wool, B2.lime_wool];
   for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
     const wx = ox + x, wz = oz + z, base = H * (x + CS * z);
@@ -10579,13 +10689,19 @@ function buildRoads(cx, cz, d) {
     }
   }
   // garages whose footprint reaches into this chunk
+  const parkingLots = [];
   for (const axis of ['x', 'z']) {
     const lo = axis === 'x' ? oz : ox, alo = axis === 'x' ? ox : oz;
     for (let line = nearLine(lo) - ROAD_G; line <= lo + CS + ROAD_G; line += ROAD_G) {
-      if (line + 15 < lo || line - 15 >= lo + CS) continue;
+      if (line + PARK_DEPTH < lo || line - PARK_DEPTH >= lo + CS) continue;
       for (let j = Math.floor((alo - 30) / GSLOT); j <= Math.floor((alo + CS + 30) / GSLOT); j++) {
         const g = garageSpec(axis, line, j);
         if (!g) continue;
+        const parkingSide = g.kind === 'apt' ? linkedParkingSide(g) : 0;
+        if (line + 15 < lo || line - 15 >= lo + CS) {
+          const far = line + g.s * PARK_DEPTH;
+          if (!parkingSide || Math.max(line, far) < lo || Math.min(line, far) >= lo + CS) continue;
+        }
         const F = g.F;
         if (g.kind === 'gas') { buildGas(g, inC, lay, set, at, fillUnder); continue; }
         if (g.kind === 'house') { if (isHanok(g)) buildHanok(g, inC, lay, set, at, fillUnder); else buildHouse(g, inC, lay, set, at, fillUnder); continue; }
@@ -10593,7 +10709,11 @@ function buildRoads(cx, cz, d) {
         if (g.kind === 'school') { buildSchool(g, inC, lay, set, at, fillUnder); continue; }
         if (g.kind === 'store') { buildStore(g, inC, lay, set, at, fillUnder); continue; }
         if (g.kind === 'park') { buildPark(g, inC, lay, set, at, fillUnder); continue; }
-        if (g.kind === 'apt') { buildApt(g, inC, lay, set, at, fillUnder); continue; }
+        if (g.kind === 'apt') {
+          buildApt(g, parkingSide, inC, set, fillUnder);
+          if (parkingSide) parkingLots.push([g, parkingSide]);
+          continue;
+        }
         if (g.kind === 'construction') { buildConstructionSite(g, inC, set, fillUnder); continue; }
         buildGarageAt(g, inC, lay, set, at, fillUnder);
       }
@@ -10603,6 +10723,10 @@ function buildRoads(cx, cz, d) {
   buildKTX(cx, cz, inC, set, fillUnder);
   buildLandmarks(cx, cz, inC, set, fillUnder);
   buildRivers(cx, cz, inC, set, at, fillUnder);
+  // Finish the driveway after scenery that could put blocks on it.
+  if (parkingLots.length) return () => {
+    for (const [g, side] of parkingLots) buildLinkedParking(g, side, inC, set, fillUnder);
+  };
 }
 function buildGarageAt(g, inC, lay, set, at, fillUnder) {
   const F = g.F;
@@ -11495,7 +11619,64 @@ const readsLeft = g => { const ox = g.axis === 'x' ? 0 : g.s, oz = g.axis === 'x
 // homes on every floor, an elevator that stops at each one, and an underground car park with a ramp down from
 // the road, lights and EV chargers.
 function aptFloors(F) { return Math.min(67, Math.floor((H - 4 - F) / 4)); }
-function buildApt(g, inC, lay, set, at, fillUnder) {
+const PARK_DEPTH = 58;
+// Reserve the centre of the town block for just one street orientation. This keeps
+// the extended garages clear of perpendicular driveways and of each other.
+function linkedParkingSide(g) {
+  const edge = nearLine(g.along);
+  if (g.F !== ROAD_Y || Math.abs(g.along - edge) < 48) return 0;
+  const [x, z] = gCell(g, 0, 32);
+  const bx = Math.floor((x - ROAD_O) / ROAD_G), bz = Math.floor((z - ROAD_O) / ROAD_G);
+  if ((hash2(bx, bz, 796) < .5 ? 'x' : 'z') !== g.axis) return 0;
+  const side = Math.sign(g.along - edge);
+  const [ax, az] = gCell(g, -12 * side, -5), [ex, ez] = gCell(g, 30 * side, PARK_DEPTH);
+  if (riverInRect(Math.min(ax, ex), Math.min(az, ez), Math.max(ax, ex), Math.max(az, ez))) return 0;
+  for (const off of [4, 25, PARK_DEPTH]) for (const u of [-12, 5, 26]) {
+    const [px, pz] = gCell(g, side * u, off);
+    if (zoneAt(px, pz) !== 'kr' || heightAt(px, pz) <= WATER + 1 || airportAt(px, pz, 12) ||
+        onHighway(px, pz, 16) || landmarkAt(px, pz, 20)) return 0;
+  }
+  return side;
+}
+function buildLinkedParking(g, side, inC, set, fillUnder) {
+  const F = g.F, floor = F - 5;
+  for (let u = -12; u <= 30; u++) for (let off = -5; off <= PARK_DEPTH; off++) {
+    if (off < 4 && (off >= -ROAD_W || u < 4)) continue; // keep both road lanes and their markings
+    const [x, z] = gCell(g, u * side, off);
+    if (!inC(x, z)) continue;
+    const tower = Math.abs(u) <= 10 && off >= 8 && off <= 18;
+    const apron = off < 8 && u >= (off < 4 ? 4 : 6);
+    const ramp = u >= 11 && u <= 26 && off >= 8 && off < 45;
+    const room = (Math.abs(u) <= 10 && off >= 8) || off >= 36;
+    if (apron || ramp) {
+      const y0 = F - Math.max(0, Math.min(5, Math.floor((off - 15) / 4)));
+      const wall = u === 26 && off >= 12;
+      const clearTop = Math.max(F + 6, heightAt(x, z) + 7);
+      set(x, y0, z, off % 4 === 0 && u === 17 ? B2.road_yellow : B2.asphalt);
+      for (let y = y0 + 1; y <= clearTop; y++) {
+        const portal = off === 12 && (y === F + 5 || wall && y <= F + 5);
+        set(x, y, z, portal || wall && y <= F + 1 ? (off % 6 === 0 && y === F ? B2.lamp : B2.smooth_stone) : AIR);
+      }
+      fillUnder(x, y0, z, 4);
+      continue;
+    }
+    if (!room || u > 26) continue;
+    // The wide opening at the end of the ramp leads into the oversized bays.
+    // The opening through the divider connects those bays to the elevator garage.
+    const wall = off === PARK_DEPTH || (off === 36 && Math.abs(u) > 6) ||
+      (off < 36 ? Math.abs(u) === 10 || off === 8 : u === -12 || u === 26);
+    const elevator = u === 0 && off === 16;
+    const stripe = off < 27 ? off >= 21 && u % 4 === 0 : off >= 45 && off % 4 === 1 && u >= -9 && u <= 9;
+    const guide = u === 0 && off >= 28 && off <= 44 && off % 4 < 2;
+    const lamp = off % 4 === 0 && u % 6 === 0 && !wall && !elevator;
+    set(x, floor, z, elevator ? B2.elevator : stripe && !wall ? B2.road_white : guide ? B2.road_yellow : B2.asphalt);
+    for (let y = floor + 1; y < F; y++) set(x, y, z, wall ? B2.smooth_stone : AIR);
+    if (!tower || lamp) set(x, F, z, lamp ? B2.lamp : B2.smooth_stone);
+    fillUnder(x, floor, z, 4);
+    if (u === -9 && off % 4 === 1 && (off >= 21 && off <= 25 || off >= 45)) set(x, floor + 1, z, B2.ev_charger);
+  }
+}
+function buildApt(g, parkingSide, inC, set, fillUnder) {
   const F = g.F, N = aptFloors(F), X0 = 10, O0 = 8, O1 = 18, PF = F - 5, top = F + 4 * N;
   const put = (du, off, y, b) => { const [x, z] = gCell(g, du, off); if (inC(x, z)) set(x, y, z, b); };
   for (let du = -14; du <= 14; du++) for (let off = 4; off <= 20; off++) {
@@ -11504,7 +11685,7 @@ function buildApt(g, inC, lay, set, at, fillUnder) {
     for (let y = F + 1; y <= Math.min(H - 1, top + 3); y++) set(x, y, z, AIR);
     // the car park underneath, reached by a long ramp down beside the tower (one block down every two along)
     const inB = Math.abs(du) <= X0 && off >= O0 && off <= O1, ramp = du >= 11 && du <= 13 && off >= 4 && off <= 12, ext = du >= 11 && du <= 14 && off >= 13 && off <= O1;
-    if (inB || ext) {
+    if (!parkingSide && (inB || ext)) {
       const pedge = (inB && (du === -X0 || off === O1 || off === O0 || (du === X0 && off < 13))) || (ext && (du === 14 || off === O1));
       for (let y = PF; y <= F - 1; y++) set(x, y, z, pedge || y === PF ? (y === PF ? B2.asphalt : B2.smooth_stone) : AIR);
       if (ext) { set(x, F, z, GRASS); fillUnder(x, PF, z, 3); continue; } // grass on the roof over the bottom of the ramp
@@ -11512,7 +11693,7 @@ function buildApt(g, inC, lay, set, at, fillUnder) {
       if (inB && !pedge && off >= 16 && du % 3 === 0 && Math.abs(du) < X0) set(x, PF, z, B2.road_white); // parking lines
       fillUnder(x, PF, z, 3);
     }
-    if (ramp) {
+    if (!parkingSide && ramp) {
       const fl = F - Math.min(5, Math.floor((off - 3) / 2));
       set(x, fl, z, B2.asphalt); for (let y = fl + 1; y <= F + 3; y++) set(x, y, z, AIR); for (let y = PF; y < fl; y++) set(x, y, z, B2.smooth_stone); fillUnder(x, PF, z, 3);
       continue;
@@ -11536,10 +11717,11 @@ function buildApt(g, inC, lay, set, at, fillUnder) {
   const rl = readsLeft(g);
   put(-2 * rl, O0, top + 2, B2.apt_sign_a); put(-1 * rl, O0, top + 2, B2.apt_sign_b); put(1 * rl, O0, top + 2, B2.apt_sign_c); put(3 * rl, O0, top + 2, B2.apt_sign_d); // MAPLE XE APT
   // the elevator: a panel in the car park and on every floor
-  put(0, 16, PF, B2.elevator); for (let k = 0; k < N; k++) put(0, 16, F + 4 * k, B2.elevator);
+  if (!parkingSide) put(0, 16, PF, B2.elevator);
+  for (let k = 0; k < N; k++) put(0, 16, F + 4 * k, B2.elevator);
   // lights, chargers in the car park, and a little home on each floor
   for (const du of [-6, 0, 6]) for (const off of [11, 15]) put(du, off, F, B2.lamp);
-  for (const du of [-9, -6, -3, 3, 6, 9]) put(du, 17, PF + 1, B2.ev_charger);
+  if (!parkingSide) for (const du of [-9, -6, -3, 3, 6, 9]) put(du, 17, PF + 1, B2.ev_charger);
   for (let k = 0; k < N; k++) {
     const y = F + 4 * k;
     if (k > 0) { put(-8, 16, y + 1, BED); put(-7, 16, y + 1, CHEST); put(7, 16, y + 1, BED); put(4, 11, y + 1, B2.red_wool); put(5, 11, y + 1, B2.red_wool); put(-4, 11, y + 1, B2.crafting_table); put(-5, 11, y + 1, B2.furnace); }
@@ -12695,6 +12877,12 @@ function makeTownSigns(g, j) {
     const N = aptFloors(F), top = F + 4 * N;
     addSign(grp, g, 0, 8, top + 4, 12, 2, hangulTex('메이플자이', '#5a2d1a'));
     addSign(grp, g, 0, 8, F + 4 * Math.floor(N / 2) + 2.5, 4.5, 1.6, hangulTex(lang === 'en' ? `Bldg ${101 + Math.floor(hash2(j, g.line, 793) * 20)}` : `${101 + Math.floor(hash2(j, g.line, 793) * 20)}동`, '#5a2d1a', 256, 96));
+    const side = linkedParkingSide(g);
+    if (side) {
+      const blue = '#204e91';
+      addSign(grp, g, side * 17, 12, F + 4.5, 8, 1.4, hangulTex(lang === 'en' ? 'P · B1 PARKING' : 'P · 지하주차장', blue));
+      addSign(grp, g, side * 16, PARK_DEPTH, F - 2, 10, 1.3, hangulTex(lang === 'en' ? 'B1 · MOTORHOME' : 'B1 · 캠핑카', blue));
+    }
   } else if (g.kind === 'park') addSign(grp, g, 3, 4, F + 1.6, 3.2, .9, hangulTex('근린공원', '#2f7a3a'), true);
   else if (g.kind === 'house' && isHanok(g)) addSign(grp, g, 2, 6, F + 3.4, 1.6, .5, hangulTex('한옥', '#3a2a1a', 256, 80));
   else return null;
@@ -13187,7 +13375,7 @@ function tpStation(b) {
   return lang === 'en' ? `Whoosh! ${nm} station (${subLabel(b.axis, b.line, b.S)})` : `${nm}에 왔어요! (${subLabel(b.axis, b.line, b.S)})`;
 }
 // the nearest Maple Xi (메이플자이) apartment
-function tpMaple() {
+function tpMaple(parking = false) {
   if (dim !== 'o') return 'Maple Xi is in the big world';
   let best = null;
   for (const axis of ['x', 'z']) {
@@ -13195,18 +13383,22 @@ function tpMaple() {
     for (let line = nearLine(across - 1024); line <= across + 1024; line += ROAD_G) for (let j = Math.floor((along - 1024) / GSLOT); j <= Math.floor((along + 1024) / GSLOT); j++) {
       const g = garageSpec(axis, line, j);
       if (!g || g.kind !== 'apt') continue;
-      const [x, z] = gCell(g, 0, 4), d = Math.abs(x - P.x) + Math.abs(z - P.z);
+      const side = parking ? linkedParkingSide(g) : 0;
+      if (parking && !side) continue;
+      const [x, z] = gCell(g, 17 * side, 4), d = Math.abs(x - P.x) + Math.abs(z - P.z);
       if (d > 8 && (!best || d < best.d)) best = {g, x, z, d, j};
     }
   }
-  if (!best) return "There's no Maple Xi near here";
+  if (!best) return parking ? "There's no linked car park near here. Try from a Korean town road." : "There's no Maple Xi near here";
   goTo(best.x, best.g.F + 1, best.z); P.fly = false;
+  if (parking) return 'B1 parking: enter slowly, then follow the ramp down to the motorhome bays.';
   const dong = 101 + Math.floor(hash2(best.j, best.g.line, 793) * 20);
   return lang === 'en' ? `Welcome to MAPLE XE, building ${dong}!` : `메이플자이 ${dong}동에 왔어요!`;
 }
 CMDS.tpCars = CMDS.tp;
 CMDS.tp = arg => {
   const a = (arg || '').trim();
+  if (/^(parking|underground parking)$/i.test(a)) return tpMaple(true);
   if (/^(maple\s*(xi|xe|자이)(\s*apt)?|메이플\s*자이|아파트|apt|apartment)$/i.test(a)) return tpMaple();
   if (a && dim === 'o' && !/^[-\d.,\s~^]+$/.test(a)) { const b = findStation(a); if (b) return tpStation(b); }
   return CMDS.tpCars(arg);
@@ -19482,7 +19674,7 @@ function loop(now) {
       const d0 = dim; if (dim === 'o' && (P.x >= ATLAS_X || zoneAt(P.x, P.z) !== 'kr')) dim = 'abroad';
       try { updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateLandmarkSigns(dt); updateRiverSigns(dt); updateCruise(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); updateTraffic(dt); updatePeds(dt); } finally { dim = d0; }
     }
-    if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b); held.t = .22; } }
+    if (held && locked) { held.t -= dt; if (held.t <= 0) { act(held.b, true); held.t = .22; } }
     deliverTrafficThroughPortals(dt); updateRace(dt); updateFireEffects(dt);
     updateMobs(dt); updatePets(dt); updateClones(dt); secretLife(dt); updateTNT(dt); updatePlanes(dt); updateCars(dt); updateEnd(dt); updateArrows(dt); updateBow(dt); mpTick(dt);
     if (dim === 'b' && frame % 30 === 0 && getBlock(0, OB_Y, 0) === AIR) nextOneBlock();
