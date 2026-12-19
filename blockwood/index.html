@@ -924,6 +924,16 @@ const magmaTile = tileOf(() => (x, y, r) => {
 });
 def(MAGMA_BLOCK, 'Magma block', magmaTile);
 LIGHT[MAGMA_BLOCK] = 1;
+const TORCH_WALL_DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+const TORCH_WALL_FIRST = bNext;
+for (let i = 0; i < TORCH_WALL_DIRS.length; i++) {
+  const id = bNext++;
+  def(id, 'Torch', T.TORCH);
+  SOLID[id] = AOS[id] = 0;
+  TRANSP[id] = LIGHT[id] = 1;
+}
+const wallTorchSupport = b => TORCH_WALL_DIRS[b - TORCH_WALL_FIRST];
+const isTorch = b => b === TORCH || !!wallTorchSupport(b);
 
 
 const WAKPPU = [B2.wakppu_pink, B2.wakppu_mint, B2.wakppu_purple], ASMR_BLOCKS = [B2.butter_squishy, B2.asmr_keyboard, ...WAKPPU];
@@ -1322,6 +1332,7 @@ function setBlock(x, y, z, b, publish = true) {
     if (old === FRIDGE && getBlock(x, y + 1, z) === FRIDGE_TOP) setBlock(x, y + 1, z, AIR);
     if (old === FRIDGE_TOP && getBlock(x, y - 1, z) === FRIDGE) setBlock(x, y - 1, z, AIR);
     if (SOLID[old] && !SOLID[b] && getBlock(x, y + 1, z) === FIRE) setBlock(x, y + 1, z, AIR);
+    if (SOLID[old] && !SOLID[b]) for (const [tx, tz] of attachedWallTorches(x, y, z)) setBlock(tx, y, tz, AIR);
   }
   lavaPoke(x, y, z, old, b);
   if (dim === 'b' && b === AIR && x === 0 && y === OB_Y && z === 0 && !mp.applying) nextOneBlock();
@@ -1391,7 +1402,7 @@ function buildChunk(c) {
     for (let y = 0; y < H; y++) {
       const pi = col + y, b = pad[pi];
       if (!b) continue;
-      if (b === TORCH) { emitTorch(o, ox + x, y, oz + z); continue; }
+      if (isTorch(b)) { emitTorch(o, ox + x, y, oz + z, wallTorchSupport(b)); continue; }
       if (isFire(b)) { emitFire(o, ox + x, y, oz + z, b === WILDFIRE); continue; }
       if (b === BED) { emitBed(o, ox + x, y, oz + z, litAt(pi), near.length ? torchLight(near, ox + x + .5, y + 1, oz + z + .5, [0, 1, 0]) : 0); continue; }
       if (b === B2.ev_charger) { emitCharger(o, pi, ox + x, y, oz + z, near); continue; }
@@ -1730,7 +1741,7 @@ function act(button) {
     const car = carHit(Math.min(5, far));
     if (car) { if (button === 2) enterCar(car); else pickCar(car); return; }
     const ped = pedHit(Math.min(5, far));
-    if (ped) { if (button === 2) greetPed(ped); else { ped.hop = .01; toast('Ouch! Hey!', 1200); } return; }
+    if (ped) { if (button === 2) greetPed(ped); else hurtPed(ped, mode === 'c' ? 5 : damageOf()); return; }
     const tcar = carHit(Math.min(5, far), traffic.map(t => t.c));
     if (tcar) { if (button === 2) rideTraffic(traffic.find(t => t.c === tcar)); else toast('Right-click a car on the road to hop in and ride along'); return; }
     const fcar = mp.on && carHit(Math.min(5, far), friendCarList());
@@ -1792,12 +1803,19 @@ function act(button) {
     if (s && s.id === FLINT) { useFlint(); return; }
     if (s && s.id === ENDEYE) { useEye(); return; }
     if (!s || !isBlock(s.id)) return;
-    const {px, py, pz} = target, b = s.id;
+    const {px, py, pz} = target;
+    let b = s.id;
     const height = b === FRIDGE ? 2 : 1;
     if (py < 0 || py + height > H || b === FRIDGE_TOP) return;
     if (b === FRIDGE && getBlock(px, py + 1, pz) !== AIR) { toast('The refrigerator needs two clear blocks.'); return; }
     if (SOLID[b] && px + 1 > P.x - HW && px < P.x + HW && pz + 1 > P.z - HW && pz < P.z + HW && py + height > P.y && py < P.y + PHGT) return;
-    if (b === TORCH && !SOLID[getBlock(px, py - 1, pz)]) { toast('Torches need a block under them'); return; }
+    if (b === TORCH) {
+      if (target.y === py && SOLID[target.b]) {
+        const orientation = TORCH_WALL_DIRS.findIndex(([dx, dz]) => px + dx === target.x && pz + dz === target.z);
+        if (orientation >= 0) b = TORCH_WALL_FIRST + orientation;
+      }
+      if (b === TORCH && !SOLID[getBlock(px, py - 1, pz)]) { toast('Place the torch on a floor or wall'); return; }
+    }
     if (b === FIRE) { if (placeFire(px, py, pz) && mode === 's') use1(sel); return; }
     if (setBlock(px, py, pz, b)) {
       if (b === FRIDGE) setBlock(px, py + 1, pz, FRIDGE_TOP);
@@ -1807,7 +1825,7 @@ function act(button) {
     }
   } else if (button === 1) {
     if (target.b === BEDROCK) return;
-    const pick = target.b === FRIDGE_TOP ? FRIDGE : target.b;
+    const pick = target.b === FRIDGE_TOP ? FRIDGE : isTorch(target.b) ? TORCH : target.b;
     const at = inv.slice(0, 9).findIndex(t => t && t.id === pick);
     if (at >= 0) selectSlot(at);
     else if (mode === 'c') { inv[sel] = {id: pick, n: 1}; renderHotbar(); selectSlot(sel); saveDirty = true; }
@@ -1842,6 +1860,8 @@ function unloadFar() {
 function resetWorld() {
   lavaQ.clear(); waterQ.clear();
   fireAges.clear();
+  for (const block of floatingBlocks) scene.remove(block.mesh);
+  floatingBlocks.length = 0;
   villageCache.clear();
   for (const c of chunks.values()) disposeMeshes(c);
   chunks.clear(); urgent.clear();
@@ -2896,7 +2916,7 @@ const SHAPES = [['curve', 'curved slope'], ['pillar', 'round pillar'], ['ball', 
 const SHAPE_MATS = [['stone', 'Stone', STONE], ['quartz', 'Quartz', B2.quartz], ['wood', 'Wooden', PLANKS], ['brick', 'Brick', BRICK], ['sandstone', 'Sandstone', B2.sandstone], ['slate', 'Slate', B2.slate]];
 { let id = 31;
   for (const [mk, mn, m] of SHAPE_MATS) SHAPES.forEach(([sk, sn], s) => { const t = BLOCKS[m].t; def(id, `${mn} ${sn}`, t[0], t[1], t[2]); B2[mk + '_' + sk] = id; SHAPE[id] = s + 1; SHAPE_MAT[id] = m; TRANSP[id] = 1; AOS[id] = 0; id++; }); }
-const PALETTE = [...BLOCKS.keys()].filter(i => BLOCKS[i] && i !== FRIDGE_TOP && i !== WILDFIRE && !IS_FLOW[i]).concat(Object.keys(ITEMS).map(Number));
+const PALETTE = [...BLOCKS.keys()].filter(i => BLOCKS[i] && i !== FRIDGE_TOP && i !== WILDFIRE && !IS_FLOW[i] && !wallTorchSupport(i)).concat(Object.keys(ITEMS).map(Number));
 function outline(c) {
   const g = c.getContext('2d'), im = g.getImageData(0, 0, 16, 16), d = im.data, a = i => d[i * 4 + 3];
   const add = [];
@@ -2931,6 +2951,10 @@ DROP[FIRE] = DROP[WILDFIRE] = 0;
 HARD[MAGMA_BLOCK] = 2.4; NEED[MAGMA_BLOCK] = 1; MAT[MAGMA_BLOCK] = 'rock';
 DROP[GRASS] = DIRT; DROP[STONE] = COBBLE; DROP[COAL] = COALI; DROP[IRON] = RAWIRON; DROP[GLASS] = DROP[BEDROCK] = DROP[WATERB] = 0;
 const dropOf = b => b === LEAVES ? (Math.random() < .1 ? APPLE : 0) : DROP[b] !== undefined ? DROP[b] : b;
+for (let i = 0; i < TORCH_WALL_DIRS.length; i++) {
+  const id = TORCH_WALL_FIRST + i;
+  DROP[id] = TORCH; HARD[id] = HARD[TORCH];
+}
 const RECIPES = [
   [PLANKS, 4, [[LOG, 1]]],
   [STICK, 4, [[PLANKS, 2]]],
@@ -3227,16 +3251,57 @@ function breakTime(b) {
 }
 function breakBlock(x, y, z) {
   const b = getBlock(x, y, z);
+  const torchDrops = mode === 's' && SOLID[b] ? attachedWallTorches(x, y, z).length : 0;
   if (!setBlock(x, y, z, AIR)) return;
   burst(x, y, z, b); blockSfx('break', b, x, y, z);
+  if (SOLID[b] && !reduceMotion) floatBrokenBlock(x, y, z, b);
   if (mode === 's') {
     exhaust(.005);
     const t = toolOf(), tier = t && t.pick ? t.pick : 0;
     if (tier >= NEED[b]) { const d = dropOf(b); if (d) give(d, 1); }
     else toast('You need a better pickaxe for ' + nameOf(b).toLowerCase());
+    if (torchDrops) give(TORCH, torchDrops);
   }
   if (y === 0) toast('A hole in the bottom of the world… jump in!', 3000);
   if (getBlock(x, y + 1, z) === TORCH) breakBlock(x, y + 1, z);
+}
+function attachedWallTorches(x, y, z) {
+  const positions = [];
+  for (const [i, [dx, dz]] of TORCH_WALL_DIRS.entries()) {
+    if (getBlock(x - dx, y, z - dz) === TORCH_WALL_FIRST + i) positions.push([x - dx, z - dz]);
+  }
+  return positions;
+}
+const floatingBlocks = [], floatingMaterials = new Map();
+function floatBrokenBlock(x, y, z, b) {
+  if (floatingBlocks.length >= 32) scene.remove(floatingBlocks.shift().mesh);
+  const material = tile => {
+    if (!floatingMaterials.has(tile)) {
+      const map = new THREE.CanvasTexture(tileCanvas(tile));
+      map.magFilter = map.minFilter = THREE.NearestFilter;
+      floatingMaterials.set(tile, new THREE.MeshBasicMaterial({map, alphaTest: .5}));
+    }
+    return floatingMaterials.get(tile);
+  };
+  const [top, bottom, side] = BLOCKS[b].t;
+  const mesh = new THREE.Mesh(boxG, [side, side, top, bottom, side, side].map(material));
+  mesh.position.set(x + .5, y + .28, z + .5);
+  mesh.scale.setScalar(.33);
+  scene.add(mesh);
+  floatingBlocks.push({mesh, y: y + .28, age: 0, dimension: here()});
+}
+function updateFloatingBlocks(dt) {
+  for (let i = floatingBlocks.length - 1; i >= 0; i--) {
+    const block = floatingBlocks[i];
+    block.age += dt;
+    if (block.age >= .9 || block.dimension !== here()) {
+      scene.remove(block.mesh); floatingBlocks.splice(i, 1);
+      continue;
+    }
+    block.mesh.rotation.set(.22, block.age * 5, .15);
+    block.mesh.position.y = block.y + Math.sin(block.age * Math.PI) * .42;
+    block.mesh.scale.setScalar(.33 * Math.min(1, (.9 - block.age) / .22));
+  }
 }
 function updateMining(dt) {
   if (!mine.on || mode !== 's' || dead || !target || target.b === TNT) { crack.visible = false; mine.p = 0; return; }
@@ -3404,7 +3469,7 @@ function igniteFromMagma(x, y, z) {
   }
   return false;
 }
-function emitTorch(g, x, y, z) {
+function emitTorch(g, x, y, z, support) {
   const uv = TUV[T.TORCH], du = uv[1] - uv[0], dv = uv[3] - uv[2];
   const side = [uv[0] + du * 7 / 16, uv[0] + du * 9 / 16, uv[2], uv[2] + dv * 10 / 16];
   const top = [side[0], side[1], uv[2] + dv * 8 / 16, side[3]];
@@ -3414,7 +3479,9 @@ function emitTorch(g, x, y, z) {
     const F = FACES[f], U = f === 2 ? top : side, vi = g.p.length / 3;
     for (let k = 0; k < 4; k++) {
       const cv = F.c[k];
-      g.p.push(x + (cv[0] ? b : a), y + (cv[1] ? h : 0), z + (cv[2] ? b : a));
+      const upright = cv[1] ? h : 0, toward = support ? .43 - upright * .47 : 0;
+      g.p.push(x + (cv[0] ? b : a) + (support?.[0] ?? 0) * toward,
+        y + upright + (support ? .22 : 0), z + (cv[2] ? b : a) + (support?.[1] ?? 0) * toward);
       g.c.push(1, 1, 1); g.l.push(1, 1);
       g.u.push(k === 0 || k === 3 ? U[0] : U[1], k < 2 ? U[2] : U[3]);
     }
@@ -7466,7 +7533,7 @@ const LAVA_F = {is: IS_LAVA, src: LAVA, fall: LFALL, flow: LFLOW, max: 3, q: lav
 const WATER_F = {is: IS_WATER, src: WATERB, fall: WFALL, flow: WFLOW, max: 7, q: waterQ, t: 0, rate: () => .25, infinite: true};
 function fluidCell(F, x, y, z) {
   const b = getBlock(x, y, z);
-  const pass = c => c === AIR || c === TORCH || isFire(c) || (IS_FLOW[c] && F.is[c]) === 1;
+  const pass = c => c === AIR || isTorch(c) || isFire(c) || (IS_FLOW[c] && F.is[c]) === 1;
   if (!pass(b)) return;
   const below = getBlock(x, y - 1, z);
   let want = AIR;
@@ -7485,7 +7552,7 @@ function fluidCell(F, x, y, z) {
     if (F.infinite && srcs >= 2 && (SOLID[below] || below === F.src)) want = F.src;
     else if (lv > 0) want = F.flow[lv];
   }
-  if ((b === TORCH || isFire(b)) && want === AIR) return;
+  if ((isTorch(b) || isFire(b)) && want === AIR) return;
   if (want !== AIR) {
     if (F === LAVA_F) {
       if (N6.some(([dx, dy, dz]) => IS_WATER[getBlock(x + dx, y + dy, z + dz)])) { want = IS_WATER[below] ? STONE : COBBLE; sizzleNear(x, y, z); }
@@ -8580,13 +8647,9 @@ $('#bSignalLeft').addEventListener('click', () => driverSignal(-1));
 $('#bSignalRight').addEventListener('click', () => driverSignal(1));
 function steerManually(c, input, dt) {
   const speed = Math.abs(c.speed);
-  // Limit cornering acceleration at speed while retaining full steering lock for parking.
-  const lateralLimit = c.rig ? 3.4 : 5.4;
-  const lock = Math.min(.55, Math.atan(c.m.wb * lateralLimit / Math.max(1, speed * speed)));
-  const turn = Math.max(-1, Math.min(1, input));
-  const target = lock * (.65 * turn + .35 * turn ** 3);
-  const response = 7 - 2.5 * Math.min(1, speed / 28);
-  c.steer += (target - c.steer) * -Math.expm1(-response * dt);
+  const boostScale = speed > c.m.roadSpeed ? (c.m.roadSpeed / speed) ** 2 : 1;
+  const target = Math.max(-1, Math.min(1, input)) * (.55 - Math.min(.35, speed / 60)) * boostScale;
+  c.steer += (target - c.steer) * Math.min(1, 6 * dt);
 }
 function honk() {
   if (hornT > 0) return; hornT = .35;
@@ -8680,6 +8743,12 @@ function bumpCarMobs(c, byPlayer = false) {
     m.vx = (fx + Math.sign(lx) * .6) * Math.abs(c.speed) * .5; m.vz = fz * Math.abs(c.speed) * .5; m.vy = 6;
     if (Math.abs(c.speed) > 9) hurtMob(m, Math.round(Math.abs(c.speed) / 5), byPlayer);
     c.speed *= .85;
+  }
+  if (Math.abs(c.speed) > 9) for (const p of peds) {
+    const pos = p.g.position, dx = pos.x - c.x, dz = pos.z - c.z;
+    const co = Math.cos(c.yaw), si = Math.sin(c.yaw);
+    if (Math.abs(pos.y - c.y) < 1.3 && Math.abs(dx * co - dz * si) < c.m.W / 2 + .25 &&
+        Math.abs(dx * si + dz * co) < c.m.L / 2 + .25) hurtPed(p, Math.round(Math.abs(c.speed) / 4));
   }
 }
 const RV_SECTION = {L: RV_LENGTH, W: 2.4};
@@ -9317,6 +9386,11 @@ function roadH(axis, line, a) { return axis === 'z' && a >= 1196 && a <= 1316 &&
 // roads (tunnels through hills). At every town road crossing an on-ramp climbs up beside it, and green overhead
 // signs say where you're going.
 const HW_G = 512, HW_O = 104, HW_Y = ROAD_Y + 8, HW_W = 9;
+const HW_RAMP_WIDTH = 5, HW_RAMP_EDGE = HW_W + HW_RAMP_WIDTH + 1;
+const HW_RAMP_APRON = HW_RAMP_EDGE + 6;
+const HW_RAMP_CLEARANCE_EDGE = HW_RAMP_APRON + 10;
+const HW_RAMP_MERGE = 16, HW_RAMP_END = 32;
+const rampSurface = progress => ROAD_Y + Math.min(HW_Y - ROAD_Y, Math.max(0, Math.floor(progress / 2)));
 const ROAD_SPEED_LIMIT = 45_000, ROAD_SPEED_LIMIT_TEXT = ROAD_SPEED_LIMIT.toLocaleString('en-US');
 const TOWN_CRUISE_KMH = 99.5, HIGHWAY_CRUISE_KMH = 199;
 const nearHwy = v => HW_G * Math.floor((v - HW_O + HW_G / 2) / HW_G) + HW_O;
@@ -9385,20 +9459,21 @@ function buildHighways(cx, cz, data, put) {
   for (const axis of ['x', 'z']) {
     const lo = axis === 'x' ? oz : ox, alo = axis === 'x' ? ox : oz;
     const L = nearHwy(lo + CS / 2);
-    if (Math.abs(L - (lo + CS / 2)) > CS / 2 + 14) continue;
+    if (Math.abs(L - (lo + CS / 2)) > CS / 2 + HW_RAMP_CLEARANCE_EDGE) continue;
     const toll = HIGHWAY_TOLLS.find(T => T.axis === axis && tollLine(T) === L && Math.abs(tollGate(T) - (alo + CS / 2)) <= 18 + CS / 2);
-    for (let a = alo; a < alo + CS; a++) for (let w = -13; w <= 13; w++) {
+    for (let a = alo; a < alo + CS; a++) for (let w = -HW_RAMP_CLEARANCE_EDGE; w <= HW_RAMP_CLEARANCE_EDGE; w++) {
       const x = axis === 'x' ? a : L + w, z = axis === 'x' ? L + w : a;
       if (x < ox || x >= ox + CS || z < oz || z >= oz + CS) continue;
       // beside each town road: an on-ramp climbing away from it and an off-ramp coming down to it, on both sides
       const X = nearLine(a), dE = a - (X + 4), dW = (X - 4) - a;
+      const progress = Math.max(dE, dW);
       if (Math.abs(w) <= HW_W) { // the deck
         if (Math.abs(a - nearHwy(a)) <= HW_W) { // where the two highways cross: one big open junction
           set(x, HW_Y, z, B2.asphalt); set(x, HW_Y - 1, z, B2.smooth_stone);
           for (let y = HW_Y + 1; y <= HW_Y + 6; y++) set(x, y, z, AIR);
           continue;
         }
-        const merge = Math.abs(w) === HW_W && ((dE >= 16 && dE <= 26) || (dW >= 16 && dW <= 26)); // gaps for the ramps
+        const merge = Math.abs(w) === HW_W && progress >= HW_RAMP_MERGE && progress <= HW_RAMP_END;
         const lane = (Math.abs(w) === 3 || Math.abs(w) === 6) && ((a % 8) + 8) % 8 < 4;
         const blue = toll && Math.abs(a - tollGate(toll)) <= 18 && hiPassStripe(w);
         set(x, HW_Y, z, blue ? B2.blue_wool : Math.abs(w) === HW_W && !merge ? B2.smooth_stone : Math.abs(w) === 8 ? B2.road_white : Math.abs(w) === 1 ? B2.road_yellow : w === 0 ? B2.smooth_stone : lane ? B2.road_white : B2.asphalt);
@@ -9411,16 +9486,17 @@ function buildHighways(cx, cz, data, put) {
         continue;
       }
       if (Math.abs(a - nearHwy(a)) <= HW_W) continue; // a ramp cannot cut into the crossing highway's deck
-      // the ramps: three lanes wide, one block up or down every two, between the town road and the deck. Going +
-      // (on the + side) you come down the off-ramp before a town road and go up the on-ramp after it; going -, the same
-      // the other way round
-      const ramp = Math.abs(w) >= 10 && Math.abs(w) <= 12 ? (dE >= 0 && dE <= 26 ? dE : dW >= 0 && dW <= 26 ? dW : -1) : -1;
-      if (ramp >= 0) {
-        const lv = ROAD_Y + Math.min(8, Math.floor(ramp / 2));
-        set(x, lv, z, B2.asphalt); fillUnder(x, lv, z);
-        for (let y = lv + 1; y <= lv + 5; y++) set(x, y, z, AIR);
-      } else if (Math.abs(w) === 13 && ((dE >= 2 && dE <= 26) || (dW >= 2 && dW <= 26))) {
-        const r = dE >= 2 && dE <= 26 ? dE : dW, lv = ROAD_Y + Math.min(8, Math.floor(r / 2));
+      if (progress < -4 || progress > HW_RAMP_END) continue;
+      const lv = progress < 0 ? roadH(axis === 'x' ? 'z' : 'x', X, L + w) : rampSurface(progress);
+      // Flare the street entrance so the rear of the motorhome can follow the cab around the corner.
+      const edge = progress < 0 ? HW_RAMP_CLEARANCE_EDGE : progress <= 8 ? HW_RAMP_APRON : HW_RAMP_EDGE;
+      const clearanceEdge = progress <= 2 ? HW_RAMP_CLEARANCE_EDGE : edge;
+      if (Math.abs(w) < clearanceEdge) {
+        if (Math.abs(w) < edge && (progress >= 0 || progress === -1 && Math.abs(w) < HW_RAMP_APRON)) {
+          set(x, lv, z, B2.asphalt); fillUnder(x, lv, z);
+        }
+        for (let y = lv + 1; y <= HW_Y + 5; y++) set(x, y, z, AIR);
+      } else if (Math.abs(w) === HW_RAMP_EDGE && edge === HW_RAMP_EDGE) {
         set(x, lv + 1, z, B2.smooth_stone); fillUnder(x, lv + 1, z); // the ramp's outer wall
       }
     }
@@ -10429,6 +10505,7 @@ const gCell = (g, du, off) => g.axis === 'x' ? [g.along + du, g.line + g.s * off
 // is there a streetlight at this spot along the road (every 16 blocks, sides taking turns)? where's its pole and lamp
 function streetlightAt(axis, line, a) {
   if (airportAt(axis === 'x' ? a : line, axis === 'x' ? line : a, 6)) return null;
+  if (Math.abs(a - nearHwy(a)) < HW_RAMP_CLEARANCE_EDGE) return null;
   if (a % 16 || Math.abs(a - nearLine(a)) < 8) return null;
   const side = ((a / 16) % 2 + 2) % 2 ? -1 : 1, g = garageSpec(axis, line, Math.floor(a / GSLOT));
   if (g && g.s === side && Math.abs(a - g.along) <= ({house: 12, school: 14, park: 12, apt: 15, gas: 8}[g.kind] || 6)) return null;
@@ -11572,7 +11649,7 @@ function makePed(axis, line, side, a, dir, look = randomLook()) {
   if (di >= 0 && DOGS[di] !== undefined) { dog = new THREE.Group(); part(dog, DOGS[di], .25, .25, .55, 0, .3, 0); part(dog, 0x5a3a1a, .2, .2, .2, 0, .45, -.33); g.add(dog); dog.position.set(.6 * (side > 0 ? 1 : -1), 0, -.9); }
   if (kid) g.scale.setScalar(.68);
   scene.add(g);
-  const p = {g, head, arms, legs, dog, axis, line, side, a, dir, look, id: ++pedSeq, v: 1.1 + Math.random() * .5, sp: 0, ph: Math.random() * 6, hop: 0, push: 0, hA: null, y: 0};
+  const p = {g, head, arms, legs, dog, axis, line, side, a, dir, look, id: ++pedSeq, v: 1.1 + Math.random() * .5, sp: 0, ph: Math.random() * 6, hop: 0, push: 0, hA: null, y: 0, hp: 12, death: 0};
   placePed(p); return p;
 }
 function placePed(p) {
@@ -11581,6 +11658,13 @@ function placePed(p) {
   const across = p.line + (p.side > 0 ? 3.5 : -2.5) + p.side * p.push;
   const x = p.axis === 'x' ? p.a : across, z = p.axis === 'x' ? across : p.a;
   p.g.position.set(x, p.y + Math.max(0, Math.sin(Math.min(1, p.hop) * Math.PI)) * .9, z); p.g.rotation.y = laneYaw(p.axis, p.dir);
+}
+function hurtPed(p, damage) {
+  if (p.remote || p.death || (p.hurtUntil || 0) > performance.now()) return;
+  p.hp = Math.max(0, p.hp - damage);
+  p.hurtUntil = performance.now() + 450;
+  if (p.hp === 0) { p.death = .001; p.sp = 0; pedPubT = 0; }
+  else p.hop = .01;
 }
 // In a room, the same player who drives the traffic near a group walks the pedestrians too, and shares them under
 // /peds/{them}; everyone else sees those people (same looks, same dogs) gliding along between updates.
@@ -11599,6 +11683,12 @@ function updatePeds(dt) {
   }
   const you = driving || {x: P.x, z: P.z, speed: Math.hypot(P.vx, P.vz)};
   for (const p of peds) {
+    if (p.death) {
+      p.death += dt;
+      p.g.rotation.z = Math.min(Math.PI / 2, p.death * 4);
+      p.g.visible = p.death <= 1.3 && (!p.remote || p.d === here());
+      continue;
+    }
     if (p.remote) { // a friend's pedestrian: keep walking, and ease towards where they say it is
       p.a += p.sp * p.dir * dt;
       p.a += (p.ta + p.sp * p.dir * (Date.now() - p.at) / 1000 - p.a) * Math.min(1, 3 * dt);
@@ -11615,6 +11705,8 @@ function updatePeds(dt) {
     const stopAt = p.dir > 0 ? L - 4.1 : L + 5.1, toStop = (stopAt - p.a) * p.dir;
     const wait = toStop > -.2 && toStop < 1.5 && tlState(p.axis) !== 'g';
     const sp = wait ? 0 : p.v;
+    const {x, y, z} = p.g.position, block = getBlock(Math.floor(x), Math.floor(y + .1), Math.floor(z));
+    if (IS_LAVA[block] || isFire(block)) hurtPed(p, IS_LAVA[block] ? 6 : fireHeat(block));
     p.sp = sp;
     p.a += sp * p.dir * dt;
     // a car coming at you? jump out of the way
@@ -11631,10 +11723,14 @@ function updatePeds(dt) {
     if (p.dog) p.dog.position.y = Math.abs(Math.sin(p.ph * 1.3)) * .06 * (sp ? 1 : 0);
     placePed(p);
   }
+  for (let i = peds.length - 1; i >= 0; i--) {
+    const p = peds[i];
+    if (!p.remote && p.death > 1.3) { scene.remove(p.g); peds.splice(i, 1); }
+  }
   pedHelloT -= dt;
   if (mp.on && (pedPubT -= dt) <= 0) { // share yours
     pedPubT = .3;
-    const l = peds.filter(q => !q.remote).map(q => [q.axis === 'x' ? 0 : 1, q.line, q.side, q.dir, Math.round(q.a * 10) / 10, Math.round(q.sp * 10) / 10, q.id, q.hop > 0 ? 1 : 0, ...q.look]);
+    const l = peds.filter(q => !q.remote).map(q => [q.axis === 'x' ? 0 : 1, q.line, q.side, q.dir, Math.round(q.a * 10) / 10, Math.round(q.sp * 10) / 10, q.id, q.death ? 2 : q.hop > 0 ? 1 : 0, ...q.look]);
     const sig = JSON.stringify(l);
     if (sig !== pedSig) { pedSig = sig; quiet(l.length ? mp.fb.set(R('/peds/' + mp.uid), {d: here(), l}) : mp.fb.remove(R('/peds/' + mp.uid))); }
   }
@@ -11651,7 +11747,8 @@ function mpPeds(all) {
       if (!q) { q = makePed(ax ? 'z' : 'x', line, side > 0 ? 1 : -1, a, dir > 0 ? 1 : -1, look); q.key = key; q.remote = true; peds.push(q); }
       if (Math.abs(a - q.a) > 8) q.a = a;
       q.ta = a; q.at = Date.now(); q.sp = sp; q.d = v.d;
-      if (hop && q.hop <= 0) q.hop = .01;
+      if (hop === 2 && !q.death) q.death = .001;
+      else if (hop === 1 && q.hop <= 0) q.hop = .01;
     }
   }
   for (let i = peds.length - 1; i >= 0; i--) if (peds[i].remote && !seen.has(peds[i].key)) { scene.remove(peds[i].g); peds.splice(i, 1); }
@@ -11661,7 +11758,7 @@ const pedRay = new THREE.Raycaster();
 function pedHit(maxD) {
   if (!peds.length) return null;
   dirV.set(0, 0, -1).applyQuaternion(cam.quaternion); pedRay.set(cam.position, dirV); pedRay.far = maxD;
-  const hit = pedRay.intersectObjects(peds.map(p => p.g), true)[0];
+  const hit = pedRay.intersectObjects(peds.filter(p => !p.death).map(p => p.g), true)[0];
   if (!hit) return null;
   return peds.find(p => { let o = hit.object; while (o) { if (o === p.g) return true; o = o.parent; } return false; });
 }
@@ -11991,6 +12088,21 @@ function toggleAutopilot(c) {
   if (autopilot) { autopilot = null; toast('Autopilot off', 1200); tone(700, 500, .15, .06, 'sine'); return; }
   const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), axis = Math.abs(fx) > Math.abs(fz) ? 'x' : 'z', dir = Math.sign(axis === 'x' ? fx : fz) || 1;
   const across = axis === 'x' ? c.z : c.x, line = nearLine(across), hl = nearHwy(across);
+  if (dim === 'o' && zoneAt(c.x, c.z) === 'kr') {
+    const along = axis === 'x' ? c.x : c.z, cross = nearLine(along), side = Math.sign(across - hl);
+    const away = Math.sign(along - cross), progress = Math.abs(along - cross) - 4;
+    const offset = Math.abs(Math.floor(across) - hl);
+    if (offset > HW_W && offset < HW_RAMP_EDGE && progress >= 0 && progress <= HW_RAMP_END + 1 &&
+        dir === side * (axis === 'x' ? 1 : -1) && Math.abs(c.y - rampSurface(progress) - 1) < 1.6) {
+      const centre = hl + side * (HW_W + (HW_RAMP_WIDTH + 1) / 2) + .5;
+      const off = HW_LANES[axis][dir > 0 ? 0 : 1].at(-1);
+      const ramp = {cross, side, away, centre, off, climbing: dir === away};
+      autoPark = null;
+      autopilot = {axis, dir, line: hl, ramp, set: 5};
+      toast('Autopilot on the ramp', 2000);
+      return;
+    }
+  }
   if (dim === 'o' && zoneAt(c.x, c.z) === 'kr' && Math.abs(across - hl) < HW_W && c.y > HW_Y + .5) { // up on the highway: keep to the lane you're nearest
     const lanes = HW_LANES[axis][dir > 0 ? 0 : 1], off = lanes.reduce((b, o) => Math.abs(hl + o - across) < Math.abs(hl + b - across) ? o : b);
     autoPark = null;
@@ -12042,6 +12154,7 @@ function driverSignal(side) {
   const c = driving, ap = autopilot;
   if (!c || rvLiving) return;
   if (!ap || !c.m.tesla || taxiRide || ap.odawara !== undefined) { signalTurn(c, side); return; }
+  if (ap.ramp) { signalTurn(c, side); return; }
   if (ap.hwy) { hwyApLane(c, side, true); return; }
   const rear = c.rig ? RV_LENGTH : 0;
   const x = c.x - Math.sin(c.yaw) * rear, z = c.z - Math.cos(c.yaw) * rear;
@@ -12083,8 +12196,70 @@ function steerAlongPath(c, x, z, ax, az, maxSteer, dt) {
   const steering = Math.atan(2 * c.m.wb * side / Math.max(1, dx * dx + dz * dz));
   c.steer += (THREE.MathUtils.clamp(steering, -maxSteer, maxSteer) - c.steer) * Math.min(1, 11 * dt);
 }
+function rampAutopilotStep(c, ap, dt) {
+  const ramp = ap.ramp, alongX = ap.axis === 'x', tail = c.rig ? RV_LENGTH : 0;
+  const x = c.x - Math.sin(c.yaw) * tail, z = c.z - Math.cos(c.yaw) * tail;
+  const along = alongX ? x : z, across = alongX ? z : x;
+  const progressAt = a => (a - ramp.cross) * ramp.away - 4;
+  const progress = progressAt(along), highwayLane = ap.line + ramp.off;
+  let pose, want = Math.min(ap.set, c.rig ? 3.5 : 4.5);
+  // On a slope, the uphill end of the articulated rig can be several steps higher.
+  if (c.rig) {
+    const end = c.m.L / 2 * (ramp.climbing ? 1 : -1);
+    const fx = Math.floor(c.x - Math.sin(c.yaw) * end), fz = Math.floor(c.z - Math.cos(c.yaw) * end);
+    const floor = rampSurface(progressAt(alongX ? fx : fz));
+    if (floor + 1 > c.y && floor + 1 <= c.y + 3.1 && getBlock(fx, floor, fz) === B2.asphalt) c.y = floor + 1;
+  }
+  if (ramp.climbing) {
+    const laneAt = a => THREE.MathUtils.lerp(ramp.centre, highwayLane, smooth(HW_RAMP_MERGE, 26, progressAt(a)));
+    pose = d => {
+      const a = along + ap.dir * d, across = laneAt(a);
+      const lateral = laneAt(a + ap.dir * .2) - across;
+      return alongX ? [a, across, Math.atan2(-ap.dir * .2, -lateral)]
+        : [across, a, Math.atan2(-lateral, -ap.dir * .2)];
+    };
+    if (progress >= 25 && Math.abs(across - highwayLane) < .8 && Math.cos(c.yaw - laneYaw(ap.axis, ap.dir)) > .95) {
+      Object.assign(ap, {ramp: null, hwy: true, off: ramp.off, set: Math.min(c.m.roadSpeed, HIGHWAY_CRUISE_KMH / 3.6), scanT: 0});
+      if (c.rig) {
+        ap.cornerExit = (alongX ? c.x : c.z) + ap.dir * c.m.L * .8;
+        ap.rampExit = true;
+      }
+      return;
+    }
+    const mergeAt = ramp.cross + ramp.away * 23;
+    const busy = progress < HW_RAMP_MERGE && traffic.some(t => t.hwy && t.axis === ap.axis &&
+      t.line === ap.line && t.dir === ap.dir && inLane(t, ramp.off) && Math.abs(t.a - mergeAt) < 30);
+    if (busy) want = Math.min(want, Math.max(0, 14 - progress) * 1.3);
+  } else {
+    const exitAxis = alongX ? 'z' : 'x', lane = laneOff(exitAxis, ramp.side);
+    const off = c.rig ? lane - Math.sign(lane) * .65 : lane;
+    const streetLane = ramp.cross + off;
+    const corner = roadCorner(c, x, z, alongX ? streetLane : ramp.centre, alongX ? ramp.centre : streetLane, alongX, ap.dir, ramp.side);
+    const tailClear = !c.rig || (across - ramp.centre) * ramp.side > c.m.L + 3 &&
+      c.y <= roadH(exitAxis, ramp.cross, Math.floor(across)) + 1.35;
+    if (corner.done && tailClear) {
+      Object.assign(ap, {ramp: null, axis: exitAxis, dir: ramp.side, line: ramp.cross, off, set: Math.min(c.m.roadSpeed, TOWN_CRUISE_KMH / 3.6), scanT: 0});
+      if (c.rig) {
+        ap.cornerExit = (alongX ? c.z : c.x) + ramp.side * c.m.L * .8;
+        ap.rampExit = true;
+      }
+      return;
+    }
+    pose = corner.pose;
+  }
+  const [tx, tz] = pose(3);
+  steerAlongPath(c, x, z, tx, tz, .78, dt);
+  const clearance = autopilotClearance(c, ap, pose, want, dt, (px, pz) => {
+    const a = alongX ? px : pz, ac = alongX ? pz : px;
+    if (!ramp.climbing && (Math.abs(a - ramp.cross) <= ROAD_W || (ac - ramp.centre) * ramp.side > 2.5)) return roadH(alongX ? 'z' : 'x', ramp.cross, Math.floor(ac)) + 1;
+    return rampSurface(progressAt(alongX ? Math.floor(px) : Math.floor(pz))) + 1;
+  });
+  regulateSpeed(c, Math.max(0, Math.min(want, (clearance - 1.1) * 1.4)), dt);
+  ap.blocked = c.speed < .3 && (want < .1 || clearance < 1.2);
+}
 function autopilotStep(c, dt) {
   const ap = autopilot;
+  if (ap.ramp) { rampAutopilotStep(c, ap, dt); return; }
   if (ap.odawara !== undefined) {
     const left = (ap.odawara - c.x) * ap.dir;
     steerCarToward(c, c.x + ap.dir * 8, ap.line, dt);
@@ -12123,7 +12298,10 @@ function autopilotStep(c, dt) {
     trafficRoom({axis: ap.axis, line: ap.line, dir: ap.dir, a: along, c, honkT: 99, hwy: ap.hwy, off: ap.off, ignorePlayer: true});
   const goal = requestedTurn ? null : ap.legs?.[0];
   const end = goal?.end !== undefined ? Math.max(0, (goal.end - (ap.axis === 'x' ? c.x : c.z)) * ap.dir) * 1.15 : Infinity;
-  if (ap.cornerExit !== undefined && ((ap.axis === 'x' ? c.x : c.z) - ap.cornerExit) * ap.dir >= 0) delete ap.cornerExit;
+  if (ap.cornerExit !== undefined && ((ap.axis === 'x' ? c.x : c.z) - ap.cornerExit) * ap.dir >= 0) {
+    delete ap.cornerExit;
+    delete ap.rampExit;
+  }
   const speed = turn?.speed ?? (ap.cornerExit !== undefined ? 5 : Infinity);
   const desire = Math.min(ap.set, room * 1.15, speed, end);
   const clearance = autopilotClearance(c, ap, pose, desire, dt);
@@ -12142,14 +12320,14 @@ function autopilotStep(c, dt) {
     }
   } else ap.blockTime = 0;
 }
-function autopilotClearance(c, ap, pose, want, dt) {
+function autopilotClearance(c, ap, pose, want, dt, heightAtPose) {
   ap.scanT = (ap.scanT || 0) - dt;
   if (ap.scanT > 0) return ap.clearance;
   ap.scanT = .09;
   ap.solid = false;
   const nearbyCars = [...cars, ...traffic.map(t => t.c), ...fTraffic.map(t => t.c), ...friendCarList()]
     .filter(other => other !== c && !(c.borrow && other.id === c.id && other.owner === c.borrow.owner)
-      && other.g.visible && Math.abs(other.y - c.y) < 2 && Math.hypot(other.x - c.x, other.z - c.z) < 58);
+      && other.g.visible && Math.abs(other.y - c.y) < (heightAtPose ? 10 : 2) && Math.hypot(other.x - c.x, other.z - c.z) < 58);
   const horizon = Math.min(48, Math.max(6, Math.max(c.speed, Math.min(want, 18)) ** 2 / 16 + 4));
   const cab = c.rig ? RV_LENGTH : 0;
   const rate = -Math.tan(c.steer) / c.m.wb;
@@ -12164,19 +12342,21 @@ function autopilotClearance(c, ap, pose, want, dt) {
     const x = THREE.MathUtils.lerp(mx, px + Math.sin(pathYaw) * cab, t);
     const z = THREE.MathUtils.lerp(mz, pz + Math.cos(pathYaw) * cab, t);
     const fl = Math.floor, front = c.m.L * (c.rig ? .44 : .38);
-    const fx = fl(x - Math.sin(yaw) * front), fz = fl(z - Math.cos(yaw) * front), y = fl(c.y + .12);
+    const fx = fl(x - Math.sin(yaw) * front), fz = fl(z - Math.cos(yaw) * front);
+    const bodyY = heightAtPose ? heightAtPose(fx, fz) : c.y;
+    const y = fl(bodyY + .12);
     const floor = SOLID[getBlock(fx, y - 1, fz)] || SOLID[getBlock(fx, y - 2, fz)] || SOLID[getBlock(fx, y, fz)];
     const relax = c.rig ? Math.max(0, 1 - d / RV_LENGTH) : 0, turn = yaw - c.yaw;
     const b0 = c.rig ? THREE.MathUtils.clamp((c.bends[0] - turn) * relax, -.75, .75) : 0;
     const b1 = c.rig ? THREE.MathUtils.clamp((c.bends[0] + c.bends[1] - turn - b0) * relax, -.75, .75) : 0;
-    const hits = h => !c.rig ? carFront(x, c.y + h, z, yaw, c.m, 1)
-      : t < .7 ? rvHits(x, c.y + h, z, yaw, [b0, b1])
-        : carFront(x - Math.sin(yaw) * cab, c.y + h, z - Math.cos(yaw) * cab, yaw, RV_SECTION, 1);
+    const hits = h => !c.rig ? carFront(x, bodyY + h, z, yaw, c.m, 1)
+      : t < .7 && !heightAtPose && !ap.rampExit ? rvHits(x, bodyY + h, z, yaw, [b0, b1])
+        : carFront(x - Math.sin(yaw) * cab, bodyY + h, z - Math.cos(yaw) * cab, yaw, RV_SECTION, 1);
     if (!floor || hits(1.25) || c.m.Ht > 2.25 && hits(2.25) || c.m.Ht > 3.25 && hits(3.25)) {
       ap.solid = true;
       return ap.clearance = d;
     }
-    if (nearbyCars.some(o => carsOverlap({x, z, y: c.y, yaw, m: c.m}, o))) return ap.clearance = d;
+    if (nearbyCars.some(o => carsOverlap({x, z, y: bodyY, yaw, m: c.m}, o))) return ap.clearance = d;
   }
   return ap.clearance = Infinity;
 }
@@ -12355,6 +12535,7 @@ function followSignalTurn(c, ap, x, z) {
   }
   ap.axis = next.axis; ap.dir = next.dir; ap.line = next.line;
   if (ap.foreign) ap.off = next.off;
+  else delete ap.off;
   delete ap.indicator;
   ap.scanT = 0; c.signal = c.signalUntil = 0;
   if (c.rig) ap.cornerExit = (ap.axis === 'x' ? c.x : c.z) + ap.dir * c.m.L * .8;
@@ -19309,6 +19490,7 @@ function loop(now) {
     P.yaw += dt * .04;
   }
   updateTntParticles(dt);
+  updateFloatingBlocks(dt);
   updateOpera(dt);
   updateSports();
   updateCoastLife();

@@ -114,7 +114,8 @@ Characters aged 15 or older can visit school whenever they want.
   Combine 3 netherite shards and 1 gold ingot, then use that ingot to upgrade your Diamond Pickaxe.
 - **Crafting** in the backpack: planks, sticks, torches, wooden/stone/iron pickaxes and swords,
   iron ingots (raw iron + coal), beds, cooked porkchops, steak, chicken and fish, glass, stone, stone bricks, bricks and TNT.
-- **Torches** light up caves and the night with a warm glow.
+- **Torches** light up caves and the night with a warm glow. Right-click the top or side of a solid block to place one.
+- **Mining effects**: broken solid blocks briefly float and spin.
 - **Villages**: little towns of plank houses with red roofs, glass windows, a torch and a bed
   inside and a well in the middle. There is always one near the start. Villagers (farmers,
   fishers, blacksmiths, librarians and builders) wander around, look at you when you come close,
@@ -306,8 +307,7 @@ Characters aged 15 or older can visit school whenever they want.
   between the chase camera and the driver's seat, **H** honks, **L** switches the lights on and off, **Shift** gets out. Headlights glow and shine beams and a pool
   of light on the road (much brighter at night) whenever a car is being driven. It hums like an electric car,
   climbs one-block bumps, stops at walls and knocks mobs aside. On a phone the stick drives it.
-  Manual steering turns tightly at parking speeds and makes gentler turns at highway speeds. Small touch-stick
-  movements make fine corrections, and the motorhome steers more gently at speed.
+  Manual steering uses the original keyboard and touch-stick response. Steering softens during extreme-speed boosts.
   In multiplayer, friends see your car: the one you're driving moves, steers, spins its wheels and lights its
   brake lights with you in the driver's seat, and your parked cars show up for them too. Friends can **ride with
   you**: they right-click your car (parked or while you drive) to sit in the front passenger seat, or a back
@@ -407,8 +407,10 @@ Characters aged 15 or older can visit school whenever they want.
   With Tesla Autopilot on, the signal buttons also request a left or right turn at the next available city intersection.
   Press the same signal again before the turn starts to cancel it. On highways the signal requests one lane change when the lane is clear.
   In the driver's seat, the two side mirrors and the center rear-view mirror show live traffic behind the car.
-  It works up on the highways too (올림픽대로 and 경부고속도로):
-  it keeps to the lane you're in and aims for up to 199 km/h, depending on the car and traffic. Tap A or D to
+  Highway ramps are five blocks wide. Turn on Autopilot with **U** or **Auto** while facing along a ramp to merge onto
+  the highway or turn onto the town road at the bottom.
+  On the highways (올림픽대로 and 경부고속도로), Autopilot keeps to the lane you're in and aims for up to 199 km/h,
+  depending on the car and traffic. Tap A or D to
   change lanes (holding it takes over), and it passes slower cars by itself and then moves back out of the fast lane.
   **Highway traffic** drives in all three lanes each way and overtakes slow trucks. Every town road has an on-ramp up
   and an off-ramp down on both sides. At **출퇴근 시간 (rush hour)**, 7:00–9:30 and 17:30–20:00, there are twice as
@@ -724,7 +726,7 @@ Characters aged 15 or older can visit school whenever they want.
   (3 blocks → 4 curved slopes, 2 → 2 pillars, 1 → 1 ball, 3 → 2 arches).
 - **Toy-figure people**: pedestrians, taxi passengers and your friends in a room are chunky toy figures — short
   legs on a hip piece, a flat torso that's wider at the bottom, arms with round hands, and a round head with a face and
-  a hairpiece.
+  a hairpiece. Town pedestrians can die from combat, traffic, fire, or lava.
 - **Seoul road names**: every road is named after a real Seoul road (테헤란로, 강남대로, 세종대로…), with blue
   street-name signs at the crossings, and the info line shows your road address, like 📍 도산대로 33.
 - **Rainbow Road**: while Autopilot drives, your lane ahead glows with a flowing rainbow, on the road and on the
