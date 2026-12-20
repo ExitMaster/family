@@ -7,6 +7,7 @@ build on it, fly over it. The world saves in the browser.
 > <https://unimai.net/blockwood/>
 
 The title screen and `/version` show the running release. Increase the title-screen version by 0.5 with each release (for example, 15.5, 16.0, 16.5).
+Version **39.5** adds the diamond laser gun.
 Version **19.0** adds the World Atlas, new landmarks and wildlife, hospitals, school, the REDRED player, and updated Creative blast effects.
 Version **18.5** adds named San Diego beaches and lobster reefs in Mission Bay, and the Grouse Mountain Skyride with a clear view of Vancouver’s nighttime lights.
 Version **18.0** adds Sydney opera performances, North American stadiums and regions, icy Whistler runs with other skiers, autumn salmon, coastal wildlife, visible flyovers, and car turn signals.
@@ -84,6 +85,7 @@ Characters aged 15 or older can visit school whenever they want.
 | Airplane | place it, right click to get in; `W` speeds up, `S` slows down, arrow keys steer (`←` `→` turn, `↑` climb, `↓` dive) or look where you want to fly, `C` switches between trailing and forward views (touch: View), `V` lands at the nearest villager's house (touch: Land), `Shift`, `Q` or `X` to get out (touch: Exit) |
 | Chat | `T`, `Enter` or `/` (touch: 💬 button). In a multiplayer room everyone sees it. Commands: `/help`, `/find`, `/tp NAME`, `/tp X Y Z`, `/spawn`, `/trade NAME`, `/pvp on|off`, `/kick NAME`, `/kill`, `/clone`, `/unclone`, `/summon NAME`, `/mobs`, `/day`, `/night`, `/weather rain|storm|clear`, `/seed`, `/spawn`, `/fly`, `/clear` |
 | Bow | hold right click to pull back, let go to shoot (longer pull = faster, harder arrow) |
+| Diamond laser gun | right click to fire a beam that breaks the first block it hits; hold right click to keep firing |
 | Ender pearl | right click to teleport to where you look |
 | Sleep | right click a bed at night to skip to morning (also sets your respawn point) |
 | Pick block | `1`–`9` or mouse wheel |
@@ -182,6 +184,11 @@ Characters aged 15 or older can visit school whenever they want.
   or buy them from the Blacksmith and Fisher. Hold right click to pull the bow back and let go to
   shoot; a full pull does 9 damage. Arrows fly in an arc, stick in blocks, and can hit the Ender
   Dragon and blow up its crystals from far away. In Creative the bow needs no arrows.
+- **Diamond laser gun**: craft it from 2 diamonds, 3 iron ingots and 1 glass, or buy it from the
+  Blacksmith for 10 emeralds. Right click to fire a glowing diamond-blue beam up to 40 blocks. It breaks
+  the first block it hits (not bedrock or portals), hurts monsters and animals in its way (7 damage), lights
+  TNT, and hits friends, dragons and End crystals like an arrow. Hold right click to keep firing. It needs no
+  ammo and also digs like a diamond pickaxe, so Survival blocks broken by the beam drop as usual.
 - **Skeletons** come out at night with zombies. They keep their distance and shoot arrows at you,
   burn in daylight, and drop arrows (and sometimes a bow).
 - **Iron golems** guard every village: big iron giants with vines growing on them that wander
