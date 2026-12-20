@@ -68,13 +68,9 @@ Characters aged 15 or older can visit school whenever they want.
 
 ## Controls
 
-Player characters turn their heads toward what they see while walking. In a multiplayer room, turn on
-**Friend gaze** in the pause menu to see a short line showing where nearby friends on foot are looking.
-
 | | |
 |---|---|
 | Move | `W` `A` `S` `D` · `SHIFT` to sprint |
-| Character view | `C` on foot switches between first and third person. On touch, use **Third person** in the pause menu. |
 | Jump / swim | `SPACE` |
 | Fly | `F` or double-tap `SPACE`; `SPACE` rises, `SHIFT` sinks |
 | Break | left click (hold to keep digging); also hits animals and lights TNT |
