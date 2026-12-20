@@ -379,7 +379,7 @@ Characters aged 15 or older can visit school whenever they want.
 
 - **A whole town**: the roads are lined with mansions (the most common), **Maple Xe Apt** apartment towers (up to 67
   floors, a MAPLE XE APT sign on the roof, homes on every floor, an elevator where you pick your floor, and an
-  underground car park with a ramp down from the road, lights and EV chargers), cave houses, garages and gas stations, and now also
+  three underground parking floors with lights and EV chargers), cave houses, garages and gas stations, and now also
   **schools** (two storeys of red brick with a SCHOOL sign, a flagpole, classrooms with desks and chalkboards,
   stairs, an elevator, a playground with a slide and a swing, and a yellow **School Bus** you can drive),
   **convenience stores** (a MART sign, a green awning, shelves of snacks, a counter and a car park) and **parks**
@@ -624,9 +624,10 @@ Characters aged 15 or older can visit school whenever they want.
 - **Doors**. Craft a wooden door with six oak planks or a diamond door with six diamonds. Both are in the Creative inventory.
   Place a door on a solid floor with two blocks of room, then right-click either half to open or close it. On touch,
   select Place and tap the door.
-- **Underground parking**. Use `/tp parking` in the Korean towns to find a Maple Xe tower with linked B1 garages.
-  Make one slow turn onto the wide, flat entrance, then drive straight down the ramp to the long motorhome bays.
-  The lit passage connects the oversized bays to the elevator garage. Both areas have EV chargers.
+- **Underground parking**. Every Maple Xe tower has B1, B2, and B3. Stop on the blue car lift, press `E`
+  (or tap **Lift**), then choose a basement level or **Street**. The lobby elevator also stops at all three levels.
+  AI cars at the nearby garage park in bays and use the lift to enter and leave. Use `/tp parking` to find a tower
+  with a wide ramp to the linked motorhome bays on B1.
 - **Camping**. Use `/camp pine` for Pine Woods Campground in Korea or `/camp gumtree` for Gumtree Campground
   near Sydney. Driving your own motorhome puts you in a free parking bay. Each camp has tents with beds,
   picnic tables, and a campfire circle.

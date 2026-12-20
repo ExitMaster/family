@@ -291,7 +291,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <div id="rvHint" hidden></div>
 <div id="raceHud" hidden><span id="raceHead"></span><b id="raceClock"></b></div>
 <div id="teslaHud" hidden><div class="view"><canvas id="parkCv"></canvas></div><div class="bar"><span id="hudGear"></span><span class="sp"><b id="hudSpeed">0</b> km/h</span><span class="bat"><i id="hudBatBar"></i></span><span id="hudBat"></span></div><div id="hudAp"></div></div>
-<div id="elevPick" hidden><b>Which floor?</b><span id="elevNow"></span><div id="elevBtns"></div><div class="row2"><input id="elevIn" type="text" maxlength="3" autocomplete="off" placeholder="Floor"><button id="elevClose" class="btn small" type="button">Close</button></div><small>Type a floor and press Enter (B1 is the car park), or click one</small></div>
+<div id="elevPick" hidden><b>Which floor?</b><span id="elevNow"></span><div id="elevBtns"></div><div class="row2"><input id="elevIn" type="text" maxlength="3" autocomplete="off" placeholder="Floor"><button id="elevClose" class="btn small" type="button">Close</button></div><small>Type a floor and press Enter, or click one</small></div>
 <div id="signEd" hidden><b>Write on your sign</b><textarea id="signTxt" rows="4" maxlength="67" spellcheck="false" placeholder="Up to 4 lines"></textarea><small>Enter = done · Shift+Enter = new line</small><button id="signDone" class="btn primary small" type="button">Done</button></div>
 <div id="tradeAsk" role="alert" hidden><span></span><button id="tradeYes" class="btn primary small" type="button">Trade (Y)</button><button id="tradeNo" class="btn small" type="button">No (N)</button></div>
 <div id="schoolStatus" hidden></div>
@@ -311,6 +311,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
     <button class="tb" id="bAssist" type="button" hidden>Cruise</button>
     <button class="tb" id="bRvCabin" type="button" hidden>Cabin</button>
     <button class="tb" id="bRvUse" type="button" hidden>Use</button>
+    <button class="tb" id="bParkingLift" type="button" hidden>Lift</button>
     <button class="tb" id="bCarView" type="button" hidden>View</button>
     <button class="tb" id="bLand" type="button" hidden>Land</button>
     <button class="tb" id="bAirView" type="button" hidden>View</button>
@@ -366,7 +367,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Villagers</dt><dd>Right click a villager to trade for emeralds (Survival)</dd>
       <dt>Taxi</dt><dd><code>/taxi 강남역</code> (or school, mart, maple xi, X Z): a 택시 drives you there and you pay the meter</dd>
       <dt>Motorhome</dt><dd>Right-click a friend’s motorhome to take one of three passenger seats. When parked, the driver presses <kbd>Ctrl</kbd>+<kbd>S</kbd> or taps Cabin. Walk up to the cooktop, refrigerator, storage, bunks, or tent kit and press <kbd>E</kbd> or tap Use. Right-click the rear hatch from outside to open the trunk.</dd>
-      <dt>Underground parking</dt><dd>Type <code>/tp parking</code> to find a connected Maple Xe car park. Slow down for one wide turn off the street, then go straight down the ramp to the long motorhome bays. Follow the lit passage to the other garage.</dd>
+      <dt>Underground parking</dt><dd>Maple Xe towers have three underground floors. Stop on the blue car lift and press <kbd>E</kbd> or tap Lift to pick a level. Use <code>/tp parking</code> to find a garage with a wide motorhome ramp.</dd>
       <dt>Driver assist</dt><dd><kbd>U</kbd> toggles Tesla Autopilot or cruise control in other cars. With cruise control, you steer and braking cancels it. Use <code>/nav X Z</code> for Tesla routes on Korean town roads.</dd>
       <dt>Time trials</dt><dd><code>/race singapore</code> or <code>/race sydney</code>. Drive through the glowing gates and try for gold.</dd>
       <dt>Money</dt><dd><code>/money</code> shows your ₩. <code>/job</code> gives you a delivery, <code>/job taxi</code>, <code>/job bus</code>, <code>/job pilot</code> (at an airport), <code>/job police</code>, <code>/job fire</code>, <code>/job ktx</code> (or srt, itx, arex, subway: drive the train), <code>/buy</code> and <code>/sell</code> at a store, <code>/buy car tesla model y l</code>, <code>/pay NAME 5000</code></dd>
@@ -1018,6 +1019,9 @@ homesteadBlock(TIDE_TILE, 'Tide mosaic', () => (x, y, r) => {
 homesteadBlock(INLAY_PLANKS, 'Inlay planks', () => (x, y, r) =>
   J((x + y) % 12 < 2 || (x - y + 24) % 12 < 2 ? [226, 167, 94] : [114, 70, 57], r, 10));
 LIGHT[GARDEN_LANTERN] = 1;
+const PARK_LIFT = 415;
+homesteadBlock(PARK_LIFT, 'Parking lift', () => (x, y, r) =>
+  J(x === 0 || y === 0 || x === 15 || y === 15 ? [210, 226, 237] : [37, 94, 165], r, 9));
 for (const [index, crop] of CROPS.entries()) for (let stage = 0; stage < CROP_STAGES; stage++) {
   const t = tileOf(() => (x, y, r) => {
     if (stage === 2 && Math.hypot(x - (y < 5 ? 10 : 5), y - (y < 5 ? 3 : 8)) < 2.6) return J(crop.ripe, r, 12);
@@ -2038,6 +2042,7 @@ function unloadFar() {
 }
 function resetWorld() {
   clearCreekCast();
+  clearParkingTraffic();
   lavaQ.clear(); waterQ.clear();
   fireAges.clear();
   for (const block of floatingBlocks) scene.remove(block.mesh);
@@ -2443,6 +2448,7 @@ addEventListener('keydown', e => {
       return;
     }
     if (driving.rig && e.code === 'KeyV' && !e.repeat) { rvAccess(); return; }
+    if (e.code === 'KeyE' && !e.repeat && openParkingLift()) return;
     if ((e.code.startsWith('Shift') || e.code === 'KeyQ' || e.code === 'KeyX') && !e.repeat) { exitCar(); return; }
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if (e.code === 'KeyC' && !e.repeat) toggleCarView();
@@ -8999,6 +9005,8 @@ function enterCar(c, quietEntry = false) {
 function exitCar() {
   const c = driving;
   if (!c) return;
+  if (elevStops?.car === c) closeElevPick();
+  $('#bParkingLift').hidden = true;
   settleCharging(c);
   driving = null; autoPark = null; autopilot = null; cruiseSpeed = null; c.brake = false; c.lightsOn = false; c.show = 0; c.lightsOff = false; c.allOpen = false; $('#teslaHud').hidden = true; $('#bExit').hidden = true; humOff();
   c.signal = c.signalManual = c.signalUntil = 0;
@@ -9065,6 +9073,8 @@ function updateManualCarSpeed(c, throttle, turn, dt) {
 function driveCar(dt) {
   if (rvLiving) { updateRvCabin(dt); return; }
   const c = driving, fl = Math.floor, x0 = c.x, z0 = c.z;
+  if (TOUCH) $('#bParkingLift').hidden = !parkingLiftUnder(c);
+  if (elevStops?.car === c) return;
   if (race?.car === c && race.countdown > 0) return;
   hornT -= dt;
   if (S.on && !carHum) humOn();
@@ -10983,8 +10993,8 @@ function buildRoads(cx, cz, d) {
         if (!g) continue;
         const parkingSide = g.kind === 'apt' ? linkedParkingSide(g) : 0;
         if (line + 15 < lo || line - 15 >= lo + CS) {
-          const far = line + g.s * PARK_DEPTH;
-          if (!parkingSide || Math.max(line, far) < lo || Math.min(line, far) >= lo + CS) continue;
+          const far = line + g.s * (parkingSide ? PARK_DEPTH : PARK_COMPACT_DEPTH);
+          if (g.kind !== 'apt' || Math.max(line, far) < lo || Math.min(line, far) >= lo + CS) continue;
         }
         const F = g.F;
         if (g.kind === 'gas') { buildGas(g, inC, lay, set, at, fillUnder); continue; }
@@ -10994,8 +11004,8 @@ function buildRoads(cx, cz, d) {
         if (g.kind === 'store') { buildStore(g, inC, lay, set, at, fillUnder); continue; }
         if (g.kind === 'park') { buildPark(g, inC, lay, set, at, fillUnder); continue; }
         if (g.kind === 'apt') {
-          buildApt(g, parkingSide, inC, set, fillUnder);
-          if (parkingSide) parkingLots.push([g, parkingSide]);
+          buildApt(g, inC, set, fillUnder);
+          parkingLots.push([g, parkingSide]);
           continue;
         }
         if (g.kind === 'construction') { buildConstructionSite(g, inC, set, fillUnder); continue; }
@@ -11009,7 +11019,10 @@ function buildRoads(cx, cz, d) {
   buildRivers(cx, cz, inC, set, at, fillUnder);
   // Finish the driveway after scenery that could put blocks on it.
   if (parkingLots.length) return () => {
-    for (const [g, side] of parkingLots) buildLinkedParking(g, side, inC, set, fillUnder);
+    for (const [g, side] of parkingLots) {
+      if (side) buildLinkedParking(g, side, inC, set, fillUnder);
+      buildApartmentParking(g, side, inC, set);
+    }
   };
 }
 function buildGarageAt(g, inC, lay, set, at, fillUnder) {
@@ -11288,7 +11301,14 @@ function hwyLaneChange(t, dt) {
     return;
   }
 }
-function removeTraffic(t) { scene.remove(t.c.g); traffic.splice(traffic.indexOf(t), 1); }
+function removeTraffic(t) {
+  if (t.parking) {
+    const {lot, bay} = t.parking;
+    if (lot.busy === t) lot.busy = null;
+    if (bay.car === t) bay.car = null;
+  }
+  scene.remove(t.c.g); traffic.splice(traffic.indexOf(t), 1);
+}
 // how far t can go before it must stop (Infinity if nothing's in the way)
 function trafficRoom(t) {
   let room = Infinity;
@@ -11297,7 +11317,9 @@ function trafficRoom(t) {
   const stopAt = t.dir > 0 ? L - 5.8 : L + 6.8, toStop = (stopAt - t.a) * t.dir, light = tlState(t.axis);
   if (!t.hwy && !t.suspect && toStop > -.5 && toStop < 30 && (light === 'r' || (light === 'y' && toStop > 3))) room = Math.max(0, toStop);
   // cars in front in the same lane (yours and friends')
-  for (const o of traffic) if (o !== t && o.axis === t.axis && o.line === t.line && o.dir === t.dir && (!t.hwy || inLane(o, t.off))) {
+  for (const o of traffic) if (o !== t && Math.abs(o.c.y - t.c.y) < 2 &&
+    (!o.parking || Math.abs((t.axis === 'x' ? o.c.z : o.c.x) - t.line) <= ROAD_W) &&
+    o.axis === t.axis && o.line === t.line && o.dir === t.dir && (!t.hwy || inLane(o, t.off))) {
     const gap = (o.a - t.a) * t.dir;
     if (gap > 0 && gap < 30) room = Math.min(room, Math.max(0, gap - (t.c.m.L + o.c.m.L) / 2 - 1.5));
   }
@@ -11365,17 +11387,130 @@ function moveTrafficCar(t, dt, across, room) {
 // In a room, one player near each group drives the traffic (the same one who runs the mobs) and shares it under
 // /traffic/{them}; everyone else draws those cars, gliding between updates.
 let trafficSeq = 0, trafficPubT = 0, trafficSig = '';
+let activeParkingLot = null;
+function parkingCarOccupied(c, x, y, z, yaw, m = c.m) {
+  const probe = {x, y, z, yaw, m};
+  return [...cars, ...traffic.map(t => t.c), ...fTraffic.map(t => t.c), ...friendCarList()].some(other =>
+    other !== c && carsOverlap(probe, other));
+}
+function parkingLotSpec(g) {
+  const side = parkingLiftSide(g, linkedParkingSide(g));
+  const pos = (u, v) => gCell(g, u * side, v).map(n => n + .5);
+  const dir = g.axis === 'x' ? g.s : -g.s, along = dir * side;
+  const lane = g.s * (LANE[g.axis][dir > 0 ? 0 : 1] - .5), radius = 5;
+  const path = [pos(LIFT_U - along * (radius + 8), lane)];
+  for (let i = 0; i <= 12; i++) {
+    const a = i * Math.PI / 24;
+    path.push(pos(LIFT_U - along * radius * (1 - Math.sin(a)), lane + radius * (1 - Math.cos(a))));
+  }
+  const lift = pos(LIFT_U, LIFT_V), bay = pos(LIFT_U, PARK_BAY_V);
+  path.push(lift);
+  return {g, path, reversePath: path.slice(1).reverse(), dir, lift, bay, forward: laneYaw(g.axis === 'x' ? 'z' : 'x', g.s),
+    bays: [1, 2, 3].map(level => ({floor: g.F - 5 * level, initial: true, delay: 0, car: null})), busy: null};
+}
+function nearParkingLot() {
+  let best = null, distance = 76;
+  for (const axis of ['x', 'z']) {
+    const [along, across] = axis === 'x' ? [P.x, P.z] : [P.z, P.x];
+    for (let line = nearLine(across - 76); line <= across + 76; line += ROAD_G) {
+      for (let j = Math.floor((along - 76) / GSLOT); j <= Math.floor((along + 76) / GSLOT); j++) {
+        const g = garageSpec(axis, line, j);
+        if (g?.kind !== 'apt') continue;
+        const d = Math.hypot(g.along - along, g.line + g.s * 15 - across);
+        if (d < distance) { best = g; distance = d; }
+      }
+    }
+  }
+  return best;
+}
+function spawnParkingCar(lot, bay) {
+  const {g, dir} = lot, initial = bay.initial, [x, z] = initial ? lot.bay : lot.path[0], mi = MODELS.findIndex(m => m.key === 's');
+  const y = (initial ? bay.floor : g.F) + 1, yaw = initial ? lot.forward : laneYaw(g.axis, dir), m = modelOf(mi);
+  if (carHits(x, y + .4, z, yaw, m) || parkingCarOccupied(null, x, y, z, yaw, m)) return;
+  const c = addCar(x, y, z, yaw, Math.floor(Math.random() * 12), true, 0, mi);
+  c.lightsOn = !initial;
+  const parking = {lot, bay, stage: initial ? 'parked' : 'arriving', index: 1, wait: 10 + Math.random() * 20};
+  const t = {c, parking, axis: g.axis, line: g.line, dir, a: g.axis === 'x' ? x : z, v: 0, cruise: 12, honkT: 0, id: ++trafficSeq};
+  traffic.push(t); bay.car = t; bay.initial = false;
+  if (!initial) lot.busy = t;
+}
+function clearParkingTraffic() {
+  if (!activeParkingLot) return;
+  for (const bay of activeParkingLot.bays) if (bay.car) removeTraffic(bay.car);
+  activeParkingLot = null;
+}
+function refreshParkingTraffic(lead) {
+  if (!lead) { clearParkingTraffic(); return; }
+  const distance = g => {
+    const [x, z] = gCell(g, 0, 15);
+    return Math.hypot(x - P.x, z - P.z);
+  };
+  const current = activeParkingLot ? distance(activeParkingLot.g) : Infinity;
+  if (current > 32 && !activeParkingLot?.bays.some(b => b.car && b.car === passenger?.t)) {
+    const next = nearParkingLot();
+    if (current > 100 || next && distance(next) + 14 < current) {
+      clearParkingTraffic();
+      if (next) activeParkingLot = parkingLotSpec(next);
+    }
+  }
+  if (!activeParkingLot) return;
+  for (const bay of activeParkingLot.bays) {
+    if (!bay.car && --bay.delay <= 0 && (bay.initial || !activeParkingLot.busy)) spawnParkingCar(activeParkingLot, bay);
+  }
+}
+function parkingTrafficDrive(t, points, reverse, dt) {
+  const c = t.c, parking = t.parking;
+  let budget = (reverse ? 2.2 : 3.8) * dt, moved = 0;
+  while (budget > .001 && parking.index < points.length) {
+    const [px, pz] = points[parking.index], dx = px - c.x, dz = pz - c.z, d = Math.hypot(dx, dz);
+    if (d < .001) { parking.index++; continue; }
+    const step = Math.min(d, budget), x = c.x + dx * step / d, z = c.z + dz * step / d;
+    const yaw = Math.atan2(-dx, -dz) + (reverse ? Math.PI : 0);
+    if ([.35, 1.35].some(h => carHits(x, c.y + h, z, yaw, c.m)) ||
+        parkingCarOccupied(c, x, c.y, z, yaw) ||
+        passenger?.t !== t && !driving && Math.abs(c.y - P.y) < 1.5 && Math.hypot(P.x - x, P.z - z) < 2.8) break;
+    c.x = x; c.z = z; c.yaw = yaw;
+    moved += step; budget -= step;
+    if (step === d) parking.index++;
+  }
+  t.v = c.speed = moved / Math.max(dt, .001) * (reverse ? -1 : 1);
+  c.brake = moved < .001;
+  t.a = t.axis === 'x' ? c.x : c.z;
+  return parking.index >= points.length;
+}
+function updateParkingCar(t, dt) {
+  const p = t.parking, {lot, bay} = p, c = t.c;
+  if (p.stage === 'parked') {
+    if ((p.wait -= dt) > 0 || lot.busy) return;
+    lot.busy = t; p.stage = 'toLift'; p.index = 0; c.lightsOn = true;
+  }
+  if (p.stage === 'toLift' && parkingTrafficDrive(t, [lot.lift], true, dt)) p.stage = 'liftUp';
+  if (p.stage === 'liftUp' && moveParkingLift(c, lot.g.F)) {
+    p.stage = 'leaving'; p.index = 1;
+  }
+  if (p.stage === 'leaving' && parkingTrafficDrive(t, lot.reversePath, true, dt)) {
+    lot.busy = null; bay.car = null; bay.delay = 8 + Math.random() * 12;
+    t.parking = null; t.v = c.speed = 0; c.yaw = laneYaw(t.axis, t.dir); return;
+  }
+  if (p.stage === 'arriving' && parkingTrafficDrive(t, lot.path, false, dt)) p.stage = 'liftDown';
+  if (p.stage === 'liftDown' && moveParkingLift(c, bay.floor)) { p.stage = 'toBay'; p.index = 0; }
+  if (p.stage === 'toBay' && parkingTrafficDrive(t, [lot.bay], false, dt)) {
+    lot.busy = null; p.stage = 'parked'; p.wait = 32 + Math.random() * 24;
+    t.v = c.speed = 0; c.brake = false; c.lightsOn = false;
+  }
+}
 function updateTraffic(dt) {
   const lead = dim === 'o' && (!mp.on || mpLeader());
   if (!lead) for (const t of traffic.slice()) if (!t.remote) removeTraffic(t);
   if ((trafficT -= dt) <= 0) {
     trafficT = 1;
+    refreshParkingTraffic(lead);
     for (const t of traffic.slice()) if (!t.remote && Math.hypot(t.c.x - P.x, t.c.z - P.z) > 140) removeTraffic(t);
     const rush = rushHour(), more = rush ? 2 : 1;
     if (dim === 'o' && wasRush !== null && rush !== wasRush) toast(rush ? (lang === 'en' ? `${(6 + tod * 24) % 24 < 12 ? 'Morning' : 'Evening'} rush hour! The roads are busy` : `${(6 + tod * 24) % 24 < 12 ? '출근' : '퇴근'} 시간! Rush hour: the roads are busy`) : 'Rush hour is over', 3000);
     wasRush = rush;
     for (let k = 0; k < (rush ? 3 : 1); k++) { // more tries a second at rush hour, so the roads fill up quickly
-      if (lead && traffic.filter(t => !t.remote && !t.hwy).length < TRAFFIC_MAX * more) spawnTraffic();
+      if (lead && traffic.filter(t => !t.remote && !t.hwy && !t.parking).length < TRAFFIC_MAX * more) spawnTraffic();
       if (lead && traffic.filter(t => !t.remote && t.hwy).length < HWY_TRAFFIC_MAX * more) spawnHwyTraffic();
     }
   }
@@ -11396,7 +11531,8 @@ function updateTraffic(dt) {
         placeTraffic(t);
       }
       t.c.speed = t.v;
-    } else {
+    } else if (t.parking) updateParkingCar(t, dt);
+    else {
       if (t.hwy) hwyLaneChange(t, dt);
       const room = t.bus ? Math.min(trafficRoom(t), busStopRoom(t, dt)) : trafficRoom(t);
       const across = t.line + (t.hwy ? t.off : LANE[t.axis][t.dir > 0 ? 0 : 1]);
@@ -11899,11 +12035,11 @@ function rideTraffic(t) {
 /* ---------- a whole town: schools, shops and parks ---------- */
 // which way round to write a sign on a building's front so it reads left to right from the road
 const readsLeft = g => { const ox = g.axis === 'x' ? 0 : g.s, oz = g.axis === 'x' ? g.s : 0, ux = g.axis === 'x' ? 1 : 0, uz = g.axis === 'x' ? 0 : 1; return (ux * -oz + uz * ox) > 0 ? 1 : -1; };
-// Maple Xe Apt: an apartment tower (as many floors as fit, up to 8) with a MAPLE XE APT sign on the roof, a lobby,
-// homes on every floor, an elevator that stops at each one, and an underground car park with a ramp down from
-// the road, lights and EV chargers.
+// Maple Xe towers have homes above the lobby and three basement parking levels served by the elevator.
 function aptFloors(F) { return Math.min(67, Math.floor((H - 4 - F) / 4)); }
-const PARK_DEPTH = 58;
+const PARK_DEPTH = 58, PARK_COMPACT_DEPTH = 34, LIFT_U = 15, LIFT_V = 15, PARK_BAY_V = 27;
+const parkingLiftSide = (g, linkedSide) => linkedSide ? -linkedSide : Math.sign(g.along - nearLine(g.along));
+const parkingLevels = F => ['Street', 'B1', 'B2', 'B3'].map((label, level) => ({label, y: F - level * 5}));
 // Reserve the centre of the town block for just one street orientation. This keeps
 // the extended garages clear of perpendicular driveways and of each other.
 function linkedParkingSide(g) {
@@ -11960,28 +12096,43 @@ function buildLinkedParking(g, side, inC, set, fillUnder) {
     if (u === -9 && off % 4 === 1 && (off >= 21 && off <= 25 || off >= 45)) set(x, floor + 1, z, B2.ev_charger);
   }
 }
-function buildApt(g, parkingSide, inC, set, fillUnder) {
-  const F = g.F, N = aptFloors(F), X0 = 10, O0 = 8, O1 = 18, PF = F - 5, top = F + 4 * N;
+function buildApartmentParking(g, linkedSide, inC, set) {
+  const F = g.F, side = parkingLiftSide(g, linkedSide);
+  for (let u = -8; u <= 20; u++) for (let v = 4; v <= PARK_COMPACT_DEPTH; v++) {
+    const [x, z] = gCell(g, u * side, v);
+    if (!inC(x, z)) continue;
+    const shaft = Math.abs(u - LIFT_U) <= 3 && Math.abs(v - LIFT_V) <= 6;
+    const driveway = u >= 11 && u <= 19 && v <= 23;
+    if (driveway) {
+      set(x, F, z, shaft ? PARK_LIFT : B2.asphalt);
+      for (let y = F + 1; y <= Math.max(F + 5, heightAt(x, z) + 2); y++) set(x, y, z, AIR);
+    }
+    if (v < 7) continue;
+    for (let level = 1; level <= 3; level++) {
+      const extension = level === 1 && linkedSide;
+      if (extension && (u < 10 || u === 10 && (v < 20 || v > 30))) continue;
+      const y0 = F - level * 5, wall = u === -8 || u === 20 || v === 7 || v === PARK_COMPACT_DEPTH;
+      const elevator = !extension && u === 0 && v === 16;
+      const stripe = v >= 23 && (u % 4 === 0 || v === PARK_COMPACT_DEPTH - 2);
+      const surface = elevator ? B2.elevator : shaft ? PARK_LIFT : stripe && !wall ? B2.road_white : B2.asphalt;
+      set(x, y0, z, surface);
+      for (let y = y0 + 1; y < y0 + 5; y++) set(x, y, z,
+        wall ? (y === y0 + 3 && (u + v) % 5 === 0 ? B2.lamp : B2.smooth_stone) : AIR);
+      if (!wall && !shaft && !elevator && v === 29 && u === -5) set(x, y0 + 1, z, B2.ev_charger);
+      if (level === 1 && !(Math.abs(u) <= 10 && v >= 8 && v <= 18) && !driveway) {
+        set(x, F, z, !wall && v % 6 === 0 && u % 6 === 0 ? B2.lamp : B2.smooth_stone);
+      }
+    }
+  }
+}
+function buildApt(g, inC, set, fillUnder) {
+  const F = g.F, N = aptFloors(F), X0 = 10, O0 = 8, O1 = 18, top = F + 4 * N;
   const put = (du, off, y, b) => { const [x, z] = gCell(g, du, off); if (inC(x, z)) set(x, y, z, b); };
   for (let du = -14; du <= 14; du++) for (let off = 4; off <= 20; off++) {
     const [x, z] = gCell(g, du, off);
     if (!inC(x, z)) continue;
     for (let y = F + 1; y <= Math.min(H - 1, top + 3); y++) set(x, y, z, AIR);
-    // the car park underneath, reached by a long ramp down beside the tower (one block down every two along)
-    const inB = Math.abs(du) <= X0 && off >= O0 && off <= O1, ramp = du >= 11 && du <= 13 && off >= 4 && off <= 12, ext = du >= 11 && du <= 14 && off >= 13 && off <= O1;
-    if (!parkingSide && (inB || ext)) {
-      const pedge = (inB && (du === -X0 || off === O1 || off === O0 || (du === X0 && off < 13))) || (ext && (du === 14 || off === O1));
-      for (let y = PF; y <= F - 1; y++) set(x, y, z, pedge || y === PF ? (y === PF ? B2.asphalt : B2.smooth_stone) : AIR);
-      if (ext) { set(x, F, z, GRASS); fillUnder(x, PF, z, 3); continue; } // grass on the roof over the bottom of the ramp
-      if (inB && !pedge && (Math.abs(du) - 1) % 4 === 0 && (off === 11 || off === 15)) for (let y = PF + 1; y <= F - 1; y++) set(x, y, z, B2.smooth_stone); // pillars
-      if (inB && !pedge && off >= 16 && du % 3 === 0 && Math.abs(du) < X0) set(x, PF, z, B2.road_white); // parking lines
-      fillUnder(x, PF, z, 3);
-    }
-    if (!parkingSide && ramp) {
-      const fl = F - Math.min(5, Math.floor((off - 3) / 2));
-      set(x, fl, z, B2.asphalt); for (let y = fl + 1; y <= F + 3; y++) set(x, y, z, AIR); for (let y = PF; y < fl; y++) set(x, y, z, B2.smooth_stone); fillUnder(x, PF, z, 3);
-      continue;
-    }
+    const inB = Math.abs(du) <= X0 && off >= O0 && off <= O1;
     if (!inB) { set(x, F, z, off <= 7 && Math.abs(du) <= 1 ? B2.smooth_stone : GRASS); fillUnder(x, F, z, 4); continue; }
     // the tower: a slab every 4 blocks, white walls with grey bands, rows of windows
     const edge = Math.abs(du) === X0 || off === O0 || off === O1, corner = Math.abs(du) === X0 && (off === O0 || off === O1);
@@ -12001,11 +12152,9 @@ function buildApt(g, parkingSide, inC, set, fillUnder) {
   const rl = readsLeft(g);
   put(-2 * rl, O0, top + 2, B2.apt_sign_a); put(-1 * rl, O0, top + 2, B2.apt_sign_b); put(1 * rl, O0, top + 2, B2.apt_sign_c); put(3 * rl, O0, top + 2, B2.apt_sign_d); // MAPLE XE APT
   // the elevator: a panel in the car park and on every floor
-  if (!parkingSide) put(0, 16, PF, B2.elevator);
   for (let k = 0; k < N; k++) put(0, 16, F + 4 * k, B2.elevator);
   // lights, chargers in the car park, and a little home on each floor
   for (const du of [-6, 0, 6]) for (const off of [11, 15]) put(du, off, F, B2.lamp);
-  if (!parkingSide) for (const du of [-9, -6, -3, 3, 6, 9]) put(du, 17, PF + 1, B2.ev_charger);
   for (let k = 0; k < N; k++) {
     const y = F + 4 * k;
     if (k > 0) { put(-8, 16, y + 1, BED); put(-7, 16, y + 1, CHEST); put(7, 16, y + 1, BED); put(4, 11, y + 1, B2.red_wool); put(5, 11, y + 1, B2.red_wool); put(-4, 11, y + 1, B2.crafting_table); put(-5, 11, y + 1, B2.furnace); }
@@ -12325,11 +12474,13 @@ let elevStops = null;
 function elevatorStops(x, z) {
   const ys = [];
   for (let y = 1; y < H; y++) if (getBlock(x, y, z) === B2.elevator) ys.push(y);
-  const park = ys.length >= 3 && ys[1] - ys[0] === 5; // apartments: the car park is a little further down
-  return ys.map((y, i) => ({y, label: park ? (i === 0 ? 'B1' : String(i)) : String(i + 1)}));
+  // Inspect the first gaps to keep the labels for existing single-basement towers.
+  let park = 0;
+  while (park < 3 && ys.length >= park + 3 && ys[park + 1] - ys[park] === 5) park++;
+  return ys.map((y, i) => ({y, label: i < park ? 'B' + (park - i) : String(i - park + 1)}));
 }
-function openElevPick(x, y0, z, stops) {
-  elevStops = {x, z, y0, stops};
+function openElevPick(x, y0, z, stops, car = null) {
+  elevStops = {x, z, y0, stops, car};
   elevBtns.textContent = '';
   for (const s of stops.slice().reverse()) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn small' + (s.y === y0 ? ' on' : ''); b.textContent = s.label;
@@ -12344,10 +12495,18 @@ function closeElevPick() { elevPick.hidden = true; elevStops = null; elevIn.blur
 function goFloor(label) {
   const e = elevStops;
   if (!e) return;
-  const want = String(label).trim().toUpperCase().replace(/^P$/, 'B1'), s = e.stops.find(t => t.label === want);
+  const want = String(label).trim().toUpperCase().replace(/^P$/, 'B1'), s = e.stops.find(t => t.label.toUpperCase() === want);
   if (!s) { $('#elevNow').textContent = `There's no floor ${label || '?'} here. Floors ${e.stops[0].label}–${e.stops[e.stops.length - 1].label}`; return; }
   closeElevPick();
   if (s.y === e.y0) { toast(`You're already on floor ${s.label}`, 1200); return; }
+  if (e.car) {
+    if (driving !== e.car || !parkingLiftUnder(e.car) || !moveParkingLift(e.car, s.y)) { toast('The lift exit is blocked.'); return; }
+    P.y = e.car.y + .35;
+    syncCar(e.car, .1);
+    saveDirty = true;
+    toast(`Car lift · ${s.label}`, 1300);
+    return;
+  }
   startElevRide(e.x, e.z, e.y0, s.y, s.label);
 }
 elevIn.addEventListener('keydown', e => {
@@ -12357,6 +12516,32 @@ elevIn.addEventListener('keydown', e => {
 });
 elevIn.addEventListener('keyup', e => e.stopPropagation());
 $('#elevClose').addEventListener('click', closeElevPick);
+$('#bParkingLift').addEventListener('click', openParkingLift);
+function parkingLiftUnder(c) {
+  if (dim !== 'o' || !c || rvLiving || Math.abs(c.speed) > .5) return null;
+  const x = Math.floor(c.x), y = Math.floor(c.y - .05), z = Math.floor(c.z);
+  if (getBlock(x, y, z) !== PARK_LIFT) return null;
+  let top = y;
+  while (top < y + 15 && getBlock(x, top + 5, z) === PARK_LIFT) top += 5;
+  const levels = parkingLevels(top).filter(s => getBlock(x, s.y, z) === PARK_LIFT);
+  return levels.length === 4 ? {x, y, z, levels} : null;
+}
+function openParkingLift() {
+  const lift = parkingLiftUnder(driving);
+  if (!lift) return false;
+  autoPark = null; autopilot = null; cruiseSpeed = null;
+  driving.speed = 0; driving.brake = true;
+  openElevPick(lift.x, lift.y, lift.z, lift.levels, driving);
+  return true;
+}
+function moveParkingLift(c, floor) {
+  const y = floor + 1, x = Math.floor(c.x), z = Math.floor(c.z);
+  if (getBlock(x, floor, z) !== PARK_LIFT) return false;
+  const hit = h => c.rig ? rvHits(c.x, y + h, c.z, c.yaw, c.bends) : carHits(c.x, y + h, c.z, c.yaw, c.m);
+  if ([.3, 1.3, 2.3].some(hit) || parkingCarOccupied(c, c.x, y, c.z, c.yaw)) return false;
+  c.y = c.vis = y; c.vy = c.speed = 0;
+  return true;
+}
 
 /* ---------- the Tesla screen: view from above, park assist, Autopilot, Summon, light show ---------- */
 // While you drive, a screen in the corner shows the gear, speed, battery and a live view from above the car. It
@@ -13162,6 +13347,8 @@ function makeTownSigns(g, j) {
     addSign(grp, g, 0, 8, top + 4, 12, 2, hangulTex('메이플자이', '#5a2d1a'));
     addSign(grp, g, 0, 8, F + 4 * Math.floor(N / 2) + 2.5, 4.5, 1.6, hangulTex(lang === 'en' ? `Bldg ${101 + Math.floor(hash2(j, g.line, 793) * 20)}` : `${101 + Math.floor(hash2(j, g.line, 793) * 20)}동`, '#5a2d1a', 256, 96));
     const side = linkedParkingSide(g);
+    addSign(grp, g, parkingLiftSide(g, side) * (LIFT_U + 5), 8, F + 3.4, 5, 1.1,
+      hangulTex(lang === 'en' ? 'P · CAR LIFT' : 'P · 차량 리프트', '#204e91'));
     if (side) {
       const blue = '#204e91';
       addSign(grp, g, side * 17, 12, F + 4.5, 8, 1.4, hangulTex(lang === 'en' ? 'P · B1 PARKING' : 'P · 지하주차장', blue));
