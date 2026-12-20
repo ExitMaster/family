@@ -384,6 +384,9 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Camping</dt><dd><code>/camp pine</code> and <code>/camp gumtree</code> take you to camp and park your motorhome if you’re driving it.</dd>
       <dt>Appliances</dt><dd>Right-click the electric cooktop to cook raw food without coal. Right-click either door of a refrigerator to open it. The refrigerator needs two blocks of height.</dd>
       <dt>Doors</dt><dd>Craft a wooden door from six oak planks or a diamond door from six diamonds. Place it on a solid floor with two blocks of space. Right-click either half to open or close it. On touch screens, select Place and tap the door.</dd>
+      <dt>Wells and gardens</dt><dd>Use an empty bucket on a well pump. Plant seeds on a garden bed within two blocks of water, then use the ripe plants to harvest food and seeds.</dd>
+      <dt>Fishing</dt><dd>Use a creek rod while looking at open water. Wait for the bobber to dip, then use the rod again to reel in your catch.</dd>
+      <dt>Mansion</dt><dd>Face an open field and type <code>/summon house</code> to build a five-story mansion with an elevator.</dd>
       <dt>Road tunnels</dt><dd><code>/tp hakone tunnel</code> or <code>/tp sydney tunnel</code>.</dd>
       <dt>Helicopter</dt><dd><kbd>Space</kbd>/<kbd>↓</kbd> climb and descend, <kbd>W</kbd>/<kbd>S</kbd> move forward and back, <kbd>←</kbd>/<kbd>→</kbd> turn, <kbd>C</kbd> opens the cockpit view, <kbd>N</kbd> changes the airport waypoint, and <kbd>F</kbd> fires the arcade rifles at monsters. <kbd>Shift</kbd> gets out.</dd>
       <dt>Airplane</dt><dd>Place it, right click to get in. <kbd>W</kbd>/<kbd>S</kbd> speed up and slow down, arrow keys steer (<kbd>↑</kbd> climb, <kbd>↓</kbd> dive, <kbd>←</kbd><kbd>→</kbd> turn), <kbd>C</kbd> changes the view, <kbd>V</kbd> autopilots to the nearest villager's house, <kbd>Shift</kbd> to get out</dd>
@@ -985,6 +988,46 @@ for (const [base, name, edge, colors] of [
   }
 }
 const doorPart = b => DOOR_PARTS[b - WOOD_DOOR];
+const WELL_PUMP = 400, GARDEN_BED = 401, GARDEN_LANTERN = 402, TRAIL_PAVER = 403, TIDE_TILE = 404, INLAY_PLANKS = 405;
+const CROPS = [
+  {name: 'Sunberry', fruit: 451, seed: 450, food: 3, ripe: [239, 99, 89], icon: '#ed6558'},
+  {name: 'Honeyroot', fruit: 453, seed: 452, food: 4, ripe: [241, 178, 57], icon: '#efa535'},
+  {name: 'Cloudbean', fruit: 455, seed: 454, food: 3, ripe: [153, 205, 245], icon: '#a0cff6'},
+];
+const CROP_FIRST = 406, CROP_STAGES = 3, CREEK_ROD = 456, GARDEN_BOWL = 457;
+const isCrop = b => b >= CROP_FIRST && b < CROP_FIRST + CROPS.length * CROP_STAGES;
+const cropKind = b => CROPS[Math.floor((b - CROP_FIRST) / CROP_STAGES)];
+const cropStage = b => (b - CROP_FIRST) % CROP_STAGES;
+function homesteadBlock(id, name, top, side = top, bottom = top) {
+  def(id, name, tileOf(top), bottom === top ? undefined : tileOf(bottom), side === top ? undefined : tileOf(side));
+}
+homesteadBlock(WELL_PUMP, 'Well pump', metalT([44, 110, 120]), () => (x, y, r) => {
+  if ((y >= 4 && y <= 6 && x >= 4 && x <= 12) || (x >= 9 && x <= 12 && y >= 6 && y <= 9)) return J([213, 170, 70], r, 8);
+  return J(x === 0 || x === 15 || y === 0 || y === 15 ? [24, 70, 74] : [53, 126, 130], r, 9);
+});
+homesteadBlock(GARDEN_BED, 'Garden bed', () => (x, y, r) => J(x < 2 || x > 13 || y < 2 || y > 13 ? [148, 95, 56] : [90, 58, 39], r, 22),
+  plankT([155, 103, 63]));
+homesteadBlock(GARDEN_LANTERN, 'Garden lantern', metalT([78, 67, 61]), () => (x, y, r) =>
+  J(y < 2 || y > 12 || x < 2 || x > 13 || x === 7 ? [66, 54, 45] : [255, 218 - y * 3, 139 - y * 4], r, 10));
+homesteadBlock(TRAIL_PAVER, 'Trail paver', () => (x, y, r) =>
+  J(((x + (y >= 8 ? 4 : 0)) % 8 === 0 || y % 8 === 0) ? [100, 94, 82] : [185, 169, 148], r, 12));
+homesteadBlock(TIDE_TILE, 'Tide mosaic', () => (x, y, r) => {
+  const band = (x + y + Math.floor(x / 4)) % 8;
+  return J(y === 0 || x === 0 ? [212, 224, 212] : band < 2 ? [232, 222, 183] : band < 5 ? [79, 168, 164] : [49, 116, 141], r, 7);
+});
+homesteadBlock(INLAY_PLANKS, 'Inlay planks', () => (x, y, r) =>
+  J((x + y) % 12 < 2 || (x - y + 24) % 12 < 2 ? [226, 167, 94] : [114, 70, 57], r, 10));
+LIGHT[GARDEN_LANTERN] = 1;
+for (const [index, crop] of CROPS.entries()) for (let stage = 0; stage < CROP_STAGES; stage++) {
+  const t = tileOf(() => (x, y, r) => {
+    if (stage === 2 && Math.hypot(x - (y < 5 ? 10 : 5), y - (y < 5 ? 3 : 8)) < 2.6) return J(crop.ripe, r, 12);
+    if (Math.abs(x - 7.5) < 1.3 || (x > 1 && x < 14 && ((x + y * 2) % 11 < 3) && y > 3)) return J([78, 153, 67], r, 15);
+    return [0, 0, 0, 0];
+  });
+  const id = CROP_FIRST + index * CROP_STAGES + stage;
+  def(id, crop.name + ' plant', t);
+  SOLID[id] = AOS[id] = 0; TRANSP[id] = 1;
+}
 // how they look and behave
 const LEAFY = new Uint8Array(NB); LEAFY[LEAVES] = 1;
 for (const id of BGROUP.leaves) TRANSP[id] = LEAFY[id] = 1;
@@ -1312,9 +1355,11 @@ function getChunk(cx, cz) {
   let c = chunks.get(k);
   if (!c) {
     const data = genData(cx, cz);
-    c = {cx, cz, data, torches: torchSet(data), mesh: null, water: null, built: false, dirty: false};
-    chunks.set(k, c);
     const changes = edits.get(k);
+    c = {cx, cz, data, torches: torchSet(data), crops: new Map(), mesh: null, water: null, built: false, dirty: false};
+    chunks.set(k, c);
+    // Newly generated terrain has no crops. Saved and shared crops are ordinary block edits.
+    if (changes) for (const [i, b] of changes) if (isCrop(b)) c.crops.set(i, 0);
     if (changes && !mp.on) for (const [i, b] of changes) if (IS_LAVA[b]) {
       wakeFluid(lavaQ, cx * CS + Math.floor(i / H) % CS, i % H, cz * CS + Math.floor(i / (H * CS)));
     }
@@ -1338,6 +1383,8 @@ function setBlock(x, y, z, b, publish = true) {
   if ((old === CHEST || old === FRIDGE) && !mp.applying) chestBroken(x, y, z);
   if (!mp.applying) signsLose(x, y, z, b);
   c.data[i] = b;
+  if (isCrop(b)) c.crops.set(i, 0);
+  else if (isCrop(old)) c.crops.delete(i);
   if (LIGHT[old] || LIGHT[b]) {
     if (LIGHT[b]) c.torches.add(i); else c.torches.delete(i);
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) markDirty(cx + dx, cz + dz);
@@ -1353,6 +1400,7 @@ function setBlock(x, y, z, b, publish = true) {
   saveDirty = true;
   if (publish && mp.on && !mp.applying) mpSendEdit(x, y, z, b);
   if (!mp.applying) {
+    if (old === GARDEN_BED && isCrop(getBlock(x, y + 1, z))) setBlock(x, y + 1, z, AIR);
     if (old === FRIDGE && getBlock(x, y + 1, z) === FRIDGE_TOP) setBlock(x, y + 1, z, AIR);
     if (old === FRIDGE_TOP && getBlock(x, y - 1, z) === FRIDGE) setBlock(x, y - 1, z, AIR);
     const door = doorPart(old);
@@ -1434,6 +1482,7 @@ function buildChunk(c) {
       if (!b) continue;
       if (isTorch(b)) { emitTorch(o, ox + x, y, oz + z, wallTorchSupport(b)); continue; }
       if (isFire(b)) { emitFire(o, ox + x, y, oz + z, b === WILDFIRE); continue; }
+      if (isCrop(b)) { emitCrop(o, ox + x, y, oz + z, b, litAt(pi), near); continue; }
       if (doorPart(b)) { emitDoor(o, pi, ox + x, y, oz + z, b, near); continue; }
       if (b === BED) { emitBed(o, ox + x, y, oz + z, litAt(pi), near.length ? torchLight(near, ox + x + .5, y + 1, oz + z + .5, [0, 1, 0]) : 0); continue; }
       if (b === B2.ev_charger) { emitCharger(o, pi, ox + x, y, oz + z, near); continue; }
@@ -1484,6 +1533,19 @@ function emitDoor(g, pi, x, y, z, b, near) {
       g.u.push(k === 0 || k === 3 ? u0 : u1, k < 2 ? v0 : v1);
     }
     g.i.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  }
+}
+function emitCrop(g, x, y, z, b, sun, near) {
+  const height = [.29, .57, .86][cropStage(b)], pad = (1 - height) / 2;
+  const [u0, u1, v0, v1] = TUV[BLOCKS[b].t[0]];
+  const light = torchLight(near, x + .5, y + height / 2, z + .5, [0, 1, 0]);
+  for (const flip of [false, true]) {
+    const start = g.p.length / 3, a = pad, c = 1 - pad, az = flip ? c : a, cz = flip ? a : c;
+    g.p.push(x + a, y, z + az, x + c, y, z + cz, x + c, y + height, z + cz, x + a, y + height, z + az);
+    g.u.push(u0, v0, u1, v0, u1, v1, u0, v1);
+    for (let i = 0; i < 4; i++) { g.c.push(.86, .86, .86); g.l.push(sun, light); }
+    g.i.push(start, start + 1, start + 2, start, start + 2, start + 3,
+      start, start + 2, start + 1, start, start + 3, start + 2);
   }
 }
 // Bake the Supercharger shell and cable into the chunk. The red recess is open from either side.
@@ -1804,6 +1866,7 @@ function act(button, repeat = false) {
   if (dead || sleeping || riding || driving || passenger || subRide || flight || ktxRide || fhRide || voyage || ski || coach || signEditing) return;
   if ((button === 2 || button === 0 && TOUCH) && useCraneControls()) return;
   if (button === 2 && inv[sel] && inv[sel].id === BOW) { drawBow(); return; }
+  if (button === 2 && inv[sel]?.id === CREEK_ROD) { if (!repeat) useCreekRod(); return; }
   if (button === 0 || button === 2) {
     const far = target ? Math.hypot(target.x + .5 - cam.position.x, target.y + .5 - cam.position.y, target.z + .5 - cam.position.z) : 5;
     const sg = signHit(Math.min(5, far));
@@ -1856,6 +1919,8 @@ function act(button, repeat = false) {
   if (button === 2 && target && inv[sel] && inv[sel].id === KNIFE) { cutOpen(target); return; }
   if (button === 0 && dim === 'e' && endHit()) return;
   const s = inv[sel];
+  if (button === 2 && target && isCrop(target.b)) { if (!repeat) harvestCrop(target); return; }
+  if (button === 2 && s && CROPS.some(crop => crop.seed === s.id)) { plantCrop(s.id); return; }
   if (button === 0) {
     const reach = target ? Math.hypot(target.x + .5 - cam.position.x, target.y + .5 - cam.position.y, target.z + .5 - cam.position.z) - .4 : 4;
     const m = mobHit(Math.min(4, reach));
@@ -1907,7 +1972,8 @@ function act(button, repeat = false) {
     }
   } else if (button === 1) {
     if (target.b === BEDROCK) return;
-    const pick = target.b === FRIDGE_TOP ? FRIDGE : isTorch(target.b) ? TORCH : (doorPart(target.b)?.base ?? target.b);
+    const pick = isCrop(target.b) ? cropKind(target.b).seed : target.b === FRIDGE_TOP ? FRIDGE :
+      isTorch(target.b) ? TORCH : (doorPart(target.b)?.base ?? target.b);
     const at = inv.slice(0, 9).findIndex(t => t && t.id === pick);
     if (at >= 0) selectSlot(at);
     else if (mode === 'c') { inv[sel] = {id: pick, n: 1}; renderHotbar(); selectSlot(sel); saveDirty = true; }
@@ -1971,6 +2037,7 @@ function unloadFar() {
   }
 }
 function resetWorld() {
+  clearCreekCast();
   lavaQ.clear(); waterQ.clear();
   fireAges.clear();
   for (const block of floatingBlocks) scene.remove(block.mesh);
@@ -3013,6 +3080,19 @@ item(NETHERITE_INGOT, 'Netherite ingot', g => {
   rects(g, '#4e3f5c', [[3, 10, 10, 2], [11, 7, 2, 3]]);
   rects(g, '#c7b5d0', [[5, 6, 4, 1]]);
 });
+for (const crop of CROPS) {
+  item(crop.seed, crop.name + ' seeds', g => rects(g, crop.icon, [[5, 6, 2, 2], [9, 5, 2, 2], [8, 9, 2, 2], [5, 10, 2, 2]]));
+  item(crop.fruit, crop.name, lump(crop.icon, '#f4edca', '#635552'), {food: crop.food});
+}
+item(CREEK_ROD, 'Creek rod', g => {
+  diag(g, '#9d6949', 2, 13, 11, 1, -1, 1);
+  rects(g, '#97c7c5', [[12, 3, 1, 8], [12, 11, 2, 2]]);
+  rects(g, '#e5765e', [[12, 12, 2, 2]]);
+}, {max: 1});
+item(GARDEN_BOWL, 'Garden bowl', g => {
+  rects(g, '#8b634c', [[2, 8, 12, 3], [4, 11, 8, 2]]);
+  rects(g, '#8bc16b', [[3, 7, 10, 2]]); rects(g, '#efa45e', [[4, 6, 3, 2], [9, 6, 3, 2]]);
+}, {food: 11});
 
 item(WSWORD, 'Wooden sword', sword('#b08a52', '#7a5a32'), {dmg: 4, max: 1});
 item(SSWORD, 'Stone sword', sword('#9a9a9a', '#5e5e5e'), {dmg: 5, max: 1});
@@ -3030,7 +3110,7 @@ const SHAPE_MATS = [['stone', 'Stone', STONE], ['quartz', 'Quartz', B2.quartz], 
 { let id = 31;
   for (const [mk, mn, m] of SHAPE_MATS) SHAPES.forEach(([sk, sn], s) => { const t = BLOCKS[m].t; def(id, `${mn} ${sn}`, t[0], t[1], t[2]); B2[mk + '_' + sk] = id; SHAPE[id] = s + 1; SHAPE_MAT[id] = m; TRANSP[id] = 1; AOS[id] = 0; id++; }); }
 const PALETTE = [...BLOCKS.keys()].filter(i => BLOCKS[i] && i !== FRIDGE_TOP && i !== WILDFIRE && !IS_FLOW[i] &&
-  !wallTorchSupport(i) && (!doorPart(i) || i === doorPart(i).base)).concat(Object.keys(ITEMS).map(Number));
+  !wallTorchSupport(i) && !isCrop(i) && (!doorPart(i) || i === doorPart(i).base)).concat(Object.keys(ITEMS).map(Number));
 function outline(c) {
   const g = c.getContext('2d'), im = g.getImageData(0, 0, 16, 16), d = im.data, a = i => d[i * 4 + 3];
   const add = [];
@@ -3075,10 +3155,25 @@ for (let i = WOOD_DOOR; i < WOOD_DOOR + DOOR_PARTS.length; i++) {
   HARD[i] = base === WOOD_DOOR ? HARD[PLANKS] : 2.4;
   MAT[i] = base === WOOD_DOOR ? 'wood' : 'rock';
 }
+for (let i = CROP_FIRST; isCrop(i); i++) {
+  HARD[i] = .15;
+  DROP[i] = cropStage(i) === CROP_STAGES - 1 ? cropKind(i).fruit : cropKind(i).seed;
+}
 const RECIPES = [
   [PLANKS, 4, [[LOG, 1]]],
   [WOOD_DOOR, 1, [[PLANKS, 6]]],
   [DIAMOND_DOOR, 1, [[DIAMOND, 6]]],
+  [WELL_PUMP, 1, [[IRONI, 2], [COBBLE, 4]]],
+  [GARDEN_BED, 2, [[DIRT, 2], [PLANKS, 2]]],
+  [GARDEN_LANTERN, 2, [[TORCH, 2], [GLASS, 2], [IRONI, 1]]],
+  [TRAIL_PAVER, 4, [[COBBLE, 4], [SAND, 1]]],
+  [TIDE_TILE, 4, [[BRICK, 2], [SAND, 2], [B2.cyan_wool, 1]]],
+  [INLAY_PLANKS, 4, [[PLANKS, 3], [B2.darkoak_planks, 1]]],
+  [CREEK_ROD, 1, [[STICK, 3], [WOOL, 1]]],
+  [CROPS[0].seed, 2, [[APPLE, 1]]],
+  [CROPS[1].seed, 2, [[B2.melon, 1]]],
+  [CROPS[2].seed, 2, [[LEAVES, 2]]],
+  [GARDEN_BOWL, 1, CROPS.map(crop => [crop.fruit, 1])],
   [STICK, 4, [[PLANKS, 2]]],
   [WPICK, 1, [[PLANKS, 3], [STICK, 2]]],
   [WSWORD, 1, [[PLANKS, 2], [STICK, 1]]],
@@ -3832,6 +3927,8 @@ function buildWell({x, z, h}, set) {
     if (dx && dz) { set(wx, h + 2, wz, LOG); set(wx, h + 3, wz, LOG); }
     set(wx, h + 4, wz, PLANKS);
   }
+  set(x, h + 1, z, WELL_PUMP);
+  set(x, h + 4, z, GARDEN_LANTERN);
 }
 
 /* ---------- villagers & trading ---------- */
@@ -6442,7 +6539,8 @@ CMDS.summon = a => { // /summon zombie, /summon 100 zombie, /summon zombie 100, 
   const num = ((a || '').match(/\d+/) || [])[0];
   const q = (a || '').toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '');
   if (q === 'garage') return summonGarage();
-  if (/^(house|tower|lookout|lookouttower|stonetower|castle)$/.test(q)) { buildTower(); return 'A stone lookout tower appeared! Go in the door and jump up the spiral stairs to the top'; }
+  if (/^(house|mansion)$/.test(q)) return summonMansion();
+  if (/^(tower|lookout|lookouttower|stonetower|castle)$/.test(q)) { buildTower(); return 'A stone lookout tower appeared! Go in the door and jump up the spiral stairs to the top'; }
   const groups = {
     monster: Object.keys(KINDS).filter(k => KINDS[k].hostile),
     animal: Object.keys(KINDS).filter(k => !KINDS[k].hostile && !KINDS[k].villager && !KINDS[k].golem && k !== 'clone'),
@@ -7251,7 +7349,78 @@ function treeKind(wx, wz, h) {
   return [LOG, LEAVES];
 }
 
-/* ---------- /summon house: a stone lookout tower ---------- */
+/* ---------- summoned buildings ---------- */
+function summonMansion() {
+  if (dim !== 'o' || dead || driving || riding || passenger) return 'Stand on open ground in the Big World to summon a mansion.';
+  const startingFloor = Math.floor(P.y) - 1;
+  if (startingFloor < 5 || startingFloor + 21 >= H) return 'Move to open ground with room for five stories.';
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+  const ax = Math.abs(fx) > Math.abs(fz) ? Math.sign(fx) : 0, az = ax ? 0 : Math.sign(fz);
+  const earth = new Set([GRASS, DIRT, STONE, SAND, SNOW, B2.gravel, B2.andesite]);
+  let frontX, frontZ, floor;
+  const position = (u, v) => [frontX + u * az + v * ax, frontZ - u * ax + v * az];
+  const clear = () => {
+    for (let u = -6; u <= 6; u++) for (let v = 0; v <= 10; v++) {
+      const [x, z] = position(u, v);
+      const base = getBlock(x, floor, z);
+      if (base !== AIR && !earth.has(base)) return false;
+      let grounded = false;
+      for (let y = floor; y >= floor - 4; y--) {
+        const b = getBlock(x, y, z);
+        if (earth.has(b)) { grounded = true; break; }
+        if (b !== AIR) return false;
+      }
+      if (!grounded) return false;
+      for (let y = floor + 1; y <= floor + 21; y++) if (getBlock(x, y, z) !== AIR) return false;
+    }
+    return true;
+  };
+  let found = false;
+  site: for (const d of [5, 13, 23, 36]) {
+    frontX = Math.floor(P.x + ax * d); frontZ = Math.floor(P.z + az * d);
+    for (const lift of [0, 1, 2, 3]) {
+      floor = startingFloor + lift;
+      if (floor + 21 < H && clear()) { found = true; break site; }
+    }
+  }
+  if (!found) return 'The mansion needs an open, fairly flat area. Face a clear field and try again.';
+  const changes = {};
+  const put = (u, h, v, b) => {
+    const [x, z] = position(u, v), y = floor + h;
+    if (setBlock(x, y, z, b, false) && mp.on) changes[[here(), x, y, z].join('_')] = b;
+  };
+  for (let u = -6; u <= 6; u++) for (let v = 0; v <= 10; v++) {
+    const [x, z] = position(u, v), edge = Math.abs(u) === 6 || v === 0 || v === 10;
+    for (let h = -1; h >= -4 && getBlock(x, floor + h, z) === AIR; h--) put(u, h, v, SBRICK);
+    for (let h = 0; h <= 20; h++) {
+      if (h === 20) { put(u, h, v, edge ? B2.darkoak_planks : TIDE_TILE); if (edge) put(u, 21, v, SBRICK); continue; }
+      if (h % 4 === 0) { put(u, h, v, edge ? B2.quartz : h === 0 ? TRAIL_PAVER : INLAY_PLANKS); continue; }
+      if (!edge || (u === 0 && v === 0 && h <= 2)) continue;
+      const window = h % 4 !== 3 && (v === 0 || v === 10 ? Math.abs(u) < 6 && Math.abs(u) % 3 !== 0 : v % 3 !== 0);
+      put(u, h, v, window ? GLASS : Math.abs(u) === 6 && (v === 0 || v === 10) ? B2.darkoak_log : B2.quartz);
+    }
+  }
+  const door = WOOD_DOOR + (ax ? 4 : 0);
+  put(0, 1, 0, door); put(0, 2, 0, door + 1);
+  if (floor > startingFloor) for (let v = -3; v < 0; v++) for (let u = -1; u <= 1; u++) {
+    const [x, z] = position(u, v), h = v + 1;
+    if (getBlock(x, floor + h, z) === AIR && getBlock(x, floor + h + 1, z) === AIR) put(u, h, v, TRAIL_PAVER);
+  }
+  for (let h = 0; h < 20; h += 4) {
+    put(4, h, 8, B2.elevator);
+    put(-3, h + 4, 3, GARDEN_LANTERN); put(3, h + 4, 5, GARDEN_LANTERN);
+  }
+  put(-4, 1, 4, B2.blue_wool); put(-4, 1, 5, B2.blue_wool); put(-2, 1, 5, B2.darkoak_planks);
+  put(-4, 5, 8, COOKTOP); put(-3, 5, 8, FRIDGE); put(-3, 6, 8, FRIDGE_TOP);
+  put(-4, 9, 8, BED); put(-3, 9, 8, CHEST); put(0, 9, 8, BED);
+  put(-5, 13, 7, B2.bookshelf); put(-5, 14, 7, B2.bookshelf); put(-3, 13, 6, B2.crafting_table);
+  for (let u = -4; u <= 1; u++) put(u, 16, 7, GARDEN_BED);
+  put(-3, 16, 8, WATERB); put(0, 16, 8, WATERB);
+  // Glazed ceiling panels let daylight into the garden floor.
+  for (let u = -4; u <= 1; u++) put(u, 20, 7, GLASS);
+  if (mp.on) quiet(mp.fb.update(R('/edits'), changes));
+  return 'A five-story mansion appeared! Step onto the elevator panel near the back to choose a floor.';
+}
 // A 5×5 stone-brick tower 14 blocks high in front of you, door facing you, windows on every side, a spiral stair inside
 // (jump up each step), and a 7×7 lookout platform with battlements and torches on top.
 function buildTower() {
@@ -7739,13 +7908,17 @@ function liquidHit(maxD) {
 }
 function useBucket(s) {
   if (s.id === BUCKET) {
+    if (target?.b === WELL_PUMP) {
+      const {x, y, z} = target;
+      if (getBlock(x, y - 1, z) !== WATERB) { toast('Place the well pump directly over a water source.'); return; }
+      fillBucket(s, WATER_BUCKET);
+      toast('Filled your bucket at the well.');
+      return;
+    }
     const h = liquidHit(5);
     if (!h) { toast('Look at a water or lava source to fill the bucket'); return; }
     setBlock(h.x, h.y, h.z, AIR);
-    const full = h.b === LAVA ? LAVA_BUCKET : WATER_BUCKET;
-    if (s.n > 1) { s.n--; give(full, 1); } else inv[sel] = {id: full, n: 1};
-    noise(.25, 'lowpass', 900, 1, .4);
-    renderHotbar(); saveDirty = true;
+    fillBucket(s, h.b === LAVA ? LAVA_BUCKET : WATER_BUCKET);
     return;
   }
   if (!target) return;
@@ -7756,6 +7929,104 @@ function useBucket(s) {
   noise(.3, 'lowpass', b === LAVA ? 500 : 1400, .8, .5);
   if (mode === 's') { inv[sel] = {id: BUCKET, n: 1}; renderHotbar(); saveDirty = true; }
   liquidsMeet(wx, wy, wz);
+}
+function fillBucket(s, full) {
+  if (s.n > 1) { s.n--; give(full, 1); } else inv[sel] = {id: full, n: 1};
+  noise(.25, 'lowpass', 900, 1, .4);
+  renderHotbar(); saveDirty = true;
+}
+
+/* ---------- gardens and fishing ---------- */
+function plantCrop(seed) {
+  if (target?.b !== GARDEN_BED) { toast('Use the seeds on a garden bed.'); return; }
+  const {x, y, z} = target;
+  if (y + 1 >= H || getBlock(x, y + 1, z) !== AIR) return;
+  const index = CROPS.findIndex(crop => crop.seed === seed);
+  if (setBlock(x, y + 1, z, CROP_FIRST + index * CROP_STAGES) && mode === 's') use1(sel);
+}
+function harvestCrop({x, y, z}) {
+  const b = getBlock(x, y, z);
+  if (!isCrop(b)) return;
+  if (cropStage(b) < CROP_STAGES - 1) { toast('Still growing. Keep water within two blocks of the bed.'); return; }
+  if (!setBlock(x, y, z, AIR)) return;
+  const crop = cropKind(b);
+  give(crop.fruit, 2); give(crop.seed, 1);
+  toast('Picked ' + crop.name.toLowerCase() + ' and saved a seed.');
+}
+function wateredGarden(x, y, z) {
+  for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+    if (Math.abs(dx) + Math.abs(dz) <= 2 && (IS_WATER[getBlock(x + dx, y - 1, z + dz)] || IS_WATER[getBlock(x + dx, y, z + dz)])) return true;
+  }
+  return dim === 'o' && weather !== 'clear' && colTop(x, z) < y;
+}
+let gardenTick = 0;
+function growGardens(dt) {
+  gardenTick += dt;
+  if (gardenTick < 1) return;
+  const elapsed = gardenTick;
+  gardenTick = 0;
+  const otherGardeners = mp.on ? [...avatars].filter(([id, a]) =>
+    id < mp.uid && a.p?.d === here() && Date.now() - a.seen < 60000).map(([, a]) => a.p) : [];
+  for (const c of chunks.values()) for (const [i, age] of c.crops) {
+    const b = c.data[i];
+    if (!isCrop(b)) { c.crops.delete(i); continue; }
+    if (cropStage(b) === CROP_STAGES - 1) continue;
+    const x = c.cx * CS + Math.floor(i / H) % CS, y = i % H, z = c.cz * CS + Math.floor(i / (CS * H));
+    if (Math.hypot(x - P.x, y - P.y, z - P.z) > 24) continue;
+    if (otherGardeners.some(p => Math.hypot(x - p.x, y - p.y, z - p.z) <= 24)) continue;
+    if (getBlock(x, y - 1, z) !== GARDEN_BED) { setBlock(x, y, z, AIR); continue; }
+    if (SOLID[getBlock(x, y + 1, z)] || !wateredGarden(x, y, z)) continue;
+    if (age + elapsed >= 8) setBlock(x, y, z, b + 1);
+    else c.crops.set(i, age + elapsed);
+  }
+}
+let creekCast = null, creekBobber = null;
+function clearCreekCast() {
+  creekCast = null;
+  if (creekBobber) creekBobber.visible = false;
+}
+function useCreekRod() {
+  if (creekCast) {
+    const caught = creekCast.remaining <= 0 && creekCast.remaining >= -2.7;
+    clearCreekCast();
+    if (caught) { give(RFISH, 1); toast('You caught a fish!'); }
+    else toast('Reeled in. Wait for the bobber to dip on the next cast.');
+    return;
+  }
+  const h = liquidHit(12);
+  if (!h || h.b !== WATERB || !IS_WATER[getBlock(h.x, h.y - 1, h.z)] || IS_WATER[getBlock(h.x, h.y + 1, h.z)] ||
+      N6.filter(([, dy]) => dy === 0).every(([dx, , dz]) => !IS_WATER[getBlock(h.x + dx, h.y, h.z + dz)])) {
+    toast('Aim the rod at the surface of open water.');
+    return;
+  }
+  creekCast = {...h, dim: here(), remaining: 2.8 + Math.random() * 3.4};
+  if (!creekBobber) {
+    creekBobber = new THREE.Group();
+    part(creekBobber, 0xe65746, .17, .12, .17, 0, -.05, 0);
+    part(creekBobber, 0xfaf0de, .17, .1, .17, 0, .055, 0);
+    scene.add(creekBobber);
+  }
+  creekBobber.visible = true;
+  renderCreekBobber();
+  toast('Wait for a bite, then use the rod again.');
+}
+function renderCreekBobber() {
+  const {x, y, z, remaining} = creekCast;
+  const dipping = remaining <= 0 ? -.14 - Math.sin(remaining * 10) * .1 : Math.sin(performance.now() / 160) * .035;
+  creekBobber.position.set(x + .5, y + waterTop(WATERB) + dipping, z + .5);
+}
+function updateCreekCast(dt) {
+  if (!creekCast) return;
+  const {x, y, z, dim} = creekCast;
+  if (dim !== here() || dead || driving || riding || passenger || inv[sel]?.id !== CREEK_ROD ||
+      Math.hypot(P.x - x - .5, P.y - y, P.z - z - .5) > 14 || !IS_WATER[getBlock(x, y, z)]) {
+    clearCreekCast(); return;
+  }
+  const wasWaiting = creekCast.remaining > 0;
+  creekCast.remaining -= dt;
+  if (wasWaiting && creekCast.remaining <= 0) { tone(700, 420, .12, .14, 'sine'); toast('Bite! Reel in now!', 2400); }
+  if (creekCast.remaining < -2.7) { clearCreekCast(); toast('The fish got away.'); return; }
+  renderCreekBobber();
 }
 
 /* ---------- ASMR mode ---------- */
@@ -19682,7 +19953,7 @@ function loop(now) {
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();
-    updateWeather(dt); updateSchool(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateForeignTraffic(dt); updateFMetro(dt); updateFH(dt); updatePorts(dt); updateSki(dt); updateFireworks(dt); updateZoo(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
+    updateWeather(dt); updateSchool(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); growGardens(dt); updateCreekCast(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateForeignTraffic(dt); updateFMetro(dt); updateFH(dt); updatePorts(dt); updateSki(dt); updateFireworks(dt); updateZoo(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     { // Korea's street grid (its cars, people, trains and signs) goes away when you're abroad or out at sea
       const d0 = dim; if (dim === 'o' && (P.x >= ATLAS_X || zoneAt(P.x, P.z) !== 'kr')) dim = 'abroad';
       try { updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateLandmarkSigns(dt); updateRiverSigns(dt); updateCruise(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); updateTraffic(dt); updatePeds(dt); } finally { dim = d0; }

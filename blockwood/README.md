@@ -253,8 +253,16 @@ Characters aged 15 or older can visit school whenever they want.
   portal next to where you arrive takes you home (so does `/spawn`). Pets and clones come along.
   In a multiplayer room, friends can come too: through your portal, or with `/tp NAME`. Everyone
   in a dream world sees each other and what they build, and `/find` says which world you're in.
-- **`/summon house`** builds a stone lookout tower in front of you: a door facing you, windows,
-  a spiral stair inside (jump up each step) and a lookout platform with battlements and torches.
+- **`/summon house`** builds a five-story mansion in front of you on open ground. Ride the elevator between
+  the lounge, kitchen, bedrooms, study, and top-floor garden. Use `/summon tower` for the stone lookout tower.
+- **Wells and garden beds**. Right-click a well pump with an empty bucket to fill it. Village wells have pumps,
+  and you can craft one and place it directly above a water source. Craft Sunberry seeds from apples,
+  Honeyroot seeds from melon blocks, or Cloudbean seeds from oak leaves. Plant them in garden beds within
+  two blocks of water or in the open rain. Use ripe crops to harvest food and a replacement seed.
+  Combine one of each crop to make a garden bowl.
+- **Fishing**. Craft a Creek rod from three sticks and one wool. Use it while looking at the surface of open
+  water, then use it again when the bobber dips to catch a fish. On touch, select Place and tap to cast and reel.
+- **Building materials**. Craft Garden lanterns, Trail pavers, Tide mosaics, and Inlay planks in the backpack.
 - **Chests**: craft one from 8 oak planks (or pick it in Creative). Right-click a chest to open it:
   click things in your backpack to put them in (54 slots), click things in the chest to take them out.
   In Creative, clicking any block puts 64 of it in. Breaking a chest gives you everything inside.
