@@ -383,7 +383,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Passenger seats</dt><dd>Press <kbd>V</kbd> to move to an empty seat in a car, motorhome, or helicopter.</dd>
       <dt>Camping</dt><dd><code>/camp pine</code> and <code>/camp gumtree</code> take you to camp and park your motorhome if you’re driving it.</dd>
       <dt>Appliances</dt><dd>Right-click the electric cooktop to cook raw food without coal. Right-click either door of a refrigerator to open it. The refrigerator needs two blocks of height.</dd>
-      <dt>Wooden door</dt><dd>Craft one from six planks and place it on a solid floor with two blocks of space. Right-click either half to open or close it. On touch screens, select Place and tap the door.</dd>
+      <dt>Doors</dt><dd>Craft a wooden door from six oak planks or a diamond door from six diamonds. Place it on a solid floor with two blocks of space. Right-click either half to open or close it. On touch screens, select Place and tap the door.</dd>
       <dt>Road tunnels</dt><dd><code>/tp hakone tunnel</code> or <code>/tp sydney tunnel</code>.</dd>
       <dt>Helicopter</dt><dd><kbd>Space</kbd>/<kbd>↓</kbd> climb and descend, <kbd>W</kbd>/<kbd>S</kbd> move forward and back, <kbd>←</kbd>/<kbd>→</kbd> turn, <kbd>C</kbd> opens the cockpit view, <kbd>N</kbd> changes the airport waypoint, and <kbd>F</kbd> fires the arcade rifles at monsters. <kbd>Shift</kbd> gets out.</dd>
       <dt>Airplane</dt><dd>Place it, right click to get in. <kbd>W</kbd>/<kbd>S</kbd> speed up and slow down, arrow keys steer (<kbd>↑</kbd> climb, <kbd>↓</kbd> dive, <kbd>←</kbd><kbd>→</kbd> turn), <kbd>C</kbd> changes the view, <kbd>V</kbd> autopilots to the nearest villager's house, <kbd>Shift</kbd> to get out</dd>
@@ -965,19 +965,23 @@ for (let i = 1; i <= 7; i++) nb('water_flow' + i, 'Flowing water', T.WATER);
 nb('water_fall', 'Flowing water', T.WATER);
 const WFLOW = [0, 1, 2, 3, 4, 5, 6, 7].map(i => i ? B2['water_flow' + i] : 0), WFALL = B2.water_fall, WATER_FLOWS = [...WFLOW.slice(1), WFALL];
 // Keep the door states above the item IDs used by existing saves.
-const WOOD_DOOR = 384, DOOR_PARTS = [];
-{
+const WOOD_DOOR = 384, DIAMOND_DOOR = 392, DOOR_PARTS = [];
+for (const [base, name, edge, colors] of [
+  [WOOD_DOOR, 'Wooden door', T.PLANKS, [[232, 181, 81], [117, 75, 40], [155, 105, 61], [181, 126, 75]]],
+  [DIAMOND_DOOR, 'Diamond door', BLOCKS[B2.diamond_block].t[0], [[225, 255, 253], [30, 128, 144], [111, 237, 230], [67, 195, 200]]],
+]) {
+  const [handle, trim, inset, face] = colors;
   const tiles = [false, true].map(top => tileOf(() => (x, y, rand) => {
-    if (!top && x >= 12 && x <= 13 && y >= 2 && y <= 3) return J([232, 181, 81], rand, 8);
+    if (!top && x >= 12 && x <= 13 && y >= 2 && y <= 3) return J(handle, rand, 8);
     const frame = x < 2 || x > 13 || y === 0 || y === 15;
     const panel = x > 3 && x < 12 && y > 3 && y < 12;
-    return J(frame ? [117, 75, 40] : panel ? [155, 105, 61] : [181, 126, 75], rand, 10);
+    return J(frame ? trim : panel ? inset : face, rand, 10);
   }));
   for (const acrossZ of [true, false]) for (const open of [false, true]) for (const upper of [false, true]) {
     const id = WOOD_DOOR + DOOR_PARTS.length;
-    def(id, 'Wooden door', T.PLANKS, T.PLANKS, tiles[+upper]);
+    def(id, name, edge, edge, tiles[+upper]);
     SOLID[id] = +!open; AOS[id] = 0; TRANSP[id] = 1;
-    DOOR_PARTS.push({upper, open, bounds: acrossZ !== open ? [1, 1, .16] : [.16, 1, 1]});
+    DOOR_PARTS.push({base, upper, open, bounds: acrossZ !== open ? [1, 1, .16] : [.16, 1, 1]});
   }
 }
 const doorPart = b => DOOR_PARTS[b - WOOD_DOOR];
@@ -1354,7 +1358,7 @@ function setBlock(x, y, z, b, publish = true) {
     const door = doorPart(old);
     if (door && !doorPart(b)) {
       const otherY = y + (door.upper ? -1 : 1), other = doorPart(getBlock(x, otherY, z));
-      if (other && other.upper !== door.upper) setBlock(x, otherY, z, AIR);
+      if (other?.base === door.base && other.upper !== door.upper) setBlock(x, otherY, z, AIR);
     }
     if (SOLID[old] && !SOLID[b] && doorPart(getBlock(x, y + 1, z))?.upper === false) setBlock(x, y + 1, z, AIR);
     if (SOLID[old] && !SOLID[b] && getBlock(x, y + 1, z) === FIRE) setBlock(x, y + 1, z, AIR);
@@ -1430,7 +1434,7 @@ function buildChunk(c) {
       if (!b) continue;
       if (isTorch(b)) { emitTorch(o, ox + x, y, oz + z, wallTorchSupport(b)); continue; }
       if (isFire(b)) { emitFire(o, ox + x, y, oz + z, b === WILDFIRE); continue; }
-      if (doorPart(b)) { emitWoodDoor(o, pi, ox + x, y, oz + z, b, near); continue; }
+      if (doorPart(b)) { emitDoor(o, pi, ox + x, y, oz + z, b, near); continue; }
       if (b === BED) { emitBed(o, ox + x, y, oz + z, litAt(pi), near.length ? torchLight(near, ox + x + .5, y + 1, oz + z + .5, [0, 1, 0]) : 0); continue; }
       if (b === B2.ev_charger) { emitCharger(o, pi, ox + x, y, oz + z, near); continue; }
       if (SHAPE[b]) { emitShape(o, pi, ox + x, y, oz + z, b, litAt(pi), near.length ? torchLight(near, ox + x + .5, y + .5, oz + z + .5, [0, 1, 0]) : 0); continue; }
@@ -1468,7 +1472,7 @@ function buildChunk(c) {
   if (c.water) c.water.renderOrder = 1;
   c.built = true; c.dirty = false;
 }
-function emitWoodDoor(g, pi, x, y, z, b, near) {
+function emitDoor(g, pi, x, y, z, b, near) {
   const {bounds} = doorPart(b);
   const [u0, u1, v0, v1] = TUV[BLOCKS[b].t[2]];
   for (let f = 0; f < FACES.length; f++) {
@@ -1838,7 +1842,7 @@ function act(button, repeat = false) {
   }
   if (button === 2 && target?.b === COOKTOP) { openInv(ELECTRIC_COOKTOP); return; }
   if (button === 2 && doorPart(target?.b)) {
-    if (!repeat) toggleWoodDoor(target);
+    if (!repeat) toggleDoorBlock(target);
     return;
   }
   if (button === 2 && (target?.b === FRIDGE || target?.b === FRIDGE_TOP)) {
@@ -1878,8 +1882,11 @@ function act(button, repeat = false) {
     const {px, py, pz} = target;
     if (doorPart(getBlock(px, py, pz))) return;
     let b = s.id;
-    if (b === WOOD_DOOR) { placeWoodDoor(px, py, pz); return; }
-    if (doorPart(b)) return;
+    const door = doorPart(b);
+    if (door) {
+      if (b === door.base) placeDoorBlock(px, py, pz, b);
+      return;
+    }
     const height = b === FRIDGE ? 2 : 1;
     if (py < 0 || py + height > H || b === FRIDGE_TOP) return;
     if (b === FRIDGE && getBlock(px, py + 1, pz) !== AIR) { toast('The refrigerator needs two clear blocks.'); return; }
@@ -1900,13 +1907,13 @@ function act(button, repeat = false) {
     }
   } else if (button === 1) {
     if (target.b === BEDROCK) return;
-    const pick = target.b === FRIDGE_TOP ? FRIDGE : isTorch(target.b) ? TORCH : doorPart(target.b) ? WOOD_DOOR : target.b;
+    const pick = target.b === FRIDGE_TOP ? FRIDGE : isTorch(target.b) ? TORCH : (doorPart(target.b)?.base ?? target.b);
     const at = inv.slice(0, 9).findIndex(t => t && t.id === pick);
     if (at >= 0) selectSlot(at);
     else if (mode === 'c') { inv[sel] = {id: pick, n: 1}; renderHotbar(); selectSlot(sel); saveDirty = true; }
   }
 }
-function writeWoodDoor(x, y, z, id) {
+function writeDoorBlock(x, y, z, id) {
   setBlock(x, y, z, id, false);
   setBlock(x, y + 1, z, id + 1, false);
   if (mp.on) {
@@ -1915,25 +1922,26 @@ function writeWoodDoor(x, y, z, id) {
     quiet(mp.fb.update(R('/edits'), {[key(y)]: id, [key(y + 1)]: id + 1}));
   }
 }
-function placeWoodDoor(x, y, z) {
+function placeDoorBlock(x, y, z, base) {
   if (y < 1 || y + 1 >= H || !SOLID[getBlock(x, y - 1, z)] ||
       getBlock(x, y, z) !== AIR || getBlock(x, y + 1, z) !== AIR) {
     toast('A door needs a solid floor and two clear blocks.');
     return;
   }
-  const id = WOOD_DOOR + (Math.abs(Math.sin(P.yaw)) > Math.abs(Math.cos(P.yaw)) ? 4 : 0);
+  const id = base + (Math.abs(Math.sin(P.yaw)) > Math.abs(Math.cos(P.yaw)) ? 4 : 0);
   if (doorTouchesPlayer(x, y, z, id)) return;
-  writeWoodDoor(x, y, z, id);
+  writeDoorBlock(x, y, z, id);
   blockSfx('place', id, x, y, z);
   if (mode === 's') use1(sel);
 }
-function toggleWoodDoor({x, y, z, b}) {
+function toggleDoorBlock({x, y, z, b}) {
   if (doorPart(b).upper) y--;
   const base = getBlock(x, y, z), door = doorPart(base);
-  if (!door || door.upper || !doorPart(getBlock(x, y + 1, z))?.upper) return;
+  const top = doorPart(getBlock(x, y + 1, z));
+  if (!door || door.upper || !top?.upper || top.base !== door.base) return;
   const id = base + (door.open ? -2 : 2);
   if (doorTouchesPlayer(x, y, z, id)) { toast('Step clear of the door.'); return; }
-  writeWoodDoor(x, y, z, id);
+  writeDoorBlock(x, y, z, id);
   noise(.12, 'bandpass', 540, 2, .45, [x + .5, y + 1, z + .5]);
 }
 
@@ -3022,7 +3030,7 @@ const SHAPE_MATS = [['stone', 'Stone', STONE], ['quartz', 'Quartz', B2.quartz], 
 { let id = 31;
   for (const [mk, mn, m] of SHAPE_MATS) SHAPES.forEach(([sk, sn], s) => { const t = BLOCKS[m].t; def(id, `${mn} ${sn}`, t[0], t[1], t[2]); B2[mk + '_' + sk] = id; SHAPE[id] = s + 1; SHAPE_MAT[id] = m; TRANSP[id] = 1; AOS[id] = 0; id++; }); }
 const PALETTE = [...BLOCKS.keys()].filter(i => BLOCKS[i] && i !== FRIDGE_TOP && i !== WILDFIRE && !IS_FLOW[i] &&
-  !wallTorchSupport(i) && (!doorPart(i) || i === WOOD_DOOR)).concat(Object.keys(ITEMS).map(Number));
+  !wallTorchSupport(i) && (!doorPart(i) || i === doorPart(i).base)).concat(Object.keys(ITEMS).map(Number));
 function outline(c) {
   const g = c.getContext('2d'), im = g.getImageData(0, 0, 16, 16), d = im.data, a = i => d[i * 4 + 3];
   const add = [];
@@ -3062,11 +3070,15 @@ for (let i = 0; i < TORCH_WALL_DIRS.length; i++) {
   DROP[id] = TORCH; HARD[id] = HARD[TORCH];
 }
 for (let i = WOOD_DOOR; i < WOOD_DOOR + DOOR_PARTS.length; i++) {
-  DROP[i] = WOOD_DOOR; HARD[i] = HARD[PLANKS]; MAT[i] = 'wood';
+  const {base} = doorPart(i);
+  DROP[i] = base;
+  HARD[i] = base === WOOD_DOOR ? HARD[PLANKS] : 2.4;
+  MAT[i] = base === WOOD_DOOR ? 'wood' : 'rock';
 }
 const RECIPES = [
   [PLANKS, 4, [[LOG, 1]]],
   [WOOD_DOOR, 1, [[PLANKS, 6]]],
+  [DIAMOND_DOOR, 1, [[DIAMOND, 6]]],
   [STICK, 4, [[PLANKS, 2]]],
   [WPICK, 1, [[PLANKS, 3], [STICK, 2]]],
   [WSWORD, 1, [[PLANKS, 2], [STICK, 1]]],

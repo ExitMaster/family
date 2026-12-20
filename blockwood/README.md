@@ -613,8 +613,9 @@ Characters aged 15 or older can visit school whenever they want.
 - **Kitchen appliances**. Place an electric cooktop and right-click it to cook raw meat or fish without coal.
   A refrigerator takes up two blocks vertically. Right-click either half to open the same storage. Both are in
   the Creative backpack and have Survival crafting recipes.
-- **Wooden doors**. Craft a door with six oak planks, or find it in the Creative inventory. Place it on a solid floor
-  with two blocks of room, then right-click either half to open or close it. On touch, select Place and tap the door.
+- **Doors**. Craft a wooden door with six oak planks or a diamond door with six diamonds. Both are in the Creative inventory.
+  Place a door on a solid floor with two blocks of room, then right-click either half to open or close it. On touch,
+  select Place and tap the door.
 - **Underground parking**. Use `/tp parking` in the Korean towns to find a Maple Xe tower with linked B1 garages.
   Make one slow turn onto the wide, flat entrance, then drive straight down the ramp to the long motorhome bays.
   The lit passage connects the oversized bays to the elevator garage. Both areas have EV chargers.
