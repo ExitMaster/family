@@ -109,11 +109,12 @@ Characters aged 15 or older can visit school whenever they want.
   The backpack holds 54 stacks on top of the 9-slot hotbar.
   You always carry 100,000 cobblestone: it tops itself back up no matter how much you use.
 - **More pickaxes**: craft a Gold Pickaxe from 3 gold ingots and 2 sticks. It digs common stone quickly.
-  Craft a Diamond Pickaxe from 3 diamonds and 2 sticks. You can turn diamond ore or diamond blocks into
-  diamonds in your backpack. Use Diamond or Netherite to mine Netherite ore below Y 22 in the Nether.
+  Craft a Diamond Pickaxe from 3 diamonds and 2 sticks. You can turn diamond ore into diamonds in your
+  backpack. Use Diamond or Netherite to mine Netherite ore below Y 22 in the Nether.
   Combine 3 netherite shards and 1 gold ingot, then use that ingot to upgrade your Diamond Pickaxe.
 - **Crafting** in the backpack: planks, sticks, torches, wooden/stone/iron pickaxes and swords,
   iron ingots (raw iron + coal), beds, cooked porkchops, steak, chicken and fish, glass, stone, stone bricks, bricks and TNT.
+- **Diamond blocks**: craft one from 9 diamonds, or turn it back into 9 diamonds. Find it as **Block of diamond** in Creative.
 - **Torches** light up caves and the night with a warm glow. Right-click the top or side of a solid block to place one.
 - **Mining effects**: broken solid blocks briefly float and spin.
 - **Villages**: little towns of plank houses with red roofs, glass windows, a torch and a bed
