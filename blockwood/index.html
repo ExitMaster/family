@@ -107,6 +107,10 @@ body.racing #teslaHud .view,body.racing #touch :is(#bBag,#bMode,#bFly,#bDown,#bJ
 #elevBtns{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;max-height:44vh;overflow-y:auto;width:100%}
 #elevBtns .btn{padding:6px 0;min-width:0}
 #elevBtns .btn.on{outline:2px solid #ffd54a}
+#tornadoWarning{position:fixed;top:54px;left:50%;transform:translateX(-50%);width:max-content;max-width:88vw;
+  padding:7px 12px;border:2px solid #ffb34f;border-radius:8px;background:#271608ed;color:#fff4d5;
+  text-align:center;font-size:14px;z-index:5;pointer-events:none}
+#tornadoWarning.safe{border-color:#70dba2;background:#092619ef;color:#e4ffed}
 #elevPick .row2{display:flex;gap:8px;width:100%}
 #elevIn{flex:1;font:600 18px/1.2 "Pixelify Sans",monospace;text-align:center;user-select:text;-webkit-user-select:text}
 #signTxt{width:min(260px,80vw);font:600 20px/1.3 "Pixelify Sans",monospace;text-align:center;background:#c69c60;color:#2a1c0e;border:3px solid #8a6234;border-radius:6px;padding:8px;resize:none;user-select:text;-webkit-user-select:text}
@@ -295,6 +299,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <div id="signEd" hidden><b>Write on your sign</b><textarea id="signTxt" rows="4" maxlength="67" spellcheck="false" placeholder="Up to 4 lines"></textarea><small>Enter = done · Shift+Enter = new line</small><button id="signDone" class="btn primary small" type="button">Done</button></div>
 <div id="tradeAsk" role="alert" hidden><span></span><button id="tradeYes" class="btn primary small" type="button">Trade (Y)</button><button id="tradeNo" class="btn small" type="button">No (N)</button></div>
 <div id="schoolStatus" hidden></div>
+<div id="tornadoWarning" role="status" aria-live="polite" hidden></div>
 <div id="hotbar" role="toolbar" aria-label="Block hotbar"></div>
 <canvas id="stats" width="190" height="18" hidden aria-hidden="true"></canvas>
 <div id="hurt"></div>
@@ -388,6 +393,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Wells and gardens</dt><dd>Use an empty bucket on a well pump. Plant seeds on a garden bed within two blocks of water, then use the ripe plants to harvest food and seeds.</dd>
       <dt>Fishing</dt><dd>Use a creek rod while looking at open water. Wait for the bobber to dip, then use the rod again to reel in your catch.</dd>
       <dt>Mansion</dt><dd>Face an open field and type <code>/summon house</code> to build a five-story mansion with an elevator.</dd>
+      <dt>Tornado warnings</dt><dd>Reach a reinforced bunker before the tornado touches down. The warning area is deadly outdoors even in Creative. Use <code>/bunker</code> to find a shelter or <code>/summon bunker</code> to build one.</dd>
       <dt>Road tunnels</dt><dd><code>/tp hakone tunnel</code> or <code>/tp sydney tunnel</code>.</dd>
       <dt>Helicopter</dt><dd><kbd>Space</kbd>/<kbd>↓</kbd> climb and descend, <kbd>W</kbd>/<kbd>S</kbd> move forward and back, <kbd>←</kbd>/<kbd>→</kbd> turn, <kbd>C</kbd> opens the cockpit view, <kbd>N</kbd> changes the airport waypoint, and <kbd>F</kbd> fires the arcade rifles at monsters. <kbd>Shift</kbd> gets out.</dd>
       <dt>Airplane</dt><dd>Place it, right click to get in. <kbd>W</kbd>/<kbd>S</kbd> speed up and slow down, arrow keys steer (<kbd>↑</kbd> climb, <kbd>↓</kbd> dive, <kbd>←</kbd><kbd>→</kbd> turn), <kbd>C</kbd> changes the view, <kbd>V</kbd> autopilots to the nearest villager's house, <kbd>Shift</kbd> to get out</dd>
@@ -1022,6 +1028,16 @@ LIGHT[GARDEN_LANTERN] = 1;
 const PARK_LIFT = 415;
 homesteadBlock(PARK_LIFT, 'Parking lift', () => (x, y, r) =>
   J(x === 0 || y === 0 || x === 15 || y === 15 ? [210, 226, 237] : [37, 94, 165], r, 9));
+const BUNKER_FLOOR = 416, BUNKER_WALL = 417, BUNKER_SIGN = 418;
+homesteadBlock(BUNKER_FLOOR, 'Shelter floor', () => (x, y, r) =>
+  J((x < 2 || x > 13 || y < 2 || y > 13) && (x + y) % 7 < 3 ? [227, 176, 59] : [107, 130, 122], r, 12));
+homesteadBlock(BUNKER_WALL, 'Reinforced shelter wall', metalT([92, 103, 104]));
+homesteadBlock(BUNKER_SIGN, 'Storm shelter marker', () => (x, y, r) => {
+  const arrow = x >= 4 && x <= 11 && y >= 8 && Math.abs(x - 7.5) <= 12 - y + .5;
+  return J(arrow || x >= 6 && x <= 9 && y >= 3 && y <= 9 ? [255, 240, 192] :
+    x < 2 || x > 13 || y < 2 || y > 13 ? [27, 43, 45] : [184, 95, 32], r, 6);
+});
+LIGHT[BUNKER_SIGN] = 1;
 for (const [index, crop] of CROPS.entries()) for (let stage = 0; stage < CROP_STAGES; stage++) {
   const t = tileOf(() => (x, y, r) => {
     if (stage === 2 && Math.hypot(x - (y < 5 ? 10 : 5), y - (y < 5 ? 3 : 8)) < 2.6) return J(crop.ripe, r, 12);
@@ -1336,7 +1352,7 @@ function genData(cx, cz) {
     }
     for (let dy = 1; dy <= th; dy++) put(tx, h + dy, tz, tLog, false);
   }
-  const finishParking = buildRoads(cx, cz, d);
+  const finishRoadStructures = buildRoads(cx, cz, d);
   const dokdo = dokdoNear(ox + CS / 2, oz + CS / 2, CS / 2);
   if (dokdo) buildDokdo(ox, oz, put);
   const ulleungdo = ulleungdoNear(ox + CS / 2, oz + CS / 2, CS / 2);
@@ -1345,7 +1361,7 @@ function genData(cx, cz) {
   const korea = ox < ATLAS_X && zoneAt(ox + CS / 2, oz + CS / 2) === 'kr';
   if (korea) { buildSeoulAttraction(d, ox, oz, SEOUL_ZOO); buildSeoulAttraction(d, ox, oz, SEOUL_HOTEL); buildSeoulAttraction(d, ox, oz, RV_CAMPS[0], 0); for (const Hp of KOREAN_HOSPITALS) buildSeoulAttraction(d, ox, oz, Hp, 0); }
   if (ox < ATLAS_X && !bcShore(ox + 8, oz + 8, 36) && !localHabitat(ox + 8, oz + 8, 36) && !dokdo && !ulleungdo && !seoulAttractionNear(SEOUL_ZOO, ox + 8, oz + 8, 48) && !seoulAttractionNear(SEOUL_HOTEL, ox + 8, oz + 8, 48) && !seoulAttractionNear(RV_CAMPS[0], ox + 8, oz + 8, 48) && !KOREAN_HOSPITALS.some(Hp => seoulAttractionNear(Hp, ox + 8, oz + 8, 24)) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
-  if (finishParking) finishParking();
+  if (finishRoadStructures) finishRoadStructures();
   // Riverbanks, plazas and villages can clear blocks above street level. Lay the elevated deck after them.
   if (korea) buildHighways(cx, cz, d, put);
   for (const city of clearedCities) clearCityFromChunk(d, cx, cz, city);
@@ -2043,6 +2059,7 @@ function unloadFar() {
 function resetWorld() {
   clearCreekCast();
   clearParkingTraffic();
+  clearTornado();
   lavaQ.clear(); waterQ.clear();
   fireAges.clear();
   for (const block of floatingBlocks) scene.remove(block.mesh);
@@ -3412,6 +3429,7 @@ function respawn() {
   Object.assign(st, {hp: 20, food: 20, air: 10, ex: 0, fallY: null, noFall: false, inv: 1});
   if (mp.on && mp.spawn) goRoomSpawn();
   else if (dim === 'b') obHome(); else if (dim === 'a') asmrHome(); else if (spawnPt) [P.x, P.y, P.z] = spawnPt; else spawn();
+  tornadoSafeRespawn();
   P.vx = P.vy = P.vz = 0;
   if (!TOUCH && !dragMode) requestLock();
   saveDirty = true;
@@ -3901,6 +3919,10 @@ function buildVillages(ccx, ccz, put) {
       if (!v) continue;
       for (const hh of v.houses) if (hits(hh.x, hh.z, 3)) buildHouse(hh, set, soft);
       if (v.well && hits(v.x, v.z, 1)) buildWell(v, set);
+      if (v.well && hits(v.x, v.z, 42)) {
+        if (v.bunker === undefined) v.bunker = villageBunker(v);
+        if (v.bunker && hits(v.bunker.x, v.bunker.z, 19)) bunkerBlocks(v.bunker, set);
+      }
     }
 }
 function buildHouse({x, z, h, side}, set, soft) {
@@ -3936,6 +3958,103 @@ function buildWell({x, z, h}, set) {
   set(x, h + 1, z, WELL_PUMP);
   set(x, h + 4, z, GARDEN_LANTERN);
 }
+function bunkerCell(site, u, v) {
+  return [site.x + site.dz * u + site.dx * v, site.z - site.dx * u + site.dz * v];
+}
+function bunkerBlocks(site, set) {
+  const put = (u, v, h, block) => {
+    const [x, z] = bunkerCell(site, u, v);
+    set(x, site.h + h, z, block);
+  };
+  for (let v = 0; v <= 18; v++) {
+    const stairs = v < 12, width = stairs ? 2 : 3;
+    for (let u = -width; u <= width; u++) {
+      const edge = Math.abs(u) === width;
+      if (stairs) {
+        const floor = -Math.floor((v + 1) / 2);
+        put(u, v, floor, B2.smooth_stone);
+        for (let h = floor + 1; h <= 3; h++) put(u, v, h,
+          edge && h <= 0 ? h === -2 && v % 4 === 0 ? B2.lamp : BUNKER_WALL : AIR);
+      } else {
+        const wall = edge || v === 18 || v === 12 && Math.abs(u) > 1;
+        put(u, v, -6, wall ? BUNKER_WALL : BUNKER_FLOOR);
+        for (let h = -5; h <= -2; h++) put(u, v, h, wall ? h === -3 && v === 15 ? B2.lamp : BUNKER_WALL : AIR);
+        put(u, v, -1, BUNKER_WALL); put(u, v, 0, GRASS);
+      }
+    }
+  }
+  put(2, 1, 1, BUNKER_SIGN);
+  put(-2, 1, 1, GARDEN_LANTERN);
+}
+function villageBunker(village) {
+  for (const [dx, dz] of DOOR) {
+    const x = village.x + 19 * dx, z = village.z + 19 * dz, h = heightAt(x, z);
+    const site = {x, z, h, dx, dz};
+    const clear = [0, 6, 12, 18].every(v => [-3, 0, 3].every(u => {
+      const [px, pz] = bunkerCell(site, u, v), ground = heightAt(px, pz);
+      if (ground <= WATER + 1 || Math.abs(ground - h) > 3 || Math.abs(px - nearLine(px)) < 24 ||
+          Math.abs(pz - nearLine(pz)) < 24 || onHighway(px, pz, 10) || riverAt(px, pz, 8) ||
+          airportAt(px, pz, 12) || landmarkAt(px, pz, 16)) return false;
+      // Leave the deeper Maple Xe parking footprint alone.
+      for (const [axis, along, across] of [['x', px, pz], ['z', pz, px]]) {
+        const line = nearLine(across);
+        const apt = garageSpec(axis, line, Math.floor(along / GSLOT));
+        if (apt?.kind === 'apt' && (across - line) * apt.s > 0 && Math.abs(along - apt.along) < 33) return false;
+      }
+      return true;
+    }));
+    if (clear) return site;
+  }
+  return null;
+}
+function summonBunker() {
+  if (dim !== 'o' || dead || driving || riding || passenger) return 'Stand on open ground in the Big World to build a bunker.';
+  const sx = -Math.sin(P.yaw), sz = -Math.cos(P.yaw), dx = Math.abs(sx) > Math.abs(sz) ? Math.sign(sx) : 0, dz = dx ? 0 : Math.sign(sz);
+  const natural = new Set([AIR, GRASS, DIRT, STONE, SAND, SNOW, LEAVES, LOG, B2.gravel, ...BGROUP.ore,
+    ...BGROUP.leaves, B2.granite, B2.diorite, B2.andesite, B2.slate, B2.basalt, B2.marble]);
+  let chosen = null;
+  for (const d of [5, 12, 22]) {
+    const x = Math.floor(P.x + dx * d), z = Math.floor(P.z + dz * d), h = Math.floor(P.y) - 1;
+    if (h <= WATER || h + 3 >= H) continue;
+    const site = {x, z, h, dx, dz};
+    let clear = true;
+    bunkerBlocks(site, (bx, y, bz) => {
+      if (!clear) return;
+      const b = getBlock(bx, y, bz), cx = Math.floor(bx / CS), cz = Math.floor(bz / CS);
+      if (!natural.has(b) || b !== AIR && edits.get(ck(cx, cz))?.has(idxOf(bx - cx * CS, y, bz - cz * CS))) clear = false;
+    });
+    if (clear && [0, 9, 17].every(v => {
+      const [px, pz] = bunkerCell(site, 0, v);
+      return SOLID[getBlock(px, h - 2, pz)] && !SOLID[getBlock(px, h + 4, pz)];
+    })) { chosen = site; break; }
+  }
+  if (!chosen) return 'Face a clear patch of level ground with room for the stairs, then try again.';
+  const changes = {};
+  bunkerBlocks(chosen, (x, y, z, b) => {
+    if (setBlock(x, y, z, b, false) && mp.on) changes[[here(), x, y, z].join('_')] = b;
+  });
+  if (mp.on) quiet(mp.fb.update(R('/edits'), changes));
+  return `Bunker built at X ${chosen.x}, Z ${chosen.z}. Follow the orange marker down the stairs.`;
+}
+function nearestBunker() {
+  let best = null, distance = 110;
+  for (const c of chunks.values()) for (const i of c.torches) {
+    if (c.data[i] !== BUNKER_SIGN) continue;
+    const x = c.cx * CS + Math.floor(i / H) % CS, z = c.cz * CS + Math.floor(i / (CS * H));
+    const d = Math.hypot(x - P.x, z - P.z);
+    if (d < distance) { best = {x, z, d}; distance = d; }
+  }
+  return best;
+}
+function inStormShelter() {
+  const x = Math.floor(P.x), y = Math.floor(P.y - .05), z = Math.floor(P.z);
+  for (let floor = y; floor >= y - 3; floor--) {
+    if (getBlock(x, floor, z) === BUNKER_FLOOR && P.y + PHGT <= floor + 5 &&
+        getBlock(x, floor + 5, z) === BUNKER_WALL && SOLID[getBlock(x, floor + 6, z)]) return true;
+  }
+  return false;
+}
+
 
 /* ---------- villagers & trading ---------- */
 const EMERALD = 83, PLANE = 84, HELICOPTER = 326;
@@ -5823,6 +5942,13 @@ function lightning() {
   setTimeout(() => { noise(2.6, 'lowpass', 160, .7, .7, null, 40); noise(.5, 'lowpass', 900, .5, .35, null, 200); }, d / 340 * 1000 * 3);
 }
 // Clock and weather changes are shared with everyone in the room.
+CMDS.bunker = () => {
+  if (dim !== 'o') return 'Storm shelters are in the Big World.';
+  if (inStormShelter()) return 'You are inside a reinforced storm shelter.';
+  const place = nearestBunker();
+  return place ? `Storm shelter at X ${place.x}, Z ${place.z}. Look for the orange marker.` :
+    'Build a shelter in open ground with /summon bunker.';
+};
 const serverNow = () => Date.now() + (mp.off || 0);
 const wrapDay = t => t - Math.floor(t);
 const gameDayPhase = t => wrapDay(t + .25); // tod starts at 06:00
@@ -5912,6 +6038,169 @@ CMDS.weather = a => {
 CMDS.rain = () => CMDS.weather('rain');
 CMDS.storm = CMDS.thunder = () => CMDS.weather('storm');
 CMDS.sun = () => CMDS.weather('clear');
+
+/* ---------- tornadoes and storm warnings ---------- */
+const WARNING_MS = 18000, TORNADO_MS = 32000, TORNADO_COOLDOWN_MS = 90000, TORNADO_ZONE = 115;
+const tornadoWarning = $('#tornadoWarning');
+let tornado = null, tornadoMesh = null, stormWarmup = 0, tornadoCooldown = 0, tornadoPending = false;
+let tornadoNoticeAt = 0, tornadoSirenAt = 0;
+function clearTornado() {
+  tornado = null; stormWarmup = 0; tornadoNoticeAt = tornadoSirenAt = 0;
+  tornadoWarning.hidden = true;
+  if (tornadoMesh) tornadoMesh.visible = false;
+}
+function newTornado(now, manual = false) {
+  const ang = Math.random() * Math.PI * 2;
+  const x = Math.round(P.x), z = Math.round(P.z);
+  const data = {at: now, x, z, ang};
+  if (mp.on && mp.sky) {
+    if (tornadoPending) return;
+    tornadoPending = true;
+    quiet(mp.fb.runTransaction(R('/sky'), cur => {
+      if (!cur || cur.tw && now < cur.tw.at + WARNING_MS + TORNADO_MS) return;
+      const weatherFields = manual ? {w: 'storm', until: now + 85000, manualUntil: now + 85000} : {};
+      return {...cur, ...weatherFields, tw: data};
+    }).finally(() => { tornadoPending = false; }));
+  } else {
+    if (manual) setWeather('storm', 85);
+    tornado = data;
+  }
+  tornadoCooldown = now + WARNING_MS + TORNADO_MS + TORNADO_COOLDOWN_MS;
+}
+function createTornadoMesh() {
+  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 32;
+  const ctx = canvas.getContext('2d'), fade = ctx.createRadialGradient(16, 16, 2, 16, 16, 15);
+  fade.addColorStop(0, 'rgba(255,255,255,.88)');
+  fade.addColorStop(.5, 'rgba(255,255,255,.44)');
+  fade.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = fade; ctx.fillRect(0, 0, 32, 32);
+  const count = TOUCH ? 250 : 410, coords = new Float32Array(count * 3), colors = new Float32Array(count * 3), roll = rng(1903);
+  const particles = Array.from({length: count}, (_, i) => {
+    const h = roll() ** 1.3, shade = .3 + roll() * .37, dark = 1 - h * .33;
+    colors.set([shade * 1.14, shade * (.92 + h * .17), shade * (.7 + h * .37)], i * 3);
+    return {h, a: roll() * Math.PI * 2, r: (.45 + roll() * .55) * dark};
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(coords, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const mat = new THREE.PointsMaterial({size: 6, map: new THREE.CanvasTexture(canvas), vertexColors: true,
+    transparent: true, opacity: .82, depthWrite: false});
+  const mesh = new THREE.Points(geo, mat); mesh.frustumCulled = false; mesh.visible = false;
+  mesh.userData.particles = particles;
+  scene.add(mesh);
+  return mesh;
+}
+function tornadoPosition(t, now) {
+  const age = (now - t.at - WARNING_MS) / 1000, along = -67 + Math.max(0, age) * 4.2;
+  const bend = Math.sin(Math.max(0, age) * .44) * 5;
+  const cos = Math.cos(t.ang), sin = Math.sin(t.ang);
+  const x = t.x + cos * along - sin * bend, z = t.z + sin * along + cos * bend;
+  return {x, z, y: heightAt(Math.floor(x), Math.floor(z)) + 1, age};
+}
+function drawTornado(pos) {
+  tornadoMesh ??= createTornadoMesh();
+  const {particles} = tornadoMesh.userData, xyz = tornadoMesh.geometry.attributes.position;
+  tornadoMesh.position.set(pos.x, pos.y, pos.z);
+  const intensity = Math.min(1, .35 + pos.age * .22, .35 + (TORNADO_MS / 1000 - pos.age) * .22);
+  for (const [i, p] of particles.entries()) {
+    const a = p.a + pos.age * (3.3 - p.h * 1.4) + p.h * 5;
+    const r = (3.3 + p.h ** 1.4 * 15) * p.r * intensity;
+    xyz.setXYZ(i, Math.cos(a) * r + p.h ** 2 * 9, p.h * 55, Math.sin(a) * r + Math.sin(p.h * 3) * 2);
+  }
+  xyz.needsUpdate = true;
+  tornadoMesh.visible = true;
+}
+function inTornadoZone() {
+  return dim === 'o' && tornado && Math.hypot(P.x - tornado.x, P.z - tornado.z) <= TORNADO_ZONE;
+}
+function tornadoSafeRespawn() {
+  if (!inTornadoZone() || inStormShelter()) return;
+  const elapsed = serverNow() - tornado.at - WARNING_MS;
+  if (elapsed < 0 || elapsed >= TORNADO_MS) return;
+  const a = P.x === tornado.x && P.z === tornado.z ? tornado.ang : Math.atan2(P.z - tornado.z, P.x - tornado.x);
+  const radius = TORNADO_ZONE + 16;
+  const x = Math.floor(tornado.x + Math.cos(a) * radius), z = Math.floor(tornado.z + Math.sin(a) * radius);
+  P.x = x + .5; P.z = z + .5;
+  P.y = Math.max(WATER + 2, groundAt(x, z));
+  toast('You respawned outside the tornado warning area.', 2300);
+}
+function updateTornado(dt, now = serverNow()) {
+  if (dim !== 'o') {
+    tornadoWarning.hidden = true;
+    if (tornadoMesh) tornadoMesh.visible = false;
+    stormWarmup = 0;
+    return;
+  }
+  if (mp.on && mp.sky) {
+    const data = mp.sky.tw;
+    if (data && [data.at, data.x, data.z, data.ang].every(Number.isFinite) && Math.abs(data.x) <= 1e6 &&
+        Math.abs(data.z) <= 1e6 && data.at <= now + 5000 && now - data.at < WARNING_MS + TORNADO_MS) {
+      if (tornado?.at !== data.at) {
+        clearTornado(); tornado = data;
+        tornadoCooldown = Math.max(tornadoCooldown, data.at + WARNING_MS + TORNADO_MS + TORNADO_COOLDOWN_MS);
+      }
+    } else if (tornado) {
+      if (!tornadoWarning.hidden) toast('Tornado warning ended.', 2500);
+      clearTornado();
+    }
+  }
+  if (tornado && now - tornado.at >= WARNING_MS + TORNADO_MS) {
+    if (!tornadoWarning.hidden) toast('Tornado warning ended.', 2500);
+    clearTornado();
+  }
+  if (!tornado) {
+    stormWarmup = regionalWeather === 'storm' && !snowy && !dead ? stormWarmup + dt : 0;
+    if (stormWarmup >= 24 && now >= tornadoCooldown) {
+      // Automatic warnings start where a marked shelter is within running distance.
+      if ((nearestBunker()?.d ?? Infinity) <= 54) newTornado(now);
+      else stormWarmup = 20;
+    }
+    return;
+  }
+  const pos = tornadoPosition(tornado, now), distance = Math.hypot(P.x - pos.x, P.z - pos.z);
+  const nearby = !dead && inTornadoZone();
+  tornadoWarning.hidden = !nearby;
+  if (pos.age >= 0 && distance < 235) drawTornado(pos);
+  else if (tornadoMesh) tornadoMesh.visible = false;
+  if (!nearby) return;
+  const safe = inStormShelter();
+  if (pos.age >= 0 && !safe) {
+    if (riding) exitPlane();
+    if (cruise) endCruise(false);
+    if (job?.kind === 'train') endJob();
+    parkRide = null;
+    if (elevRide) { elevRide = null; elevCab.visible = false; }
+    if (elevStops) closeElevPick();
+    lastHit = null; st.hp = 0; die();
+    $('#dead h1').textContent = 'Caught in the tornado';
+    tornadoWarning.hidden = true;
+    return;
+  }
+  if (now < tornadoNoticeAt) return;
+  tornadoNoticeAt = now + 600;
+  const bunker = safe ? null : nearestBunker();
+  const instruction = safe ? 'You’re sheltered. Stay inside.' : bunker ?
+    `Bunker at X ${bunker.x}, Z ${bunker.z}` : 'Get to a bunker · /bunker';
+  const headline = pos.age < 0 ? `Tornado warning · about ${Math.ceil(-pos.age)}s` : `Tornado on the ground · ${Math.round(distance)} blocks away`;
+  const message = headline + ' · ' + instruction;
+  if (message !== tornadoWarning.textContent) tornadoWarning.textContent = message;
+  tornadoWarning.classList.toggle('safe', safe);
+  if (!safe && now >= tornadoSirenAt && (pos.age < 0 || distance < 55)) {
+    tornadoSirenAt = now + 5200;
+    tone(390, 720, .8, .15, 'sine'); tone(720, 390, .8, .15, 'sine', null, .78);
+  }
+}
+CMDS.tornado = a => {
+  if (dim !== 'o') return 'Tornadoes happen in the Big World.';
+  if (/^(stop|off|clear)$/i.test((a || '').trim())) {
+    clearTornado(); tornadoCooldown = serverNow() + TORNADO_COOLDOWN_MS;
+    if (mp.on && mp.sky) quiet(mp.fb.update(R('/sky'), {tw: null}));
+    return 'Tornado warning cancelled.';
+  }
+  if (tornado) return 'There is already a tornado warning.';
+  newTornado(serverNow(), true);
+  return 'Tornado warning issued. Head underground!';
+};
 
 /* ---------- trading with friends ---------- */
 // Click a friend (left or right click, or tap) to ask them to trade. They press Y or the Trade button to say yes. You each
@@ -6545,6 +6834,7 @@ CMDS.summon = a => { // /summon zombie, /summon 100 zombie, /summon zombie 100, 
   const num = ((a || '').match(/\d+/) || [])[0];
   const q = (a || '').toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '');
   if (q === 'garage') return summonGarage();
+  if (/^(bunker|shelter)$/.test(q)) return summonBunker();
   if (/^(house|mansion)$/.test(q)) return summonMansion();
   if (/^(tower|lookout|lookouttower|stonetower|castle)$/.test(q)) { buildTower(); return 'A stone lookout tower appeared! Go in the door and jump up the spiral stairs to the top'; }
   const groups = {
@@ -10983,7 +11273,7 @@ function buildRoads(cx, cz, d) {
     }
   }
   // garages whose footprint reaches into this chunk
-  const parkingLots = [];
+  const parkingLots = [], parkShelters = [];
   for (const axis of ['x', 'z']) {
     const lo = axis === 'x' ? oz : ox, alo = axis === 'x' ? ox : oz;
     for (let line = nearLine(lo) - ROAD_G; line <= lo + CS + ROAD_G; line += ROAD_G) {
@@ -10992,9 +11282,11 @@ function buildRoads(cx, cz, d) {
         const g = garageSpec(axis, line, j);
         if (!g) continue;
         const parkingSide = g.kind === 'apt' ? linkedParkingSide(g) : 0;
+        const shelter = g.kind === 'park' ? parkStormShelter(g) : null;
         if (line + 15 < lo || line - 15 >= lo + CS) {
-          const far = line + g.s * (parkingSide ? PARK_DEPTH : PARK_COMPACT_DEPTH);
-          if (g.kind !== 'apt' || Math.max(line, far) < lo || Math.min(line, far) >= lo + CS) continue;
+          const depth = g.kind === 'apt' ? (parkingSide ? PARK_DEPTH : PARK_COMPACT_DEPTH) : shelter ? 27 : 0;
+          const far = line + g.s * depth;
+          if (!depth || Math.max(line, far) < lo || Math.min(line, far) >= lo + CS) continue;
         }
         const F = g.F;
         if (g.kind === 'gas') { buildGas(g, inC, lay, set, at, fillUnder); continue; }
@@ -11002,7 +11294,11 @@ function buildRoads(cx, cz, d) {
         if (g.kind === 'cave') { buildCave(g, inC, lay, set, at, fillUnder); continue; }
         if (g.kind === 'school') { buildSchool(g, inC, lay, set, at, fillUnder); continue; }
         if (g.kind === 'store') { buildStore(g, inC, lay, set, at, fillUnder); continue; }
-        if (g.kind === 'park') { buildPark(g, inC, lay, set, at, fillUnder); continue; }
+        if (g.kind === 'park') {
+          buildPark(g, inC, lay, set, at, fillUnder);
+          if (shelter) parkShelters.push(shelter);
+          continue;
+        }
         if (g.kind === 'apt') {
           buildApt(g, inC, set, fillUnder);
           parkingLots.push([g, parkingSide]);
@@ -11017,13 +11313,23 @@ function buildRoads(cx, cz, d) {
   buildKTX(cx, cz, inC, set, fillUnder);
   buildLandmarks(cx, cz, inC, set, fillUnder);
   buildRivers(cx, cz, inC, set, at, fillUnder);
-  // Finish the driveway after scenery that could put blocks on it.
-  if (parkingLots.length) return () => {
+  // Finish driveways and shelter entrances after scenery that could put blocks on them.
+  if (parkingLots.length || parkShelters.length) return () => {
+    for (const shelter of parkShelters) bunkerBlocks(shelter, set);
     for (const [g, side] of parkingLots) {
       if (side) buildLinkedParking(g, side, inC, set, fillUnder);
       buildApartmentParking(g, side, inC, set);
     }
   };
+}
+function parkStormShelter(g) {
+  if (Math.abs(g.along - nearLine(g.along)) < 32) return null;
+  const [x, z] = gCell(g, -10, 24);
+  const [endX, endZ] = gCell(g, 8, 24);
+  if (riverInRect(Math.min(x, endX) - 3, Math.min(z, endZ) - 3, Math.max(x, endX) + 3, Math.max(z, endZ) + 3) ||
+      [[x, z], [endX, endZ]].some(([px, pz]) => heightAt(px, pz) > g.F + 3 ||
+        airportAt(px, pz, 20) || onHighway(px, pz, 20) || landmarkAt(px, pz, 24))) return null;
+  return {x, z, h: g.F, dx: g.axis === 'x' ? 1 : 0, dz: g.axis === 'z' ? 1 : 0};
 }
 function buildGarageAt(g, inC, lay, set, at, fillUnder) {
   const F = g.F;
@@ -20140,7 +20446,7 @@ function loop(now) {
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping) physics(dt);
     updateSurvival(dt); updateMining(dt); ensureCobble();
-    updateWeather(dt); updateSchool(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); growGardens(dt); updateCreekCast(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateForeignTraffic(dt); updateFMetro(dt); updateFH(dt); updatePorts(dt); updateSki(dt); updateFireworks(dt); updateZoo(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
+    updateWeather(dt); updateTornado(dt); updateSchool(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); growGardens(dt); updateCreekCast(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateForeignTraffic(dt); updateFMetro(dt); updateFH(dt); updatePorts(dt); updateSki(dt); updateFireworks(dt); updateZoo(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     { // Korea's street grid (its cars, people, trains and signs) goes away when you're abroad or out at sea
       const d0 = dim; if (dim === 'o' && (P.x >= ATLAS_X || zoneAt(P.x, P.z) !== 'kr')) dim = 'abroad';
       try { updateGarages(dt); updateTrafficLights(dt); updateStreetGlow(dt); updateTownSigns(dt); updateHwySigns(dt); updateSubway(dt); updateSubSigns(dt); updateRoadSigns(dt); updateBusStopSigns(dt); updateLandmarkSigns(dt); updateRiverSigns(dt); updateCruise(dt); updateParks(dt); updateKTX(dt); updateTransfers(dt); updateEmergency(dt); trafficRules(); updateSpeedCams(dt); updateTraffic(dt); updatePeds(dt); } finally { dim = d0; }

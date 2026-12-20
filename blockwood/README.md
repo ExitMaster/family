@@ -262,6 +262,12 @@ Characters aged 15 or older can visit school whenever they want.
   Combine one of each crop to make a garden bowl.
 - **Fishing**. Craft a Creek rod from three sticks and one wool. Use it while looking at the surface of open
   water, then use it again when the bobber dips to catch a fish. On touch, select Place and tap to cast and reel.
+- **Tornadoes** can form during thunderstorms in the Big World. An orange warning and siren give you 18 seconds
+  before the funnel touches down. Anyone in the warning area without bunker protection dies when it hits,
+  including players in Creative. If your spawn is in danger, you respawn outside the warning area.
+  Use `/bunker` to find a nearby shelter at a village or city park, or face open ground and use `/summon bunker`.
+  Follow the orange marker down the stairs and stay inside until the warning clears.
+  Use `/tornado` to start a warning or `/tornado stop` to end it.
 - **Building materials**. Craft Garden lanterns, Trail pavers, Tide mosaics, and Inlay planks in the backpack.
 - **Chests**: craft one from 8 oak planks (or pick it in Creative). Right-click a chest to open it:
   click things in your backpack to put them in (54 slots), click things in the chest to take them out.
