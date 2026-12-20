@@ -354,7 +354,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <div id="overlay">
   <div class="card" id="card">
     <h1>unimai block</h1>
-    <p class="lede" id="gameVersion">v39.5</p>
+    <p class="lede" id="gameVersion">v40.0</p>
     <p class="lede">An endless voxel world of hills, lakes and oak forests. Dig it up, build on it, fly over it. Your world saves in this browser.</p>
     <p id="timeUp" class="lede" hidden style="color:var(--gold);font-weight:600"></p>
     <button id="play" class="btn primary" type="button">Play</button>
@@ -400,7 +400,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Nether</dt><dd>Build an obsidian frame 4 wide and 5 tall, light it with flint and steel, and walk in. Piglins there trade for gold ingots.</dd>
       <dt>The End</dt><dd>Craft an eye of ender (ender pearl + glowstone) and right click the ground with it to open an End portal. Jump in, break the crystals on the towers, then beat the Ender Dragon.</dd>
       <dt>Bow</dt><dd>Hold right click to pull back, let go to shoot. Survival needs arrows (1 stick + 1 cobblestone makes 4).</dd>
-      <dt>Diamond laser gun</dt><dd>Right click to fire a diamond beam that breaks the first block it hits, hurts monsters and lights TNT. Hold right click to keep firing. Craft it from 2 diamonds, 3 iron ingots and 1 glass.</dd>
+      <dt>Diamond laser gun</dt><dd>Click (left or right) or tap to fire a diamond beam that breaks the first block it hits, hurts monsters and lights TNT. Hold the button to keep firing. Craft it from 2 diamonds, 3 iron ingots and 1 glass.</dd>
       <dt>Ender pearl</dt><dd>Right click to teleport to where you look</dd>
       <dt>OneBlock</dt><dd>In the pause menu, press Play OneBlock: you stand on a single block in the sky. Break it and a new one appears, going from plains to underground, snow, beach, village, the Nether and the End.</dd>
       <dt>Sleep</dt><dd>Right click a bed at night to skip to morning. It also sets where you respawn.</dd>
@@ -1887,7 +1887,7 @@ function act(button, repeat = false) {
   if (dead || sleeping || riding || driving || passenger || subRide || flight || ktxRide || fhRide || voyage || ski || coach || signEditing) return;
   if ((button === 2 || button === 0 && TOUCH) && useCraneControls()) return;
   if (button === 2 && inv[sel] && inv[sel].id === BOW) { drawBow(); return; }
-  if (button === 2 && inv[sel]?.id === LASER) { fireLaser(); return; }
+  if ((button === 0 || button === 2) && inv[sel]?.id === LASER) { fireLaser(); return; }
   if (button === 2 && inv[sel]?.id === CREEK_ROD) { if (!repeat) useCreekRod(); return; }
   if (button === 0 || button === 2) {
     const far = target ? Math.hypot(target.x + .5 - cam.position.x, target.y + .5 - cam.position.y, target.z + .5 - cam.position.z) : 5;
@@ -2428,8 +2428,9 @@ document.addEventListener('mousemove', e => {
 let mdrag = null;
 canvas.addEventListener('mousedown', e => {
   if (!playing || invOpen || (dead && !ghost)) return;
-  if (locked) { act(e.button); if (e.button === 0 && mode === 's') mine.on = true; else held = {b: e.button, t: .3}; }
-  else if (dragMode) { mdrag = {b: e.button, dist: 0}; if (e.button === 0 && mode === 's') mine.on = true; }
+  const digs = e.button === 0 && mode === 's' && inv[sel]?.id !== LASER;
+  if (locked) { act(e.button); if (digs) mine.on = true; else held = {b: e.button, t: .3}; }
+  else if (dragMode) { mdrag = {b: e.button, dist: 0}; if (digs) mine.on = true; }
   else requestLock();
 });
 addEventListener('mouseup', e => {
@@ -2576,7 +2577,7 @@ canvas.addEventListener('pointerdown', e => {
   if (!TOUCH) enableTouch();
   if (!playing || invOpen || (dead && !ghost)) return;
   const t = {x: e.clientX, y: e.clientY, t: performance.now(), dist: 0, mining: false, timer: 0};
-  if (mode === 's' && tmode === 0) t.timer = setTimeout(() => { if (t.dist < 10 && touchLook.get(e.pointerId) === t) { t.mining = true; mine.on = true; } }, 220);
+  if (mode === 's' && tmode === 0 && inv[sel]?.id !== LASER) t.timer = setTimeout(() => { if (t.dist < 10 && touchLook.get(e.pointerId) === t) { t.mining = true; mine.on = true; } }, 220);
   touchLook.set(e.pointerId, t);
 });
 canvas.addEventListener('pointermove', e => {
@@ -3547,7 +3548,7 @@ function updateFloatingBlocks(dt) {
   }
 }
 function updateMining(dt) {
-  if (!mine.on || mode !== 's' || dead || !target || target.b === TNT) { crack.visible = false; mine.p = 0; return; }
+  if (!mine.on || mode !== 's' || dead || !target || target.b === TNT || inv[sel]?.id === LASER) { crack.visible = false; mine.p = 0; return; }
   const {x, y, z, b} = target;
   if (x !== mine.x || y !== mine.y || z !== mine.z) { mine.x = x; mine.y = y; mine.z = z; mine.p = 0; }
   mine.p += dt / Math.max(.05, breakTime(b));
@@ -5286,7 +5287,8 @@ PALETTE.push(LASER);
 RECIPES.push([LASER, 1, [[DIAMOND, 2], [IRONI, 3], [GLASS, 1]]]);
 PROFS.smith.trades.push([LASER, 1, [[EMERALD, 10]]]);
 const laserCore = new THREE.MeshBasicMaterial({color: 0xeaffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending});
-const laserGlow = new THREE.MeshBasicMaterial({color: 0x3fe6f0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending});
+const laserGlow = new THREE.MeshBasicMaterial({color: 0x19c8e0, transparent: true, depthWrite: false});
+const LASER_LIFE = .35;
 const beams = [], laserRight = new THREE.Vector3(), laserUp = new THREE.Vector3();
 let laserReady = 0;
 const LASER_SOLID = b => b !== BEDROCK && b !== ENDFRAME && b !== ENDPORTAL && b !== PORTAL && !LIQUID[b];
@@ -5314,9 +5316,11 @@ function fireLaser() {
   const from = o.clone().addScaledVector(dirV, Math.min(1.1, end * .5)).addScaledVector(laserRight, .32).addScaledVector(laserUp, -.26);
   const to = o.clone().addScaledVector(dirV, end), len = from.distanceTo(to);
   const g = new THREE.Group(), glow = new THREE.Mesh(boxG, laserGlow.clone()), core = new THREE.Mesh(boxG, laserCore.clone());
-  glow.scale.set(.1, .1, len); core.scale.set(.035, .035, len); g.add(glow, core);
+  glow.scale.set(.16, .16, len); core.scale.set(.06, .06, len); g.add(glow, core);
   g.position.copy(from).lerp(to, .5); g.lookAt(to); scene.add(g);
-  beams.push({g, life: .2});
+  const spot = new THREE.Group(), ring = new THREE.Mesh(boxG, laserGlow.clone()), dot = new THREE.Mesh(boxG, laserCore.clone());
+  ring.scale.setScalar(.55); dot.scale.setScalar(.28); spot.add(ring, dot); spot.position.copy(to).addScaledVector(dirV, -.05); spot.rotation.set(Math.random(), Math.random(), 0); scene.add(spot);
+  beams.push({g, life: LASER_LIFE}, {g: spot, life: LASER_LIFE, spot: true});
   tone(2400, 500, .16, .1, 'sawtooth'); tone(1200, 300, .12, .07, 'square', null, .02);
 }
 function updateLasers(dt) {
@@ -5324,9 +5328,9 @@ function updateLasers(dt) {
     const B = beams[i];
     B.life -= dt;
     if (B.life <= 0) { scene.remove(B.g); B.g.children.forEach(m => m.material.dispose()); beams.splice(i, 1); continue; }
-    const k = B.life / .2;
-    B.g.children[0].material.opacity = .55 * k; B.g.children[1].material.opacity = k;
-    B.g.scale.x = B.g.scale.y = .6 + .4 * k;
+    const k = Math.min(1, B.life / (LASER_LIFE * .6)); // full brightness first, then a quick fade
+    B.g.children[0].material.opacity = .85 * k; B.g.children[1].material.opacity = k;
+    if (B.spot) { B.g.scale.setScalar(.5 + .5 * k); B.g.rotation.y += dt * 9; } else B.g.scale.x = B.g.scale.y = .6 + .4 * k;
   }
 }
 
