@@ -415,6 +415,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Tornado warnings</dt><dd>Reach a reinforced bunker before the tornado touches down. The warning area is deadly outdoors even in Creative. Use <code>/bunker</code> to find a shelter or <code>/summon bunker</code> to build one.</dd>
       <dt>Road tunnels</dt><dd><code>/tp hakone tunnel</code> or <code>/tp sydney tunnel</code>.</dd>
       <dt>Helicopter</dt><dd><kbd>Space</kbd>/<kbd>↓</kbd> climb and descend, <kbd>W</kbd>/<kbd>S</kbd> move forward and back, <kbd>←</kbd>/<kbd>→</kbd> turn, <kbd>C</kbd> opens the cockpit view, <kbd>N</kbd> changes the airport waypoint, and <kbd>F</kbd> fires the arcade rifles at monsters. <kbd>Shift</kbd> gets out.</dd>
+      <dt>Atmosphere</dt><dd>Spaceports refill suit air. On Earth, use <code>/summon eridian dome</code> and enter its north airlock before summoning an Eridian.</dd>
       <dt>Spaceflight</dt><dd>Type <code>/rocket</code> to visit the spaceport and open the star map. You can also use a rocket on its pad. Choose a destination and launch.</dd>
       <dt>Airplane</dt><dd>Place it, right click to get in. <kbd>W</kbd>/<kbd>S</kbd> speed up and slow down, arrow keys steer (<kbd>↑</kbd> climb, <kbd>↓</kbd> dive, <kbd>←</kbd><kbd>→</kbd> turn), <kbd>C</kbd> changes the view, <kbd>V</kbd> autopilots to the nearest villager's house, <kbd>Shift</kbd> to get out</dd>
       <dt>Nether</dt><dd>Build an obsidian frame 4 wide and 5 tall, light it with flint and steel, and walk in. Piglins there trade for gold ingots.</dd>
@@ -1059,6 +1060,9 @@ homesteadBlock(BUNKER_SIGN, 'Storm shelter marker', () => (x, y, r) => {
     x < 2 || x > 13 || y < 2 || y > 13 ? [27, 43, 45] : [184, 95, 32], r, 6);
 });
 LIGHT[BUNKER_SIGN] = 1;
+const HABITAT_CORE = 419;
+homesteadBlock(HABITAT_CORE, 'Eridian atmosphere core', metalT([206, 148, 68]));
+LIGHT[HABITAT_CORE] = 1;
 for (const [index, crop] of CROPS.entries()) for (let stage = 0; stage < CROP_STAGES; stage++) {
   const t = tileOf(() => (x, y, r) => {
     if (stage === 2 && Math.hypot(x - (y < 5 ? 10 : 5), y - (y < 5 ? 3 : 8)) < 2.6) return J(crop.ripe, r, 12);
@@ -1827,7 +1831,7 @@ function physics(dt) {
     if (jump) P.vy += 24 * dt;
     P.vy = Math.max(-3.5, Math.min(inLava ? 2 : 3.5, P.vy));
   } else {
-    P.vy -= 30 * dt;
+    P.vy -= 30 * worldGravity() * dt;
     if (jump && P.onGround) { P.vy = (mount ? RIDE[mount.kind].jump : 8.6) * Math.sqrt(jumpMul); exhaust(sprint ? .2 : .05); }
     P.vy = Math.max(P.vy, st.noFall ? -16 : -55);
   }
@@ -2090,6 +2094,7 @@ function resetWorld() {
   clearCreekCast();
   clearParkingTraffic();
   clearTornado();
+  habitatSeals.clear(); airInDome = false; airPoll = 0; suitAir = SUIT_CAPACITY;
   lavaQ.clear(); waterQ.clear();
   fireAges.clear();
   for (const block of floatingBlocks) scene.remove(block.mesh);
@@ -2885,6 +2890,7 @@ function updateMobs(dt) {
     const m = mobs[i], K = KINDS[m.kind], dx = m.x - P.x, dz = m.z - P.z;
     if (m.ridden) { if (m === mount) { rideMob(m, K, dt); continue; } m.ridden = false; }
     if (dx * dx + dz * dz > 90 * 90 || m.y < -10 || (m.wild && !m.pet && wildlifeArea(m.x, m.z) !== m.wild)) { removeMob(i); continue; }
+    if (m.kind === 'eridian' && !updateEridianAir(m, dt)) { removeMob(i); continue; }
     if (K.swim) { swim(m, K, dt); continue; }
     if (K.fly) { flyMob(m, K, dt); continue; }
     m.t -= dt; m.flee -= dt; m.hurry = 0;
@@ -2907,7 +2913,7 @@ function updateMobs(dt) {
     const sp = m.walk ? (m.angry > 0 && K.fast ? K.fast : K.speed * (m.flee > 0 ? 2.4 : m.hurry || 1)) : 0, k = Math.min(1, 8 * dt);
     m.vx += (-Math.sin(m.yaw) * sp - m.vx) * k; m.vz += (-Math.cos(m.yaw) * sp - m.vz) * k;
     const inW = IS_WATER[getBlock(fl(m.x), fl(m.y + .3), fl(m.z))] === 1;
-    m.vy = inW ? Math.min(m.vy + 16 * dt, 2) : Math.max(m.vy - 30 * dt, K.flutter ? -2.5 : -40);
+    m.vy = inW ? Math.min(m.vy + 16 * dt, 2) : Math.max(m.vy - 30 * worldGravity() * dt, K.flutter ? -2.5 : -40);
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(m.vx), Math.abs(m.vy), Math.abs(m.vz)) * dt / .3)), h = dt / steps;
     const wasGround = m.ground; m.ground = false;
     let wall = false;
@@ -3490,7 +3496,7 @@ function survivalMove(dt, inWater, sprint) {
   if (P.onGround) exhaust(Math.hypot(P.vx, P.vz) * dt * (sprint ? .1 : .01));
   if (P.onGround || inWater) {
     if (st.fallY !== null && !st.noFall && !inWater) {
-      const f = st.fallY - P.y;
+      const f = (st.fallY - P.y) * worldGravity();
       if (f > 3.5 && jumpMul <= 1 && dim !== 'a') hurtPlayer(Math.round(f - 3));
     }
     st.fallY = null;
@@ -5297,7 +5303,7 @@ function updateArrows(dt) {
   for (let i = arrows.length - 1; i >= 0; i--) {
     const a = arrows[i];
     if (a.stuck) { if ((a.life -= dt) <= 0) removeArrow(i); continue; }
-    if (!a.tracer) a.vy -= 18 * dt;
+    if (!a.tracer) a.vy -= 18 * worldGravity() * dt;
     const steps = Math.max(1, Math.ceil(Math.hypot(a.vx, a.vy, a.vz) * dt / .25));
     let gone = false;
     for (let s = 0; s < steps && !a.stuck; s++) {
@@ -6943,6 +6949,8 @@ function watcherThink(m, K, dt) {
 CMDS.summon = a => { // /summon zombie, /summon 100 zombie, /summon zombie 100, /summon 1000 every monster
   const num = ((a || '').match(/\d+/) || [])[0];
   const q = (a || '').toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '');
+  if (/^(dome|eridiandome|glassdome)$/.test(q)) return summonEridianDome();
+  if (q === 'eridian') return summonEridian();
   if (q === 'garage') return summonGarage();
   if (/^(bunker|shelter)$/.test(q)) return summonBunker();
   if (/^(house|mansion)$/.test(q)) return summonMansion();
@@ -6962,8 +6970,8 @@ CMDS.summon = a => { // /summon zombie, /summon 100 zombie, /summon zombie 100, 
     kinds = [kind];
   }
   const banned = kinds.filter(k => noMore.has(k));
-  kinds = kinds.filter(k => !noMore.has(k));
-  if (!kinds.length) return `You said no more ${kindName(banned[0]).toLowerCase()}. Type /yes more ${kindName(banned[0]).toLowerCase()} to let it come back`;
+  kinds = kinds.filter(k => !noMore.has(k) && (k !== 'eridian' || isErid()));
+  if (!kinds.length) return banned.length ? `You said no more ${kindName(banned[0]).toLowerCase()}. Type /yes more ${kindName(banned[0]).toLowerCase()} to let it come back` : 'No suitable mobs here.';
   if (dim === 'e') kinds = kinds.filter(k => KINDS[k].hostile || k === 'watcher' || k === 'eridian');
   if (!kinds.length) return "Animals can't live in the End";
   const n = Math.max(1, Math.min(1000, num ? parseInt(num, 10) : gm ? kinds.length : 1));
@@ -9637,7 +9645,7 @@ function carFall(c, dt) {
   const supported = y => c.rig ? rvSections(c.x, c.z, c.yaw, c.bends).some(([x, z, yaw]) => carMid(x, y, z, yaw, RV_SECTION))
     : carMid(c.x, y, c.z, c.yaw, c.m);
   if (supported(c.y - .05)) { if (c.vy < -12) noise(.2, 'lowpass', 260, 1, .7); c.vy = 0; c.y = Math.max(c.y, Math.floor(c.y - .05) + 1); return; }
-  c.vy = Math.max(-30, c.vy - 25 * dt);
+  c.vy = Math.max(-30, c.vy - 25 * worldGravity() * dt);
   const ny = c.y + c.vy * dt;
   if (supported(ny)) { c.y = Math.floor(ny) + 1; c.vy = 0; c.tilt = -.05; } else c.y = ny;
   if (c.y < -20) { const g = groundAt(Math.floor(c.x), Math.floor(c.z)); c.y = g > 0 ? g : H - 2; c.vy = 0; }
@@ -14130,7 +14138,9 @@ function roadAddr(axis, line, along, across) {
 }
 // where you are, for the info line: the road (and number), the highway, or the subway station
 function addrLine() {
-  if (planetPort()) return ' · ' + planetPort().name;
+  const planet = planetPort();
+  if (planet) return ` · ${planet.name} · ${worldGravity()}g · ${atmosphereProfile().air}` + (mode === 's' ? ` · Suit air ${Math.ceil(suitAir / SUIT_CAPACITY * 100)}%` : '');
+  if (eridianHabitatAt(P.x, P.y + EYE, P.z)) return mode === 's' ? ` · Eridian air · Suit air ${Math.ceil(suitAir / SUIT_CAPACITY * 100)}%` : ' · Eridian air';
   try {
     if (dim !== 'o') return '';
     { const v = voyAddr() || skiAddr(); if (v) return v; }
@@ -20649,7 +20659,8 @@ function openRocketNav() {
 }
 function refreshRocketDetails() {
   const to = SPACE_PORTS.find(p => p.dim === rocketDestination.value), from = rocketPort();
-  $('#rocketDetails').textContent = to && from ? `${to.note} Flight time: ${missionDays(from, to)} game days.` : '';
+  const profile = atmosphereProfile(to);
+  $('#rocketDetails').textContent = to && from ? `${to.note} ${profile.air}. ${profile.gravity}g${to.globe ? ' on deck' : ''}. Flight time: ${missionDays(from, to)} game days.` : '';
 }
 function closeRocketNav(relock) {
   rocketNav.hidden = true;
@@ -20862,6 +20873,143 @@ CMDS.rocket = arg => {
   return 'Choose a destination and press Launch.';
 };
 
+/* ---------- gravity and atmosphere ---------- */
+const ATMOSPHERES = [
+  {gravity: 1, air: 'Breathable air', rate: 0},
+  {gravity: .38, air: 'Near-vacuum', rate: 1},
+  {gravity: .90, air: 'Dense carbon dioxide', rate: 1.6},
+  {gravity: .165, air: 'Vacuum', rate: 1},
+  {gravity: .38, air: 'Thin carbon dioxide', rate: 1},
+  {gravity: 1, air: 'Orbital vacuum', rate: 1},
+  {gravity: 1, air: 'Orbital vacuum', rate: 1},
+  {gravity: 1, air: 'Orbital vacuum', rate: 1},
+  {gravity: 1, air: 'Orbital vacuum', rate: 1},
+  {gravity: 1.4, air: 'Unbreathable air (game model)', rate: 1.2},
+  {gravity: 1.2, air: 'Thin air (game model)', rate: 1},
+  {gravity: 2, air: 'High-pressure Eridian air (fictional)', rate: 1.3},
+  {gravity: 1.1, air: 'Unbreathable air (game model)', rate: 1.1},
+];
+function atmosphereProfile(port = planetPort()) {
+  return ATMOSPHERES[port && port.dim !== 'o' ? +port.dim.slice(1) : 0];
+}
+function worldGravity() { return atmosphereProfile().gravity; }
+function isErid() { return dim === 's11'; }
+const SUIT_CAPACITY = 120;
+let suitAir = SUIT_CAPACITY, suitHurt = 0, airPoll = 0, airInDome = false;
+function updateSpaceSuit(dt) {
+  airPoll -= dt;
+  if (airPoll <= 0) {
+    airPoll = .3;
+    airInDome = !!eridianHabitatAt(P.x, P.y + EYE, P.z);
+  }
+  const port = planetPort();
+  if (!port && !airInDome || port && closeToRocket(port) && !airInDome || godMode) {
+    suitAir = SUIT_CAPACITY; suitHurt = 0; return;
+  }
+  if (mode !== 's' || dead) return;
+  const before = suitAir;
+  suitAir = Math.max(0, suitAir - (airInDome ? 1.3 : atmosphereProfile(port).rate) * dt);
+  if (before >= 24 && suitAir < 24) toast('Suit air is low. Return to the rocket or leave the dome.', 3300);
+  if (suitAir === 0 && (suitHurt += dt) >= 1) { suitHurt = 0; hurtPlayer(2); }
+}
+
+/* ---------- sealed glass habitats ---------- */
+const DOME_RADIUS = 6.5;
+const domeInside = (x, y, z) => y >= 0 && Math.hypot(x, y, z) <= DOME_RADIUS;
+const DOME_SHELL = [], DOME_SPACE = [], DOME_BASE = [], DOME_LOCK = [];
+for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) {
+  if (!domeInside(x, 0, z)) continue;
+  DOME_BASE.push([x, 0, z, x === 0 && z === 0 ? HABITAT_CORE : B2.iron_block]);
+  for (let y = 1; y <= 6; y++) {
+    if (!domeInside(x, y, z)) continue;
+    const shell = N6.some(([dx, dy, dz]) => !domeInside(x + dx, y + dy, z + dz));
+    if (x === 0 && z === -6 && y < 3) continue;
+    (shell ? DOME_SHELL : DOME_SPACE).push([x, y, z, shell ? GLASS : AIR]);
+  }
+}
+for (let z = -9; z <= -7; z++) for (let x = -1; x <= 1; x++) {
+  DOME_LOCK.push([x, 0, z, B2.iron_block], [x, 3, z, GLASS]);
+  for (let y = 1; y <= 2; y++) {
+    DOME_LOCK.push([x, y, z, x ? GLASS : z === -9 ? DIAMOND_DOOR + y - 1 : AIR]);
+  }
+}
+DOME_LOCK.push([0, 1, -6, DIAMOND_DOOR], [0, 2, -6, DIAMOND_DOOR + 1]);
+const DOME_BLOCKS = [...DOME_BASE, ...DOME_SPACE, ...DOME_SHELL, ...DOME_LOCK];
+const habitatSeals = new Map();
+function sealedHabitat(x, y, z) {
+  const key = [here(), x, y, z].join('_'), time = performance.now(), old = habitatSeals.get(key);
+  if (old && old.until > time) return old.safe;
+  const block = (dx, dy, dz) => getBlock(x + dx, y + dy, z + dz);
+  const closed = dz => [1, 2].every(dy => {
+    const b = doorPart(block(0, dy, dz));
+    return b && b.upper === (dy === 2) && !b.open && b.bounds[2] < 1;
+  });
+  const safe = DOME_BASE.every(([dx, dy, dz]) => SOLID[block(dx, dy, dz)]) &&
+    DOME_SHELL.every(([dx, dy, dz]) => block(dx, dy, dz) === GLASS) &&
+    (closed(-6) || closed(-9) && DOME_LOCK.every(([dx, dy, dz, b]) =>
+      b === AIR || doorPart(b) || b === GLASS && block(dx, dy, dz) === GLASS || b === B2.iron_block && SOLID[block(dx, dy, dz)]));
+  if (habitatSeals.size >= 80) habitatSeals.clear();
+  habitatSeals.set(key, {safe, until: time + 300});
+  return safe;
+}
+function eridianHabitatAt(x, y, z) {
+  const cx = Math.floor(x / CS), cz = Math.floor(z / CS);
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const chunk = chunks.get(ck(cx + dx, cz + dz));
+    if (!chunk) continue;
+    for (const index of chunk.torches) {
+      if (chunk.data[index] !== HABITAT_CORE) continue;
+      const bx = chunk.cx * CS + Math.floor(index / H) % CS, by = index % H, bz = chunk.cz * CS + Math.floor(index / (H * CS));
+      if (domeInside(x - bx - .5, y - by - 1, z - bz - .5) && sealedHabitat(bx, by, bz)) return true;
+    }
+  }
+  return false;
+}
+function summonEridianDome() {
+  const facingX = -Math.sin(P.yaw), facingZ = -Math.cos(P.yaw), y = Math.floor(P.y) - 1;
+  if (dead || rocketTrip || y < 2 || y + 6 >= H) return 'Stand on open ground to summon an Eridian dome.';
+  for (const distance of [13, 20, 30]) {
+    const x = Math.floor(P.x + facingX * distance), z = Math.floor(P.z + facingZ * distance);
+    if (DOME_BLOCKS.some(([dx, dy, dz]) => {
+      const b = getBlock(x + dx, y + dy, z + dz);
+      return dy > 0 ? b !== AIR : !SOLID[b] && !SOLID[getBlock(x + dx, y - 1, z + dz)] ||
+        b === CHEST || b === FRIDGE || b === HABITAT_CORE || b === B2.elevator;
+    })) continue;
+    const changes = {};
+    for (const [dx, dy, dz, b] of DOME_BLOCKS) {
+      if (setBlock(x + dx, y + dy, z + dz, b, false) && mp.on)
+        changes[[here(), x + dx, y + dy, z + dz].join('_')] = b;
+    }
+    habitatSeals.clear();
+    if (mp.on) quiet(mp.fb.update(R('/edits'), changes));
+    return `Eridian dome built at X ${x}, Z ${z}. Use the north airlock and keep one door closed.`;
+  }
+  return 'Face a flat, open area with room for a glass dome.';
+}
+function summonEridian() {
+  if (noMore.has('eridian')) return 'Use /yes more eridian to allow Eridians again.';
+  const native = isErid();
+  if (!native && !eridianHabitatAt(P.x, P.y + 1.2, P.z)) return 'Eridians need a sealed glass dome here. Use /summon eridian dome, then go inside.';
+  for (const distance of [3, 2, 1.5]) {
+    const x = P.x - Math.sin(P.yaw) * distance, z = P.z - Math.cos(P.yaw) * distance;
+    for (let y = Math.floor(P.y) + 1; y >= Math.floor(P.y) - 2; y--) {
+      const bx = Math.floor(x), bz = Math.floor(z);
+      if (!SOLID[getBlock(bx, y - 1, bz)] || getBlock(bx, y, bz) !== AIR || getBlock(bx, y + 1, bz) !== AIR ||
+          !native && !eridianHabitatAt(x, y + 1.2, z)) continue;
+      const mob = addMob('eridian', x, y, z); mob.summoned = true;
+      return 'Eridian appeared.';
+    }
+  }
+  return 'Face an open spot where the Eridian can stand.';
+}
+function updateEridianAir(m, dt) {
+  if (isErid() || eridianHabitatAt(m.x, m.y + 1.2, m.z)) { m.badAir = 0; return true; }
+  if (!m.badAir && Math.hypot(m.x - P.x, m.z - P.z) < 12)
+    toast('The Eridian needs sealed habitat air!', 2500);
+  m.badAir = (m.badAir || 0) + dt;
+  return m.badAir < 7;
+}
+
 /* ---------- main loop ---------- */
 let last = performance.now(), frame = 0;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -20893,7 +21041,7 @@ function loop(now) {
     else if (ski && !dead) rideSki(dt);
     else if (elevRide) updateElevator(dt);
     else if ((!dead || ghost) && !sleeping && rocketNav.hidden) physics(dt);
-    if (!rocketTrip) updateSurvival(dt); updateMining(dt); ensureCobble();
+    if (!rocketTrip) { updateSurvival(dt); updateSpaceSuit(dt); } updateMining(dt); ensureCobble();
     updateWeather(dt); updateTornado(dt); updateSchool(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); growGardens(dt); updateCreekCast(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateForeignTraffic(dt); updateFMetro(dt); updateFH(dt); updatePorts(dt); updateSki(dt); updateFireworks(dt); updateZoo(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     { // Korea's street grid (its cars, people, trains and signs) goes away when you're abroad or out at sea
       const d0 = dim; if (dim === 'o' && (P.x >= ATLAS_X || zoneAt(P.x, P.z) !== 'kr')) dim = 'abroad';

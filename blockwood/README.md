@@ -82,6 +82,14 @@ take longer. Warp fast-forwards the mission clock, and the progress bar shows th
   **Proxima Centauri** has a landing site on Proxima b.
 - Use `/rocket` again to depart or return to Earth. Use **C** to change the flight camera and **X** to abort,
   or tap **View** and **Abort** on touch screens.
+- Gravity changes how players, mobs, vehicles and arrows fall. The Moon uses about one-sixth of Earth's gravity,
+  Mars and Mercury use about 0.38g, and Venus uses about 0.90g. The giant planets' orbital decks use artificial
+  gravity. Gravity and atmospheres on Erid and the other extrasolar landing sites are game models.
+- In Survival, your automatic suit uses air outside most off-world spaceports and inside sealed Eridian domes.
+  Return to the spaceport or to breathable Earth air to refill. The HUD shows the atmosphere and your remaining air.
+- Eridians can live on Erid. On Earth and other worlds, build their pressurized glass habitat with
+  `/summon eridian dome`, enter through the north airlock, and use `/summon eridian` inside. Close one airlock door
+  before opening the other. A broken seal lets the habitat atmosphere escape.
 
 ## Controls
 
