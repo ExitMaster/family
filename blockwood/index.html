@@ -8061,11 +8061,18 @@ function idByName(text) {
 }
 const ADMIN = {
   give: a => {
+    const money = /^(\d+|\d{1,3}(?:,\d{3})+)\s*(?:won|원)$/i.exec((a || '').trim());
+    if (money) {
+      const amount = Number(money[1].replace(/,/g, ''));
+      if (amount < 1 || !Number.isSafeInteger(amount) || !Number.isSafeInteger(won + amount)) return 'Enter a positive whole amount of won.';
+      addWon(amount);
+      return `Added ${fmtWon(amount)}. Wallet: ${fmtWon(won)}.`;
+    }
     // a number on its own is how many, unless it's part of the name (Model 3, EV6)
     const toks = (a || '').trim().split(/\s+/).filter(Boolean), ni = toks.findIndex(t => /^\d+$/.test(t)), full = idByName(toks.join(' '));
     let num = ni >= 0 ? toks[ni] : undefined, name = toks.filter((_, i) => i !== ni).join(' ');
     if (num && full && (nameOf(full).toLowerCase().match(/[a-z0-9]+/g) || []).includes(num)) { name = toks.join(' '); num = undefined; }
-    if (!name) return 'Type /give NAME COUNT, like /give diamond block 64 or /give iron sword';
+    if (!name) return 'Type /give diamond block 64 for items or /give 1000000000won for money';
     const id = idByName(name);
     if (!id) return `There's nothing called ${name}`;
     if (mode === 's' && MODEL_BY_ITEM[id]) { const m = MODEL_BY_ITEM[id], pr = carPrice(m); return `In Survival you buy cars: /buy car ${m.name.toLowerCase()} — ${fmtWon(pr)} (${fmtMan(pr)})`; }
@@ -8097,7 +8104,7 @@ const ADMIN = {
     return 'Up to the top!';
   },
   clearbag: () => { for (let i = 0; i < INV; i++) inv[i] = null; ensurePlane(); renderHotbar(); saveDirty = true; return 'Your backpack is empty now'; },
-  admin: () => 'Admin commands (they work in Survival too): /give NAME 64  /gamemode creative|survival  /god  /feed  /life  /fly  /time day|noon|night  /setspawn  /speed 1-5  /jump 1-5  /top  /clearbag  /summon  /unsummon  /kill',
+  admin: () => 'Admin commands (they work in Survival too): /give NAME 64  /give 1000000000won  /gamemode creative|survival  /god  /feed  /life  /fly  /time day|noon|night  /setspawn  /speed 1-5  /jump 1-5  /top  /clearbag  /summon  /unsummon  /kill',
 };
 Object.assign(CMDS, ADMIN, {gm: ADMIN.gamemode, creative: () => ADMIN.gamemode('creative'), survival: () => ADMIN.gamemode('survival')});
 

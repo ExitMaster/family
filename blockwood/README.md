@@ -480,6 +480,7 @@ Characters aged 15 or older can visit school whenever they want.
   (₩1,400, 삑!), the bus (₩1,500) and charging (₩300 a percent). Cars cost their real prices — a Tesla Model Y L is
   ₩70,000,000 (7,000만원), so in Survival you have to save up and `/buy car tesla model y l` (cars can't be crafted or
   /given in Survival any more). `/pay NAME 5000` sends money to a friend in your room, `/money` shows your wallet.
+  Use `/give 1000000000won` to add ₩1,000,000,000 to your own wallet.
 - **Airports**: 인천국제공항 (Incheon, west of where the world starts), 김포국제공항 (Gimpo) and 제주국제공항 (Jeju, far
   to the south). Each has a runway with white markings, a taxiway, an apron with Korean Air, Asiana, Jeju Air and
   T'way planes parked at the gates, jet bridges, a long glass terminal with an arched roof, check-in counters, a
