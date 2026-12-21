@@ -73,13 +73,24 @@ Characters aged 15 or older can visit school whenever they want.
 Type `/rocket` to visit the current world's spaceport and open the star map. Select a destination and press **Launch**.
 The rocket lifts off, warps at **9,000,000,000× long-haul plane cruise speed**, and lands so you can explore.
 Trips to the other planets in Sol take **69 in-game days**. The Earth–Moon hop takes 3 days. Interstellar flights
-take longer. Warp fast-forwards the mission clock, and the progress bar shows the journey.
+advance the mission clock during warp. Earth to either Tau Ceti landing site takes **4 in-game years**.
 
 - **Sol** includes Mercury, Venus, Earth, the Moon, Mars, Jupiter, Saturn, Uranus, and Neptune. The four giant planets
   have orbital platforms.
+- **International Space Station (ISS)** orbits roughly 400 km above Earth. On Earth, type `/rocket iss` and press
+  **Launch** to dock after 1 in-game day. Use **Space** and **Shift** to float up and down, or **Jump** and **Down**
+  on touch screens. Look down at Earth from the glass Cupola or open the docking hatch for a spacewalk. The cabin
+  refills your suit air. Use `/rocket earth` and press **Launch** to return.
 - **Tau Ceti** has two imagined landing sites. **40 Eridani A** has Erid and Eridian surveyors, inspired by
   *Project Hail Mary*. Use `/summon eridian` to call one nearby and right-click it to say hello.
   **Proxima Centauri** has a landing site on Proxima b.
+- The **Artemis-style** rocket flies the Earth–Moon route. **Hermes** serves Mars routes within Sol and has a
+  rotating habitat ring. **Hail Mary** flies between stars. Choose **Explore Hail Mary** in the star map before
+  launch, or cycle the flight view with **C** or **View** to go inside during flight. Walk between the lab,
+  dormitory and control room. Scan the destination in the lab and use the dormitory bunks to rest.
+- A four-wheel **Lunar Rover** and a six-wheel **Mars Rover** are available at their landing sites. Right-click
+  to get in. The Mars Rover has breathable cabin air in Survival. Recharge either rover by stopping near the
+  rocket. Use `/rover` on level ground to call one, or `/summon lunar rover` and `/summon mars rover` to pick a model.
 - Use `/rocket` again to depart or return to Earth. Use **C** to change the flight camera and **X** to abort,
   or tap **View** and **Abort** on touch screens.
 - Gravity changes how players, mobs, vehicles and arrows fall. The Moon uses about one-sixth of Earth's gravity,
