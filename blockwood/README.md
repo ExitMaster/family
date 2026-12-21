@@ -78,7 +78,8 @@ take longer. Warp fast-forwards the mission clock, and the progress bar shows th
 - **Sol** includes Mercury, Venus, Earth, the Moon, Mars, Jupiter, Saturn, Uranus, and Neptune. The four giant planets
   have orbital platforms.
 - **Tau Ceti** has two imagined landing sites. **40 Eridani A** has Erid and Eridian surveyors, inspired by
-  *Project Hail Mary*. Right-click a surveyor to say hello. **Proxima Centauri** has a landing site on Proxima b.
+  *Project Hail Mary*. Use `/summon eridian` to call one nearby and right-click it to say hello.
+  **Proxima Centauri** has a landing site on Proxima b.
 - Use `/rocket` again to depart or return to Earth. Use **C** to change the flight camera and **X** to abort,
   or tap **View** and **Abort** on touch screens.
 

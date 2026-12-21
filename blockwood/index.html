@@ -1943,8 +1943,10 @@ function act(button, repeat = false) {
   }
   if (button === 2) {
     const m = mobHit(4);
+    if (m?.kind === 'eridian') { greetEridian(m); return; }
     if (m && m.kind === 'villager') { talk(m); return; }
     const gv = !m && mp.on && ghostHit(4);
+    if (gv?.kind === 'eridian') { greetEridian(gv); return; }
     if (gv && gv.kind === 'villager') { talk(gv); return; }
     if (m && m.kind === 'piglin') { barter(m); return; }
     if (m && RIDE[m.kind] && !holdingTreat()) { mountUp(m); return; }
@@ -2867,8 +2869,8 @@ function moveMob(m, K, a, d) {
   return true;
 }
 function updateMobs(dt) {
-  if (planetPort() || rocketTrip) return;
-  if ((spawnT -= dt) <= 0) {
+  if (rocketTrip) return;
+  if (!planetPort() && (spawnT -= dt) <= 0) {
     const area = dim === 'o' && wildlifeArea(P.x, P.z), safari = area === 'safari' || area === 'africa';
     spawnT = safari ? .45 : 1.5;
     let pass = 0, host = 0;
@@ -6947,7 +6949,7 @@ CMDS.summon = a => { // /summon zombie, /summon 100 zombie, /summon zombie 100, 
   if (/^(tower|lookout|lookouttower|stonetower|castle)$/.test(q)) { buildTower(); return 'A stone lookout tower appeared! Go in the door and jump up the spiral stairs to the top'; }
   const groups = {
     monster: Object.keys(KINDS).filter(k => KINDS[k].hostile),
-    animal: Object.keys(KINDS).filter(k => !KINDS[k].hostile && !KINDS[k].villager && !KINDS[k].golem && k !== 'clone'),
+    animal: Object.keys(KINDS).filter(k => !KINDS[k].hostile && !KINDS[k].villager && !KINDS[k].golem && k !== 'clone' && k !== 'eridian'),
     mob: Object.keys(KINDS).filter(k => k !== 'clone'),
   };
   const gm = /^(every|all)(monster|animal|mob|thing|one)$/.exec(q) || (q === 'everything' || q === 'everyone' ? [0, 0, 'mob'] : null);
@@ -6962,7 +6964,7 @@ CMDS.summon = a => { // /summon zombie, /summon 100 zombie, /summon zombie 100, 
   const banned = kinds.filter(k => noMore.has(k));
   kinds = kinds.filter(k => !noMore.has(k));
   if (!kinds.length) return `You said no more ${kindName(banned[0]).toLowerCase()}. Type /yes more ${kindName(banned[0]).toLowerCase()} to let it come back`;
-  if (dim === 'e') kinds = kinds.filter(k => KINDS[k].hostile || k === 'watcher');
+  if (dim === 'e') kinds = kinds.filter(k => KINDS[k].hostile || k === 'watcher' || k === 'eridian');
   if (!kinds.length) return "Animals can't live in the End";
   const n = Math.max(1, Math.min(1000, num ? parseInt(num, 10) : gm ? kinds.length : 1));
   const cols = Math.max(10, Math.ceil(Math.sqrt(n))), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), sx = Math.cos(P.yaw), sz = -Math.sin(P.yaw);
@@ -20724,11 +20726,28 @@ function useSpaceObject() {
   if (closeToRocket(p) && rayBox([p.x - 2, p.y + 1, p.z - 2], [p.x + 3, p.y + 13, p.z + 3], 8) >= 0) return openRocketNav();
   if (p.system === 'eridani') for (const [x, z] of ERIDIAN_STATIONS) {
     if (rayBox([x - 1.3, p.y + 1, z - 1.3], [x + 1.3, p.y + 3.5, z + 1.3], 6) < 0) continue;
-    tone(490, 490, .18, .11, 'sine'); tone(735, 735, .22, .1, 'sine', null, .16);
-    toast('Eridian surveyor · “Welcome to Erid. The stone archives are open.”', 3600);
+    greetEridian({x, y: p.y + 1, z}, true);
     return true;
   }
   return false;
+}
+const ERIDIAN_BODY = new THREE.DodecahedronGeometry(.8, 0);
+function buildEridian(g) {
+  const body = new THREE.Mesh(ERIDIAN_BODY, mmat(0x786a60));
+  body.scale.set(1, .85, 1); body.position.y = 1.22; g.add(body);
+  return Array.from({length: 5}, (_, k) => {
+    const limb = new THREE.Group(); limb.rotation.y = k * Math.PI * 2 / 5; g.add(limb);
+    part(limb, 0x7d7165, .31, .84, .37, 0, .75, .69).rotation.x = -.43;
+    part(limb, 0x978779, .39, .27, .45, 0, .2, 1.02);
+    return limb;
+  });
+}
+KINDS.eridian = {name: 'Eridian', col: 0x786a60, hw: 1.25, h: 1.95, speed: 1.15, hp: 24, build: buildEridian,
+  say(at) { tone(490, 490, .18, .11, 'sine', at); tone(735, 735, .22, .1, 'sine', at, .16); }};
+function greetEridian(m, surveyor = false) {
+  KINDS.eridian.say([m.x, m.y + 1.2, m.z]);
+  toast(surveyor ? 'Eridian surveyor · “Welcome to Erid. The stone archives are open.”' :
+    'Eridian · “Hello, traveler! Have you seen the stars from here?”', 3600);
 }
 const ERIDIAN_STATIONS = [[-7, 17], [0, 20], [8, 17]];
 function makeSpaceRocket() {
@@ -20768,13 +20787,7 @@ function makeSpaceScenery(p) {
   const g = new THREE.Group();
   if (p.system === 'eridani') for (const [x, z] of ERIDIAN_STATIONS) {
     const being = new THREE.Group(); being.position.set(x, p.y + 1, z); g.add(being);
-    const body = new THREE.Mesh(new THREE.DodecahedronGeometry(.8, 0), mmat(0x786a60));
-    body.userData.ownedGeometry = true; body.scale.set(1, .85, 1); body.position.y = 1.22; being.add(body);
-    for (let k = 0; k < 5; k++) {
-      const limb = new THREE.Group(); limb.rotation.y = k * Math.PI * 2 / 5; being.add(limb);
-      part(limb, 0x7d7165, .31, .84, .37, 0, .75, .69).rotation.x = -.43;
-      part(limb, 0x978779, .39, .27, .45, 0, .2, 1.02);
-    }
+    buildEridian(being);
   }
   if (p.globe) {
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64;
@@ -20812,7 +20825,7 @@ function updateRocketScene(now) {
   if (rocketScenePort !== offWorld) {
     if (rocketScenery) {
       scene.remove(rocketScenery);
-      rocketScenery.traverse(m => { if (m.userData.owned) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } else if (m.userData.ownedGeometry) m.geometry.dispose(); });
+      rocketScenery.traverse(m => { if (m.userData.owned) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } });
     }
     rocketScenePort = offWorld;
     rocketScenery = offWorld ? makeSpaceScenery(offWorld) : null;
