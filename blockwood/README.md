@@ -71,7 +71,7 @@ Characters aged 15 or older can visit school whenever they want.
 ## Spaceflight
 
 Type `/rocket` to visit the current world's spaceport and open the star map. Select a destination and press **Launch**.
-The rocket lifts off, warps at **9,000,000,000× long-haul plane cruise speed**, and lands so you can explore.
+The rocket lifts off, warps at **2,700,000,000× long-haul plane cruise speed**, and lands so you can explore.
 Trips to the other planets in Sol take **69 in-game days**. The Earth–Moon hop takes 3 days. Interstellar flights
 advance the mission clock during warp. Earth to either Tau Ceti landing site takes **4 in-game years**.
 
@@ -87,7 +87,9 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
 - The **Artemis-style** rocket flies the Earth–Moon route. **Hermes** serves Mars routes within Sol and has a
   rotating habitat ring. **Hail Mary** flies between stars. Choose **Explore Hail Mary** in the star map before
   launch, or cycle the flight view with **C** or **View** to go inside during flight. Walk between the lab,
-  dormitory and control room. Scan the destination in the lab and use the dormitory bunks to rest.
+  dormitory and control room. Click the cabin to capture the mouse, then move it to look around. Press **Esc**
+  to free the cursor, or swipe to look around on a touch screen. Scan the destination in the lab and use the
+  dormitory bunks to rest.
 - A four-wheel **Lunar Rover** and a six-wheel **Mars Rover** are available at their landing sites. Right-click
   to get in. The Mars Rover has breathable cabin air in Survival. Recharge either rover by stopping near the
   rocket. Use `/rover` on level ground to call one, or `/summon lunar rover` and `/summon mars rover` to pick a model.

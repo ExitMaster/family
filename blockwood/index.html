@@ -313,6 +313,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <div id="rocketHud" hidden><b id="rocketStatus"></b><progress id="rocketProgress" max="1" value="0" aria-label="Rocket flight progress"></progress></div>
 <div id="rocketCabinPanel" hidden>
   <b id="rocketCabinRoom"></b><p id="rocketCabinReadout" aria-live="polite"></p>
+  <p id="rocketCabinLook"></p>
   <button type="button" class="btn small" data-rocket-room="lab">Lab</button>
   <button type="button" class="btn small" data-rocket-room="dorm">Dormitory</button>
   <button type="button" class="btn small" data-rocket-room="control">Control room</button>
@@ -2466,6 +2467,7 @@ $('#play').addEventListener('click', () => {
 });
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
+  if (rocketCabin) { mdrag = null; updateRocketCabinLook(); return; }
   if (locked) startPlaying(false);
   else if (ghost) endGhost();
   else if (playing && !dragMode && !invOpen && !dead && rocketNav.hidden && !rocketTrip && !rocketCabin) pause();
@@ -2488,7 +2490,13 @@ document.addEventListener('mousemove', e => {
 let mdrag = null;
 canvas.addEventListener('mousedown', e => {
   if (!playing || invOpen || (dead && !ghost)) return;
-  if (rocketCabin) { mdrag = {b: e.button, dist: 0}; return; }
+  if (rocketCabin) {
+    if (!locked && e.button === 0 && !e.sourceCapabilities?.firesTouchEvents) {
+      mdrag = {b: e.button, dist: 0};
+      if (canvas.requestPointerLock) requestLock();
+    }
+    return;
+  }
   const digs = e.button === 0 && mode === 's' && inv[sel]?.id !== LASER;
   if (locked) { act(e.button); if (digs) mine.on = true; else held = {b: e.button, t: .3}; }
   else if (dragMode) { mdrag = {b: e.button, dist: 0}; if (digs) mine.on = true; }
@@ -2513,7 +2521,8 @@ addEventListener('keydown', e => {
   if (dead && !ghost) return;
   if (rocketCabin) {
     if (/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)) { e.preventDefault(); keys[e.code] = true; }
-    if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyC')) closeRocketCabin();
+    if (e.code === 'Escape' && locked) document.exitPointerLock();
+    if (!e.repeat && e.code === 'KeyC') closeRocketCabin();
     if (!e.repeat && e.code === 'KeyE') useRocketCabin();
     if (!e.repeat && e.code === 'KeyX' && rocketTrip) abortRocketFlight();
     return;
@@ -20712,7 +20721,8 @@ function genPlanet(cx, cz, port) {
   return data;
 }
 
-const ROCKET_SPEED_FACTOR = 9000000000, ROCKET_WARP_SPEED = LONG_HAUL_CRUISE_SPEED * ROCKET_SPEED_FACTOR;
+const ROCKET_SPEED_RATE = .30;
+const ROCKET_SPEED_FACTOR = 9000000000 * ROCKET_SPEED_RATE, ROCKET_WARP_SPEED = LONG_HAUL_CRUISE_SPEED * ROCKET_SPEED_FACTOR;
 const MAP_LIGHT_YEAR = 386100000000, MAP_AU = 81900000000;
 const rocketNav = $('#rocketNav'), rocketDestination = $('#rocketDestination'), rocketHud = $('#rocketHud');
 let rocketTrip = null, spaceRocket = null, rocketStars = null, rocketScenery = null, rocketScenePort = null;
@@ -20784,6 +20794,9 @@ function refreshRocketCabin() {
   $('#rocketCabinReadout').textContent = resting ? 'Resting in your bunk' : 'Walk through the ship or choose a room.';
   $('#rocketCabinUse').textContent = resting ? 'Get up' : CABIN_ROOMS[room].action;
 }
+function updateRocketCabinLook() {
+  $('#rocketCabinLook').textContent = locked ? 'Esc frees the cursor' : TOUCH ? 'Swipe to look around' : 'Click the cabin to look around';
+}
 function openRocketCabin() {
   if (locked) document.exitPointerLock();
   cabinScene ??= makeRocketCabin(); cabinCamera ??= cam.clone();
@@ -20792,9 +20805,12 @@ function openRocketCabin() {
   document.body.classList.add('rocketCabin');
   $('#rocketCabinPanel').hidden = false;
   enterRocketRoom('control');
+  updateRocketCabinLook();
 }
 function closeRocketCabin(returnToNav = true) {
+  if (returnToNav && locked) document.exitPointerLock();
   rocketCabin = null; rocketView = 0;
+  mdrag = null;
   document.body.classList.remove('rocketCabin');
   for (const k in keys) keys[k] = false;
   $('#rocketCabinPanel').hidden = true;
@@ -20846,7 +20862,7 @@ function rocketWarpDuration(from, to) {
   // A compressed star map keeps the real-time view short while the mission clock advances in game days.
   const a = STAR_SYSTEMS[from.system], b = STAR_SYSTEMS[to.system];
   const distance = Math.hypot(a.x - b.x, a.z - b.z) * MAP_LIGHT_YEAR + Math.abs(from.orbit - to.orbit) * MAP_AU;
-  return Math.max(2, distance / ROCKET_WARP_SPEED);
+  return Math.max(2 / ROCKET_SPEED_RATE, distance / ROCKET_WARP_SPEED);
 }
 function placeAtRocketPad(port) {
   const x = port.x, z = port.z - 8;
@@ -20915,7 +20931,7 @@ function closeRocketNav(relock) {
 function startRocketFlight(to) {
   const from = rocketPort();
   if (!to || to === from || !from || rocketTrip || !closeToRocket(from)) return false;
-  rocketTrip = {from, to, phase: 'launch', t: 0, duration: 3.4, warp: rocketWarpDuration(from, to),
+  rocketTrip = {from, to, phase: 'launch', t: 0, duration: 3.4 / ROCKET_SPEED_RATE, warp: rocketWarpDuration(from, to),
     days: missionDays(from, to), ship: rocketFor(from, to), height: 0, elapsed: 0};
   rocketView = 0;
   closeRocketNav(false);
@@ -20957,7 +20973,7 @@ function updateRocketFlight(dt) {
       placeAtRocketPad(trip.to);
       parkMissionRover(trip.to);
       if (!mp.on) { seasonAge += trip.days * DAY * CLOCK_RATE; schoolDoneToday = false; }
-      trip.phase = 'landing'; trip.t = 0; trip.duration = 3.8;
+      trip.phase = 'landing'; trip.t = 0; trip.duration = 3.8 / ROCKET_SPEED_RATE;
       noise(1.4, 'lowpass', 155, 1.1, .6);
     }
   } else {
