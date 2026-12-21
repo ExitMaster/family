@@ -79,17 +79,20 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   have orbital platforms.
 - **International Space Station (ISS)** orbits roughly 400 km above Earth. On Earth, type `/rocket iss` and press
   **Launch** to dock after 1 in-game day. Use **Space** and **Shift** to float up and down, or **Jump** and **Down**
-  on touch screens. Look down at Earth from the glass Cupola or open the docking hatch for a spacewalk. The cabin
-  refills your suit air. Use `/rocket earth` and press **Launch** to return.
+  on touch screens. Explore the laboratories, crew quarters, observation module and glass Cupola. Open the
+  docking hatch for a spacewalk along the solar wings. The cabin refills your suit air. Use `/rocket earth`
+  and press **Launch** to return.
 - **Tau Ceti** has two imagined landing sites. **40 Eridani A** has Erid and Eridian surveyors, inspired by
   *Project Hail Mary*. Use `/summon eridian` to call one nearby and right-click it to say hello.
   **Proxima Centauri** has a landing site on Proxima b.
 - The **Artemis-style** rocket flies the Earth–Moon route. **Hermes** serves Mars routes within Sol and has a
-  rotating habitat ring. **Hail Mary** flies between stars. Choose **Explore Hail Mary** in the star map before
-  launch, or cycle the flight view with **C** or **View** to go inside during flight. Walk between the lab,
+  rotating habitat ring. **Hail Mary** flies between stars. Choose **Explore Hermes** or **Explore Hail Mary**
+  in the star map before launch, or cycle the flight view with **C** or **View** to go inside during flight. Walk between the lab,
   dormitory and control room. Click the cabin to capture the mouse, then move it to look around. Press **Esc**
   to free the cursor, or swipe to look around on a touch screen. Scan the destination in the lab and use the
   dormitory bunks to rest.
+- On other routes within Sol, use the star map’s **Rocket** menu to choose the Explorer rocket, the steel
+  **Starship**, or the **New Glenn** rocket.
 - A four-wheel **Lunar Rover** and a six-wheel **Mars Rover** are available at their landing sites. Right-click
   to get in. The Mars Rover has breathable cabin air in Survival. Recharge either rover by stopping near the
   rocket. Use `/rover` on level ground to call one, or `/summon lunar rover` and `/summon mars rover` to pick a model.
