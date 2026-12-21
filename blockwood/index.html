@@ -107,6 +107,12 @@ body.racing #teslaHud .view,body.racing #touch :is(#bBag,#bMode,#bFly,#bDown,#bJ
 #elevBtns{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;max-height:44vh;overflow-y:auto;width:100%}
 #elevBtns .btn{padding:6px 0;min-width:0}
 #elevBtns .btn.on{outline:2px solid #ffd54a}
+#rocketNav{position:fixed;inset:0;z-index:12;background:#070e1bc2;display:grid;place-items:center;padding:12px}
+#rocketNav[hidden]{display:none}
+.rocketCard{background:#111d30;border:1px solid #496686;border-radius:12px;padding:18px;width:min(420px,92vw);max-height:94vh;overflow:auto;color:#e6f1ff}
+.rocketCard h2{margin:0 0 12px}.rocketCard select{width:100%;margin:8px 0}
+#rocketHud{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:5;background:#101d32e8;color:#e6f1ff;padding:9px 13px;border:1px solid #668ab7;border-radius:8px;text-align:center;max-width:90vw;pointer-events:none}
+#rocketHud progress{display:block;margin:5px auto 0;width:100%;accent-color:#77d7ff}
 #tornadoWarning{position:fixed;top:54px;left:50%;transform:translateX(-50%);width:max-content;max-width:88vw;
   padding:7px 12px;border:2px solid #ffb34f;border-radius:8px;background:#271608ed;color:#fff4d5;
   text-align:center;font-size:14px;z-index:5;pointer-events:none}
@@ -299,6 +305,17 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <div id="signEd" hidden><b>Write on your sign</b><textarea id="signTxt" rows="4" maxlength="67" spellcheck="false" placeholder="Up to 4 lines"></textarea><small>Enter = done · Shift+Enter = new line</small><button id="signDone" class="btn primary small" type="button">Done</button></div>
 <div id="tradeAsk" role="alert" hidden><span></span><button id="tradeYes" class="btn primary small" type="button">Trade (Y)</button><button id="tradeNo" class="btn small" type="button">No (N)</button></div>
 <div id="schoolStatus" hidden></div>
+<div id="rocketHud" hidden><b id="rocketStatus"></b><progress id="rocketProgress" max="1" value="0" aria-label="Rocket flight progress"></progress></div>
+<div id="rocketNav" role="dialog" aria-modal="true" aria-labelledby="rocketTitle" hidden>
+  <form class="rocketCard" id="rocketRoute"><h2 id="rocketTitle">Rocket navigation</h2>
+    <label for="rocketDestination">Destination</label>
+    <select id="rocketDestination"></select>
+    <p id="rocketDetails"></p><div class="row">
+      <button type="button" class="btn small" id="rocketCancel">Close</button>
+      <button type="submit" class="btn primary">Launch</button>
+    </div>
+  </form>
+</div>
 <div id="tornadoWarning" role="status" aria-live="polite" hidden></div>
 <div id="hotbar" role="toolbar" aria-label="Block hotbar"></div>
 <canvas id="stats" width="190" height="18" hidden aria-hidden="true"></canvas>
@@ -310,6 +327,8 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <div id="touch" hidden>
   <div id="joy" aria-label="Move stick"><div id="knob"></div></div>
   <div id="tbtns">
+    <button class="tb" id="bRocketSteer" type="button" hidden>View</button>
+    <button class="tb" id="bRocketAbort" type="button" hidden>Abort</button>
     <div id="carSignals" hidden><button class="tb" id="bSignalLeft" type="button" aria-label="Left turn signal">←</button><button class="tb" id="bSignalRight" type="button" aria-label="Right turn signal">→</button></div>
     <button class="tb" id="bExit" type="button" hidden>Exit</button>
     <button class="tb" id="bSeat" type="button" aria-label="Switch passenger seat" hidden>Seat</button>
@@ -396,6 +415,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Tornado warnings</dt><dd>Reach a reinforced bunker before the tornado touches down. The warning area is deadly outdoors even in Creative. Use <code>/bunker</code> to find a shelter or <code>/summon bunker</code> to build one.</dd>
       <dt>Road tunnels</dt><dd><code>/tp hakone tunnel</code> or <code>/tp sydney tunnel</code>.</dd>
       <dt>Helicopter</dt><dd><kbd>Space</kbd>/<kbd>↓</kbd> climb and descend, <kbd>W</kbd>/<kbd>S</kbd> move forward and back, <kbd>←</kbd>/<kbd>→</kbd> turn, <kbd>C</kbd> opens the cockpit view, <kbd>N</kbd> changes the airport waypoint, and <kbd>F</kbd> fires the arcade rifles at monsters. <kbd>Shift</kbd> gets out.</dd>
+      <dt>Spaceflight</dt><dd>Type <code>/rocket</code> to visit the spaceport and open the star map. You can also use a rocket on its pad. Choose a destination and launch.</dd>
       <dt>Airplane</dt><dd>Place it, right click to get in. <kbd>W</kbd>/<kbd>S</kbd> speed up and slow down, arrow keys steer (<kbd>↑</kbd> climb, <kbd>↓</kbd> dive, <kbd>←</kbd><kbd>→</kbd> turn), <kbd>C</kbd> changes the view, <kbd>V</kbd> autopilots to the nearest villager's house, <kbd>Shift</kbd> to get out</dd>
       <dt>Nether</dt><dd>Build an obsidian frame 4 wide and 5 tall, light it with flint and steel, and walk in. Piglins there trade for gold ingots.</dd>
       <dt>The End</dt><dd>Craft an eye of ender (ender pearl + glowstone) and right click the ground with it to open an End portal. Jump in, break the crystals on the towers, then beat the Ender Dragon.</dd>
@@ -1286,7 +1306,9 @@ const chunks = new Map();
 const edits = new Map(); // chunkKey -> Map(index -> block)
 let dim = 'o'; // 'o' overworld, 'n' the Nether, 'e' the End, 'b' the OneBlock world (its chunks and edits are kept apart by key)
 const ATLAS_KEY = -1e12, ATLAS_STRIDE = 131072;
-const ck = (cx, cz, d = dim) => d === 'o' && cx * CS >= ATLAS_X
+const ck = (cx, cz, d = dim) => /^s\d{1,2}$/.test(d)
+  ? 2e12 + Number(d.slice(1)) * 2e10 + (cx + 65536) * ATLAS_STRIDE + cz + 65536
+  : d === 'o' && cx * CS >= ATLAS_X
   ? ATLAS_KEY + cx * ATLAS_STRIDE + cz + ATLAS_STRIDE / 2
   : (cx + 4096) * 8192 + (cz + 4096) + (d === 'a' ? -1e8 : d === 'n' ? 1e8 : d === 'e' ? 2e8 : d === 'b' ? 3e8 : d === 'w' ? 4e8 + dreamMat * 1e8 : d[0] === 'w' ? 4e8 + d.slice(1) * 1e8 : 0);
 // the world you're in as a short name: o, n, e, b, or w + the block a dream world is made of (w216)
@@ -1294,6 +1316,7 @@ function here() { return dim === 'w' ? 'w' + dreamMat : dim; }
 const idxOf = (x, y, z) => y + H * (x + CS * z);
 
 function genData(cx, cz) {
+  if (planetPort()) return genPlanet(cx, cz, planetPort());
   if (dim === 'n') return genNether(cx, cz);
   if (dim === 'e') return genEnd(cx, cz);
   if (dim === 'b') return genOneBlock(cx, cz);
@@ -1363,6 +1386,7 @@ function genData(cx, cz) {
   if (korea) { buildSeoulAttraction(d, ox, oz, SEOUL_ZOO); buildSeoulAttraction(d, ox, oz, SEOUL_HOTEL); buildSeoulAttraction(d, ox, oz, RV_CAMPS[0], 0); for (const Hp of KOREAN_HOSPITALS) buildSeoulAttraction(d, ox, oz, Hp, 0); }
   if (ox < ATLAS_X && !bcShore(ox + 8, oz + 8, 36) && !localHabitat(ox + 8, oz + 8, 36) && !dokdo && !ulleungdo && !seoulAttractionNear(SEOUL_ZOO, ox + 8, oz + 8, 48) && !seoulAttractionNear(SEOUL_HOTEL, ox + 8, oz + 8, 48) && !seoulAttractionNear(RV_CAMPS[0], ox + 8, oz + 8, 48) && !KOREAN_HOSPITALS.some(Hp => seoulAttractionNear(Hp, ox + 8, oz + 8, 24)) && !foreignBusy(ox + 8, oz + 8) && !riverInRect(ox - 40, oz - 40, ox + 56, oz + 56)) buildVillages(cx, cz, put);
   if (finishRoadStructures) finishRoadStructures();
+  buildRocketPad(cx, cz, d, SPACE_PORTS[0]);
   // Riverbanks, plazas and villages can clear blocks above street level. Lay the elevated deck after them.
   if (korea) buildHighways(cx, cz, d, put);
   for (const city of clearedCities) clearCityFromChunk(d, cx, cz, city);
@@ -1817,7 +1841,7 @@ function physics(dt) {
     const under = getBlock(fl(P.x), fl(P.y - .5), fl(P.z));
     if (WAKPPU.includes(under)) { P.vy = Math.min(14, -vyBefore * .7); P.onGround = false; st.fallY = null; asmrSfx('ball', 'break', null); }
   }
-  if (P.y < -4) { if (dim === 'a') { asmrHome(); toast('Boing! Back to the bottom of the tower'); } else if (dim === 'e' || dim === 'b') voidFall(); else otherSide(); }
+  if (P.y < -4) { if (planetPort()) placeAtRocketPad(planetPort()); else if (dim === 'a') { asmrHome(); toast('Boing! Back to the bottom of the tower'); } else if (dim === 'e' || dim === 'b') voidFall(); else otherSide(); }
   portalCheck(dt);
   if (mode === 's') survivalMove(dt, inWater, sprint);
   const x = fl(P.x), z = fl(P.z), onMagma = P.onGround && getBlock(x, fl(P.y - .08), z) === MAGMA_BLOCK;
@@ -1874,11 +1898,12 @@ function raycast(o, d, maxD) {
 let target = null;
 function updateTarget() {
   dirV.set(0, 0, -1).applyQuaternion(cam.quaternion);
-  target = riding || driving || passenger ? null : raycast(cam.position, dirV, 6);
+  target = rocketTrip || riding || driving || passenger ? null : raycast(cam.position, dirV, 6);
   highlight.visible = !!target && playing;
   if (target) highlight.position.set(target.x + .5, target.y + .5, target.z + .5);
 }
 function act(button, repeat = false) {
+  if (rocketTrip || !rocketNav.hidden) return;
   noiseAt = performance.now();
   if (rvLiving) {
     if (!dead && (button === 2 || TOUCH)) useRvCabin();
@@ -1886,6 +1911,7 @@ function act(button, repeat = false) {
   }
   if (dead || sleeping || riding || driving || passenger || subRide || flight || ktxRide || fhRide || voyage || ski || coach || signEditing) return;
   if ((button === 2 || button === 0 && TOUCH) && useCraneControls()) return;
+  if (button === 2 && !repeat && useSpaceObject()) return;
   if (button === 2 && inv[sel] && inv[sel].id === BOW) { drawBow(); return; }
   if ((button === 0 || button === 2) && inv[sel]?.id === LASER) { fireLaser(); return; }
   if (button === 2 && inv[sel]?.id === CREEK_ROD) { if (!repeat) useCreekRod(); return; }
@@ -2078,6 +2104,14 @@ const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a
 let headInWater = false, skyLight = 1, dayAmt = 1;
 function updateSky() {
   sun.visible = moon.visible = (dim === 'o' || dim === 'b') && wAmt < .6;
+  const space = planetPort();
+  if (space || rocketTrip?.phase === 'warp') {
+    sun.visible = moon.visible = false;
+    dayU.value = .88; minU.value = .46; skyLight = .88; dayAmt = 1;
+    lightA.intensity = .65; lightD.intensity = .65; matWater.color.setScalar(.9);
+    scene.background = sky.setHex(rocketTrip?.phase === 'warp' ? 0x080c18 : space.sky);
+    return;
+  }
   if (dim === 'a') { // ASMR mode: a soft pastel sky, always calm and bright
     sky.copy(ASMR_SKY); dayU.value = 1; minU.value = .72; skyLight = 1; dayAmt = 1; matWater.color.setScalar(1);
     lightA.intensity = .7; lightD.intensity = .45;
@@ -2202,7 +2236,7 @@ function applySave(s, startInBigWorld = true) {
   P.vx = P.vy = P.vz = 0; P.fly = false;
   if (s && typeof s.seed === 'number') {
     const dream = typeof s.dim === 'string' && /^w\d{1,3}$/.test(s.dim) && isBlock(+s.dim.slice(1));
-    const savedDim = dream ? 'w' : ['n', 'e', 'b', 'a'].includes(s.dim) ? s.dim : 'o';
+    const savedDim = dream ? 'w' : (['n', 'e', 'b', 'a'].includes(s.dim) || planetPort(s.dim)) ? s.dim : 'o';
     if (dream) dreamMat = +s.dim.slice(1);
     if (!startInBigWorld) dim = savedDim;
     const savedCarWorld = dream ? s.dim : savedDim;
@@ -2212,7 +2246,7 @@ function applySave(s, startInBigWorld = true) {
     sumGarages.length = 0; if (Array.isArray(s.sumGarages)) s.sumGarages.forEach(g => { if (g && ['x', 'z'].includes(g.axis) && [g.line, g.along, g.s, g.F].every(Number.isFinite)) sumGarages.push({axis: g.axis, line: g.line, along: g.along, s: g.s, F: g.F, kind: 'garage'}); });
     garagesDone.clear(); if (Array.isArray(s.garages)) s.garages.forEach(k => { if (typeof k === 'string') garagesDone.add(k); });
     if (Array.isArray(s.planesX)) planeStash[savedDim === 'n' ? 'o' : 'n'] = savedPlanes(s.planesX);
-    else if (s.planesX && typeof s.planesX === 'object') for (const k of ['o', 'n', 'e', 'b', 'a', 'w']) planeStash[k] = savedPlanes(s.planesX[k]);
+    else if (s.planesX && typeof s.planesX === 'object') for (const k of ['o', 'n', 'e', 'b', 'a', 'w', ...SPACE_PORTS.slice(1).map(p => p.dim)]) planeStash[k] = savedPlanes(s.planesX[k]);
     if (s.end && typeof s.end === 'object') endState = {dead: !!s.end.dead, hp: Math.max(1, Math.min(DRAGON_HP, +s.end.hp || DRAGON_HP)),
       cr: Array.isArray(s.end.cr) && s.end.cr.length === 8 ? s.end.cr.map(Boolean) : Array(8).fill(true)};
     SEED = s.seed;
@@ -2237,7 +2271,7 @@ function applySave(s, startInBigWorld = true) {
     delete planeStash[dim];
     clearCars(); carStash = {};
     const okC = a => Array.isArray(a) ? a.filter(v => Array.isArray(v) && v.length >= 5 && v.length <= 8 && v.every(Number.isFinite)) : [];
-    if (s.carsX && typeof s.carsX === 'object') for (const [k, v] of Object.entries(s.carsX)) if (/^([oneba]|w\d{1,3})$/.test(k)) carStash[k] = okC(v);
+    if (s.carsX && typeof s.carsX === 'object') for (const [k, v] of Object.entries(s.carsX)) if ((/^([oneba]|w\d{1,3})$/.test(k) || planetPort(k))) carStash[k] = okC(v);
     carStash[savedCarWorld] = okC(s.cars);
     (carStash[here()] || []).forEach(restoreCar);
     delete carStash[here()];
@@ -2409,7 +2443,7 @@ document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   if (locked) startPlaying(false);
   else if (ghost) endGhost();
-  else if (playing && !dragMode && !invOpen && !dead) pause();
+  else if (playing && !dragMode && !invOpen && !dead && rocketNav.hidden && !rocketTrip) pause();
 });
 document.addEventListener('pointerlockerror', () => startPlaying(true));
 
@@ -2450,6 +2484,14 @@ addEventListener('keydown', e => {
   if (!playing) return;
   if (invOpen) { if (!e.repeat && (e.code === 'KeyE' || e.code === 'Escape')) closeInv(e.code === 'KeyE'); return; }
   if (dead && !ghost) return;
+  if (!rocketNav.hidden || rocketTrip) {
+    if (rocketTrip && !e.repeat) {
+      if (e.code === 'KeyC') changeRocketView();
+      if (e.code === 'KeyX') abortRocketFlight();
+    }
+    if (e.code !== 'Escape') e.preventDefault();
+    return;
+  }
   if (mount && e.code.startsWith('Shift') && !e.repeat) { dismount(); return; }
   if (driving) {
     if (driving.rig && (e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
@@ -2825,6 +2867,7 @@ function moveMob(m, K, a, d) {
   return true;
 }
 function updateMobs(dt) {
+  if (planetPort() || rocketTrip) return;
   if ((spawnT -= dt) <= 0) {
     const area = dim === 'o' && wildlifeArea(P.x, P.z), safari = area === 'safari' || area === 'africa';
     spawnT = safari ? .45 : 1.5;
@@ -3408,6 +3451,7 @@ function hurtPlayer(dmg, fx, fz) {
 }
 let deadAt = 0;
 function die() {
+  if (rocketTrip || !rocketNav.hidden) stopRocketFlight();
   if (mount) dismount();
   if (driving) exitCar();
   if (passenger) leaveSeat();
@@ -3428,9 +3472,11 @@ function respawn() {
   if (ghost) endGhost();
   if (ghostFly !== null) { P.fly = ghostFly; ghostFly = null; $('#bDown').hidden = !P.fly; }
   dead = false; deadEl.hidden = true;
-  if (dim !== 'o' && dim !== 'b' && dim !== 'a') switchDim('o');
+  const landing = planetPort();
+  if (!landing && dim !== 'o' && dim !== 'b' && dim !== 'a') switchDim('o');
   Object.assign(st, {hp: 20, food: 20, air: 10, ex: 0, fallY: null, noFall: false, inv: 1});
-  if (mp.on && mp.spawn) goRoomSpawn();
+  if (landing) placeAtRocketPad(landing);
+  else if (mp.on && mp.spawn) goRoomSpawn();
   else if (dim === 'b') obHome(); else if (dim === 'a') asmrHome(); else if (spawnPt) [P.x, P.y, P.z] = spawnPt; else spawn();
   tornadoSafeRespawn();
   P.vx = P.vy = P.vz = 0;
@@ -5545,7 +5591,7 @@ function mpApplyEdit(key, v) {
     if (area) markAtomicBlast(area);
     return;
   }
-  const m = /^([oneba]|w\d{1,3})_(-?\d+)_(\d+)_(-?\d+)$/.exec(key);
+  const m = /^([oneba]|w\d{1,3}|s\d{1,2})_(-?\d+)_(\d+)_(-?\d+)$/.exec(key);
   if (!m || !Number.isInteger(v) || v < 0 || v >= NB || (v && v !== RETIRED_BLAST_ID && !BLOCKS[v])) return;
   const d = m[1], x = +m[2], y = +m[3], z = +m[4];
   if (y >= H) return;
@@ -5556,7 +5602,7 @@ function mpApplyEdit(key, v) {
   }
   if (v === RETIRED_BLAST_ID) v = AIR;
   const cx = Math.floor(x / CS), cz = Math.floor(z / CS), k = ck(cx, cz, d);
-  if (d[0] === 'w' && !isBlock(+d.slice(1))) return;
+  if (d[0] === 'w' && !isBlock(+d.slice(1)) || d[0] === 's' && !planetPort(d)) return;
   if (d === here() && chunks.has(k)) { mp.applying = true; setBlock(x, y, z, v); mp.applying = false; return; }
   if (!edits.has(k)) edits.set(k, new Map());
   edits.get(k).set(idxOf(x - cx * CS, y, z - cz * CS), v); // picked up when that part of the world loads
@@ -7072,7 +7118,7 @@ function chestBroken(x, y, z) {
   toast(lost ? 'Your backpack is full: some things from the chest were lost' : 'You picked up everything in the chest', 2200);
 }
 function mpChests(all) {
-  chests = new Map(Object.entries(all || {}).filter(([k]) => /^(?:rv_(?:(?:fridge|trunk)_)?\d+|([oneba]|w\d{1,3})_-?\d+_\d+_-?\d+)$/.test(k)).map(([k, v]) => [k, unpackChest(v, chestCapacity(k))]));
+  chests = new Map(Object.entries(all || {}).filter(([k]) => /^(?:rv_(?:(?:fridge|trunk)_)?\d+|([oneba]|w\d{1,3}|s\d{1,2})_-?\d+_\d+_-?\d+)$/.test(k)).map(([k, v]) => [k, unpackChest(v, chestCapacity(k))]));
   if (chestF) { chestF.items = (chests.get(chestF.key) || Array(chestCapacity(chestF.key)).fill(null)).slice(); if (invOpen) renderInv(); }
 }
 
@@ -7948,7 +7994,7 @@ function editName(k, i) { // chunk key + index -> the room's name for that block
   return `${d}_${cx * CS + Math.floor(i / H) % CS}_${i % H}_${cz * CS + Math.floor(i / (H * CS))}`;
 }
 function snapshotWorld() {
-  const e = {}, c = {}, dr = {}, ok = k => /^([oneba]|w\d{1,3})_-?\d+_\d+_-?\d+$/.test(k);
+  const e = {}, c = {}, dr = {}, ok = k => /^([oneba]|w\d{1,3}|s\d{1,2})_-?\d+_\d+_-?\d+$/.test(k);
   for (const [k, m] of edits) for (const [i, b] of m) e[editName(k, i)] = b;
   for (const city of clearedCities) e[`o_${city.x}_0_${city.z}`] = RETIRED_BLAST_ID;
   for (const area of atomicBlasts.values()) e[area.key] = RETIRED_BLAST_ID;
@@ -12279,7 +12325,7 @@ function setSign(k, s) {
 }
 function mpSigns(all) {
   signs = new Map();
-  for (const [k, v] of Object.entries(all || {})) { const s = okSign(v); if (s && /^([oneba]|w\d{1,3})_-?\d+_\d+_-?\d+$/.test(k)) signs.set(k, s); }
+  for (const [k, v] of Object.entries(all || {})) { const s = okSign(v); if (s && /^([oneba]|w\d{1,3}|s\d{1,2})_-?\d+_\d+_-?\d+$/.test(k)) signs.set(k, s); }
   refreshSigns();
 }
 const signRay = new THREE.Raycaster();
@@ -14082,6 +14128,7 @@ function roadAddr(axis, line, along, across) {
 }
 // where you are, for the info line: the road (and number), the highway, or the subway station
 function addrLine() {
+  if (planetPort()) return ' · ' + planetPort().name;
   try {
     if (dim !== 'o') return '';
     { const v = voyAddr() || skiAddr(); if (v) return v; }
@@ -18752,6 +18799,7 @@ function updateApSigns(dt) {
 // a flight: buy a ticket at an airport (/flight 제주) and ride along: takeoff, climb into the clouds, then the descent to
 // the other airport, touchdown and roll-out. Getting off puts you in the arrivals hall.
 const airportByName = q => { const k = (q || '').trim().toLowerCase().replace(/\s+/g, '').replace(/(international)?airport$|국제공항$|공항$/, ''); return k ? AIRPORTS.find(A => A.short.includes(k) || A.ko.replace(/국제공항$/, '') === k) : null; };
+const LONG_HAUL_CRUISE_SPEED = 65;
 function chooseFlight(from, request, defaultTo) {
   const [raw, carrier] = (request || '').trim().split(/\s+on\s+/i, 2), to = raw ? airportByName(raw) : defaultTo;
   if (!to) return {error: `Unknown airport "${raw}". Type /flight to see where you can go`};
@@ -18785,7 +18833,7 @@ CMDS.flight = CMDS.ticket = CMDS['비행기'] = CMDS['항공권'] = a => {
   g.scale.setScalar(size); scene.add(g);
   // Scale the cruise by real airport distance; takeoff and landing keep the same pace on every route.
   const approach = 28.5 + distance / 125;
-  flight = {from: here, to, liv, size, cruiseSpeed: longHaul ? 65 : 40, t: 0, g, said: {}, approach, forwardView: false};
+  flight = {from: here, to, liv, size, cruiseSpeed: longHaul ? LONG_HAUL_CRUISE_SPEED : 40, t: 0, g, said: {}, approach, forwardView: false};
   P.fly = false; held = null; $('#bExit').hidden = true; $('#bAirView').hidden = false;
   P.yaw = -Math.PI / 2 + .5; P.pitch = -.1; // cabin view faces forward, out of the left windows
   return null;
@@ -20445,7 +20493,7 @@ function schoolClassroom() {
   return null;
 }
 function canAttendSchool() {
-  return dim === 'o' && !dead && !sleeping && !invOpen && chatIn.hidden && !mount && !driving && !riding &&
+  return dim === 'o' && !rocketTrip && rocketNav.hidden && !dead && !sleeping && !invOpen && chatIn.hidden && !mount && !driving && !riding &&
     !passenger && !subRide && !fRide && !ktxRide && !fhRide && !coach && !flight && !voyage && !cruise && !ski &&
     !parkRide && !elevRide && !race && !job;
 }
@@ -20484,6 +20532,323 @@ function updateSchool(dt) {
 }
 showAgeStatus();
 
+/* ---------- rocket spaceports ---------- */
+const STAR_SYSTEMS = {
+  sol: {name: 'Sol', x: 0, z: 0},
+  tau: {name: 'Tau Ceti', x: 11.9, z: 0},
+  eridani: {name: '40 Eridani A', x: -9, z: 13.6},
+  proxima: {name: 'Proxima Centauri', x: 1.8, z: -3.84},
+};
+const SPACE_PORTS = [
+  {name: 'Earth', system: 'sol', orbit: 1, x: 18144, z: -7066, y: 42, note: 'Earth spaceport in the Big World.'},
+  {name: 'Mercury', system: 'sol', orbit: .39, surface: B2.slate, sky: 0x130c21, relief: 10, note: 'Dark stone and battered craters.'},
+  {name: 'Venus', system: 'sol', orbit: .72, surface: B2.sandstone, sky: 0x523723, relief: 13, note: 'Amber clouds above a rocky landing zone.'},
+  {name: 'Moon', system: 'sol', orbit: 1.003, surface: B2.smooth_stone, sky: 0x101221, relief: 7, note: 'Gray ridges and craters near Earth.'},
+  {name: 'Mars', system: 'sol', orbit: 1.52, surface: B2.terracotta, sky: 0x6d4031, relief: 20, note: 'Rust-red valleys and stone ridges.'},
+  {name: 'Jupiter', system: 'sol', orbit: 5.2, globe: [0xe3b17d, 0xf1d9bb, 0xa36f55], sky: 0x100f20, note: 'An orbital platform above the gas giant.'},
+  {name: 'Saturn', system: 'sol', orbit: 9.58, globe: [0xe2bc8b, 0xfae7be, 0xae8b66], rings: 0xd9c396, sky: 0x140d20, note: 'An orbital platform overlooking the rings.'},
+  {name: 'Uranus', system: 'sol', orbit: 19.2, globe: [0x8dcdd3, 0xceeff2, 0x69adb9], sky: 0x071b27, note: 'An orbital platform above the ice giant.'},
+  {name: 'Neptune', system: 'sol', orbit: 30.1, globe: [0x435aab, 0x7caae7, 0x364582], sky: 0x0b1531, note: 'An orbital platform above deep blue cloud bands.'},
+  {name: 'Tau Ceti e', system: 'tau', orbit: .54, surface: B2.basalt, sky: 0x302249, relief: 16, note: 'An imagined rocky world with violet mineral patches.'},
+  {name: 'Tau Ceti f', system: 'tau', orbit: 1.34, surface: B2.packed_ice, sky: 0x26365c, relief: 13, note: 'An imagined cold world with ice fields.'},
+  {name: 'Erid', system: 'eridani', orbit: .65, surface: B2.basalt, sky: 0x4d3727, relief: 13, note: 'Visit Eridian surveyors at their outpost on the fictional planet Erid.'},
+  {name: 'Proxima Centauri b', system: 'proxima', orbit: .05, surface: B2.granite, sky: 0x3a1024, relief: 19, note: 'An imagined rocky surface under a red star.'},
+].map((port, index) => ({x: 0, z: 0, y: 39, ...port, dim: index ? 's' + index : 'o'}));
+for (const port of SPACE_PORTS.slice(1)) DIM_NAME[port.dim] = port.name;
+function planetPort(world = dim) {
+  if (typeof world !== 'string' || world[0] !== 's') return;
+  const port = SPACE_PORTS[Number(world.slice(1))];
+  return port?.dim === world ? port : undefined;
+}
+function rocketPort() { return planetPort() || (dim === 'o' ? SPACE_PORTS[0] : null); }
+function planetGround(port, x, z) {
+  const radius = Math.max(Math.abs(x), Math.abs(z));
+  const ripple = (fbm(x / 69, z / 69, 3, 4000 + Number(port.dim.slice(1)) * 12) - .5) * port.relief * 2;
+  const crater = Math.max(0, vnoise(x / 16, z / 16, 621) - .68) * 22;
+  return Math.max(8, port.y - 1 + Math.round((ripple - crater) * Math.max(0, Math.min(1, (radius - 17) / 20))));
+}
+function buildRocketPad(cx, cz, data, port) {
+  const ox = cx * CS, oz = cz * CS;
+  const reach = port.globe ? 25 : 11;
+  if (port.x + reach < ox || port.x - reach >= ox + CS || port.z + reach < oz || port.z - reach >= oz + CS) return;
+  for (let lx = 0; lx < CS; lx++) for (let lz = 0; lz < CS; lz++) {
+    const dx = ox + lx - port.x, dz = oz + lz - port.z, edge = Math.max(Math.abs(dx), Math.abs(dz));
+    if (edge > reach) continue;
+    const base = idxOf(lx, 0, lz), y = port.y;
+    data[base + y] = edge === reach ? B2.road_yellow : edge <= 5 && (edge === 5 || Math.abs(dx) === 1 && Math.abs(dz) <= 2) ? B2.road_white : B2.asphalt;
+    for (let h = y - 1; h >= Math.max(1, y - 28) && !SOLID[data[base + h]]; h--) {
+      if (port.globe && h < y - 2) break;
+      data[base + h] = B2.iron_block;
+    }
+    for (let h = y + 1; h < y + 19; h++) data[base + h] = AIR;
+    if (Math.abs(dx) === reach - 1 && Math.abs(dz) === reach - 1) data[base + y + 1] = B2.lamp;
+    if (port.globe && edge === reach) data[base + y + 1] = GLASS;
+  }
+}
+function genPlanet(cx, cz, port) {
+  const data = new Uint16Array(CS * CS * H);
+  if (!port.globe) for (let lx = 0; lx < CS; lx++) for (let lz = 0; lz < CS; lz++) {
+    const x = cx * CS + lx, z = cz * CS + lz, base = idxOf(lx, 0, lz), top = planetGround(port, x, z);
+    const skin = port.dim === 's9' && vnoise(x / 21, z / 21, 818) > .62 ? B2.purple_wool : port.surface;
+    data[base] = BEDROCK;
+    data.fill(B2.slate, base + 1, base + top - 2);
+    data.fill(skin, base + top - 2, base + top + 1);
+    if (port.system === 'eridani' && Math.abs(x) <= 17 && z >= 13 && z <= 24) {
+      data[base + port.y] = (x % 4 === 0 || z === 23) ? B2.road_yellow : B2.smooth_stone;
+      if (Math.abs(x) === 16 && z >= 16 && z <= 19) for (let y = 1; y <= 4; y++) data[base + port.y + y] = y === 4 ? GLOW : B2.basalt;
+    }
+  }
+  buildRocketPad(cx, cz, data, port);
+  const saved = edits.get(ck(cx, cz));
+  if (saved) for (const [i, b] of saved) data[i] = b;
+  return data;
+}
+
+const ROCKET_SPEED_FACTOR = 9000000000, ROCKET_WARP_SPEED = LONG_HAUL_CRUISE_SPEED * ROCKET_SPEED_FACTOR;
+const MAP_LIGHT_YEAR = 386100000000, MAP_AU = 81900000000;
+const rocketNav = $('#rocketNav'), rocketDestination = $('#rocketDestination'), rocketHud = $('#rocketHud');
+let rocketTrip = null, spaceRocket = null, rocketStars = null, rocketScenery = null, rocketScenePort = null;
+let rocketView = 0;
+function missionDays(from, to) {
+  if (from.system === to.system) return from.system === 'sol' && [from.name, to.name].sort().join(':') === 'Earth:Moon' ? 3 : 69;
+  const a = STAR_SYSTEMS[from.system], b = STAR_SYSTEMS[to.system];
+  return Math.round(69 + Math.hypot(a.x - b.x, a.z - b.z) * 8);
+}
+function rocketWarpDuration(from, to) {
+  // A compressed star map keeps the real-time view short while the mission clock advances in game days.
+  const a = STAR_SYSTEMS[from.system], b = STAR_SYSTEMS[to.system];
+  const distance = Math.hypot(a.x - b.x, a.z - b.z) * MAP_LIGHT_YEAR + Math.abs(from.orbit - to.orbit) * MAP_AU;
+  return Math.max(2, distance / ROCKET_WARP_SPEED);
+}
+function placeAtRocketPad(port) {
+  const x = port.x, z = port.z - 8;
+  goTo(x, port.y + 1, z);
+  P.yaw = Math.PI; P.pitch = .06; P.fly = false;
+  st.fallY = null;
+}
+function openRocketNav() {
+  const from = rocketPort();
+  if (!from || rocketTrip || dead || driving || riding || passenger) return false;
+  if (!playing) startPlaying(TOUCH);
+  rocketDestination.replaceChildren();
+  for (const [system, star] of Object.entries(STAR_SYSTEMS)) {
+    const group = document.createElement('optgroup'); group.label = star.name;
+    for (const port of SPACE_PORTS.filter(p => p.system === system && p !== from)) {
+      group.append(new Option(port.name, port.dim));
+    }
+    rocketDestination.append(group);
+  }
+  for (const k in keys) keys[k] = false;
+  joy.x = joy.y = 0; held = null; mine.on = false; rocketNav.hidden = false;
+  refreshRocketDetails();
+  if (locked) document.exitPointerLock();
+  rocketDestination.focus();
+  return true;
+}
+function refreshRocketDetails() {
+  const to = SPACE_PORTS.find(p => p.dim === rocketDestination.value), from = rocketPort();
+  $('#rocketDetails').textContent = to && from ? `${to.note} Flight time: ${missionDays(from, to)} game days.` : '';
+}
+function closeRocketNav(relock) {
+  rocketNav.hidden = true;
+  if (relock && playing && !TOUCH && !dragMode && !locked) requestLock();
+}
+function startRocketFlight(to) {
+  const from = rocketPort();
+  if (!to || to === from || !from || rocketTrip || !closeToRocket(from)) return false;
+  rocketTrip = {from, to, phase: 'launch', t: 0, duration: 3.4, warp: rocketWarpDuration(from, to),
+    days: missionDays(from, to), height: 0, elapsed: 0};
+  rocketView = 0;
+  closeRocketNav(false);
+  rocketHud.hidden = false; $('#bRocketSteer').hidden = $('#bRocketAbort').hidden = false;
+  noise(1.7, 'lowpass', 320, 1.1, .8, null, 100);
+  refreshRocketHud();
+  return true;
+}
+function closeToRocket(port) { return Math.hypot(P.x - port.x, P.z - port.z) <= 18 && Math.abs(P.y - port.y) <= 15; }
+function changeRocketView() { if (rocketTrip) rocketView = (rocketView + 1) % 2; }
+function stopRocketFlight() {
+  rocketTrip = null; rocketHud.hidden = true; $('#bRocketSteer').hidden = $('#bRocketAbort').hidden = true;
+  closeRocketNav(false);
+}
+function abortRocketFlight() {
+  if (!rocketTrip) return;
+  stopRocketFlight();
+  placeAtRocketPad(rocketPort());
+  toast('Flight ended at the spaceport.');
+  if (playing && !TOUCH && !dragMode && !locked) requestLock();
+}
+function updateRocketFlight(dt) {
+  const trip = rocketTrip;
+  trip.t += dt;
+  if (trip.phase === 'launch') {
+    trip.height = Math.min(275, 275 * (trip.t / trip.duration) ** 2);
+    if (trip.t >= trip.duration) { trip.phase = 'warp'; trip.t = 0; trip.duration = trip.warp; }
+  } else if (trip.phase === 'warp') {
+    trip.height = 275;
+    trip.elapsed = trip.days * Math.min(1, trip.t / trip.duration);
+    if (trip.t >= trip.duration) {
+      switchDim(trip.to.dim);
+      placeAtRocketPad(trip.to);
+      if (!mp.on) { seasonAge += trip.days * DAY * CLOCK_RATE; schoolDoneToday = false; }
+      trip.phase = 'landing'; trip.t = 0; trip.duration = 3.8;
+      noise(1.4, 'lowpass', 155, 1.1, .6);
+    }
+  } else {
+    trip.height = Math.max(0, 275 * (1 - trip.t / trip.duration) ** 2);
+    if (trip.t >= trip.duration) {
+      stopRocketFlight();
+      saveDirty = true;
+      toast(`Landed at ${trip.to.name} after ${trip.days} game days. Use /rocket to fly again.`, 4500);
+      if (playing && !TOUCH && !dragMode && !locked) requestLock();
+      return;
+    }
+  }
+  refreshRocketHud();
+}
+function refreshRocketHud() {
+  const trip = rocketTrip, p = Math.min(1, trip.t / trip.duration);
+  $('#rocketStatus').textContent = trip.phase === 'warp' ?
+    `Warp · ${trip.to.name} · Day ${Math.min(trip.days, Math.floor(trip.elapsed) + 1)} of ${trip.days} · 9,000,000,000× plane cruise` :
+    trip.phase === 'launch' ? `Liftoff · ${trip.to.name} · ${trip.days} game days` : `Landing · ${trip.to.name}`;
+  $('#rocketProgress').value = trip.phase === 'launch' ? p * .12 : trip.phase === 'warp' ? .12 + p * .76 : .88 + p * .12;
+}
+function rocketCamera() {
+  const p = rocketPort(), y = p.y + 1 + rocketTrip.height;
+  cam.position.set(p.x + .5 + (rocketView ? -11 : 17), y + (rocketView ? 11 : 8), p.z + .5 + (rocketView ? -25 : 19));
+  cam.lookAt(p.x + .5, y + 5, p.z + .5);
+}
+function useSpaceObject() {
+  const p = rocketPort();
+  if (!p) return false;
+  if (closeToRocket(p) && rayBox([p.x - 2, p.y + 1, p.z - 2], [p.x + 3, p.y + 13, p.z + 3], 8) >= 0) return openRocketNav();
+  if (p.system === 'eridani') for (const [x, z] of ERIDIAN_STATIONS) {
+    if (rayBox([x - 1.3, p.y + 1, z - 1.3], [x + 1.3, p.y + 3.5, z + 1.3], 6) < 0) continue;
+    tone(490, 490, .18, .11, 'sine'); tone(735, 735, .22, .1, 'sine', null, .16);
+    toast('Eridian surveyor · “Welcome to Erid. The stone archives are open.”', 3600);
+    return true;
+  }
+  return false;
+}
+const ERIDIAN_STATIONS = [[-7, 17], [0, 20], [8, 17]];
+function makeSpaceRocket() {
+  const g = new THREE.Group();
+  const shell = (top, bottom, h, y, color) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, h, 12), mmat(color));
+    m.position.y = y; g.add(m);
+  };
+  shell(1.23, 1.28, 7.8, 4.4, 0xe4e8e5);
+  shell(0, 1.24, 3, 9.8, 0xf18e48);
+  shell(1.3, 1.3, .38, 2, 0x29495d);
+  shell(1.03, 1.18, 1, .61, 0x252c35);
+  part(g, 0x629cca, .87, .8, .17, 0, 6.55, -1.17);
+  for (let i = 0; i < 4; i++) {
+    const fin = new THREE.Group(); fin.rotation.y = i * Math.PI / 2; g.add(fin);
+    part(fin, 0x366383, .23, 1.7, 1.35, 0, 1.12, 1.38);
+    part(fin, 0xd47d44, .34, .24, 1.53, 0, .28, 1.39);
+  }
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(.62, 4.8, 10), new THREE.MeshBasicMaterial({color: 0x9ae4ff}));
+  flame.rotation.z = Math.PI; flame.position.y = -2.2; g.add(flame);
+  g.userData.flame = flame; scene.add(g);
+  return g;
+}
+function makeRocketStars() {
+  const random = rng(8321), points = [];
+  for (let i = 0; i < 850; i++) {
+    const y = 2 * random() - 1, a = random() * 2 * Math.PI, r = Math.sqrt(1 - y * y);
+    points.push(Math.cos(a) * r * 420, y * 420, Math.sin(a) * r * 420);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  const mesh = new THREE.Points(g, new THREE.PointsMaterial({size: 1.65, sizeAttenuation: false, color: 0xcddaff, fog: false}));
+  mesh.frustumCulled = false; scene.add(mesh);
+  return mesh;
+}
+function makeSpaceScenery(p) {
+  const g = new THREE.Group();
+  if (p.system === 'eridani') for (const [x, z] of ERIDIAN_STATIONS) {
+    const being = new THREE.Group(); being.position.set(x, p.y + 1, z); g.add(being);
+    const body = new THREE.Mesh(new THREE.DodecahedronGeometry(.8, 0), mmat(0x786a60));
+    body.userData.ownedGeometry = true; body.scale.set(1, .85, 1); body.position.y = 1.22; being.add(body);
+    for (let k = 0; k < 5; k++) {
+      const limb = new THREE.Group(); limb.rotation.y = k * Math.PI * 2 / 5; being.add(limb);
+      part(limb, 0x7d7165, .31, .84, .37, 0, .75, .69).rotation.x = -.43;
+      part(limb, 0x978779, .39, .27, .45, 0, .2, 1.02);
+    }
+  }
+  if (p.globe) {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64;
+    const ctx = cv.getContext('2d');
+    for (let y = 0; y < cv.height; y++) {
+      ctx.fillStyle = '#' + p.globe[Math.floor(y / 4 + 2 * Math.sin(y * .34) + 3) % p.globe.length].toString(16).padStart(6, '0');
+      ctx.fillRect(0, y, 128, 1);
+    }
+    const mat = new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(cv), fog: false});
+    const planet = new THREE.Mesh(new THREE.SphereGeometry(34, 36, 20), mat);
+    planet.userData.owned = true; planet.position.set(0, 28, 105); planet.rotation.z = .22; g.add(planet);
+    if (p.rings) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(48, 68, 80), new THREE.MeshBasicMaterial({color: p.rings, side: THREE.DoubleSide, fog: false}));
+      ring.userData.owned = true; ring.position.copy(planet.position); ring.rotation.set(-1.18, .13, -.32); g.add(ring);
+    }
+  }
+  scene.add(g); return g;
+}
+function updateRocketScene(now) {
+  const p = rocketPort(), offWorld = planetPort(), warp = rocketTrip?.phase === 'warp';
+  if (offWorld || warp) {
+    rocketStars ??= makeRocketStars();
+    rocketStars.visible = true;
+    rocketStars.position.set(P.x, warp ? 300 : P.y, P.z);
+    rocketStars.rotation.y = warp ? now * .00019 : .04;
+  } else if (rocketStars) rocketStars.visible = false;
+  const near = p && Math.hypot(P.x - p.x, P.z - p.z) < 180;
+  if (near) {
+    spaceRocket ??= makeSpaceRocket();
+    spaceRocket.visible = true;
+    spaceRocket.position.set(p.x + .5, p.y + 1 + (rocketTrip?.height || 0), p.z + .5);
+    spaceRocket.userData.flame.visible = !!rocketTrip;
+    spaceRocket.userData.flame.scale.y = 1.2 + .18 * Math.sin(now / 45);
+  } else if (spaceRocket) spaceRocket.visible = false;
+  if (rocketScenePort !== offWorld) {
+    if (rocketScenery) {
+      scene.remove(rocketScenery);
+      rocketScenery.traverse(m => { if (m.userData.owned) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); } else if (m.userData.ownedGeometry) m.geometry.dispose(); });
+    }
+    rocketScenePort = offWorld;
+    rocketScenery = offWorld ? makeSpaceScenery(offWorld) : null;
+  }
+  if (rocketScenery) {
+    rocketScenery.visible = !warp;
+    if (offWorld.system === 'eridani') for (const [i, being] of rocketScenery.children.entries()) {
+      being.rotation.y = Math.sin(now / 1800 + i) * .22;
+      being.position.y = p.y + 1 + Math.sin(now / 520 + i) * .025;
+    }
+  }
+}
+$('#rocketRoute').addEventListener('submit', e => {
+  e.preventDefault(); startRocketFlight(SPACE_PORTS.find(p => p.dim === rocketDestination.value));
+});
+rocketDestination.addEventListener('change', refreshRocketDetails);
+$('#rocketCancel').addEventListener('click', () => closeRocketNav(true));
+$('#rocketRoute').addEventListener('keydown', e => {
+  e.stopPropagation();
+  if (e.code === 'Escape') { e.preventDefault(); closeRocketNav(true); }
+});
+$('#bRocketSteer').addEventListener('click', changeRocketView);
+$('#bRocketAbort').addEventListener('click', abortRocketFlight);
+CMDS.rocket = arg => {
+  const from = rocketPort();
+  if (!from) return 'Use /spawn to return to Earth before launching.';
+  if (rocketTrip || dead) return 'The rocket is unavailable right now.';
+  if (!closeToRocket(from) || driving || riding || passenger || flight || subRide || ktxRide || fhRide) placeAtRocketPad(from);
+  openRocketNav();
+  const q = (arg || '').trim().toLowerCase();
+  const match = SPACE_PORTS.find(p => p.name.toLowerCase() === q) ||
+    SPACE_PORTS.find(p => [STAR_SYSTEMS[p.system].name.toLowerCase(), STAR_SYSTEMS[p.system].name.toLowerCase().replace(/ a$/, '')].includes(q));
+  if (match && match !== from) { rocketDestination.value = match.dim; refreshRocketDetails(); }
+  return 'Choose a destination and press Launch.';
+};
+
 /* ---------- main loop ---------- */
 let last = performance.now(), frame = 0;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -20491,7 +20856,8 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(.05, (now - last) / 1000); last = now; frame++;
   if (playing) {
-    if (riding && !dead) flyPlane(dt);
+    if (rocketTrip) updateRocketFlight(dt);
+    else if (riding && !dead) flyPlane(dt);
     else if (driving && !dead) {
       const c = driving, x = c.x, z = c.z;
       driveCar(dt);
@@ -20513,8 +20879,8 @@ function loop(now) {
     else if (voyage && !dead) rideVoyage(dt);
     else if (ski && !dead) rideSki(dt);
     else if (elevRide) updateElevator(dt);
-    else if ((!dead || ghost) && !sleeping) physics(dt);
-    updateSurvival(dt); updateMining(dt); ensureCobble();
+    else if ((!dead || ghost) && !sleeping && rocketNav.hidden) physics(dt);
+    if (!rocketTrip) updateSurvival(dt); updateMining(dt); ensureCobble();
     updateWeather(dt); updateTornado(dt); updateSchool(dt); updateSurvFly(dt); updateLimit(dt); updateLavaMobs(dt); updateFluids(dt); growGardens(dt); updateCreekCast(dt); updateAsmr(); updateMoney(dt); updateAirports(dt); updateForeignTraffic(dt); updateFMetro(dt); updateFH(dt); updatePorts(dt); updateSki(dt); updateFireworks(dt); updateZoo(dt); updateTaxiRide(dt); rainbowRoad(dt); teslaScreen(dt); if (!elevRide) updateElevator(dt); updateGarageDoors(dt);
     { // Korea's street grid (its cars, people, trains and signs) goes away when you're abroad or out at sea
       const d0 = dim; if (dim === 'o' && (P.x >= ATLAS_X || zoneAt(P.x, P.z) !== 'kr')) dim = 'abroad';
@@ -20536,6 +20902,7 @@ function loop(now) {
   updateFlyovers();
   updateWhistlerSkiers();
   updateCranes(dt);
+  updateRocketScene(now);
   updateChunks();
   if (frame % 60 === 0) unloadFar();
   if (mount && !mobs.includes(mount)) dismount();
@@ -20545,7 +20912,8 @@ function loop(now) {
     cam.position.x += (Math.random() - .5) * shake * .6; cam.position.y += (Math.random() - .5) * shake * .6;
   }
   cam.rotation.set(P.pitch, P.yaw, 0);
-  if (riding) planeCam();
+  if (rocketTrip) rocketCamera();
+  else if (riding) planeCam();
   else if (flight && !flight.forwardView) airlinerCam(flight);
   else if (driving) carCam();
   else if (passenger) seatCam();

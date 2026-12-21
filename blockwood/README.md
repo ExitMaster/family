@@ -68,6 +68,20 @@ and save to clear it. Characters under 15 head to school between 8:00 a.m. and 3
 Stay in the classroom for a 20-second lesson. Use `/school` to visit or return to class.
 Characters aged 15 or older can visit school whenever they want.
 
+## Spaceflight
+
+Type `/rocket` to visit the current world's spaceport and open the star map. Select a destination and press **Launch**.
+The rocket lifts off, warps at **9,000,000,000× long-haul plane cruise speed**, and lands so you can explore.
+Trips to the other planets in Sol take **69 in-game days**. The Earth–Moon hop takes 3 days. Interstellar flights
+take longer. Warp fast-forwards the mission clock, and the progress bar shows the journey.
+
+- **Sol** includes Mercury, Venus, Earth, the Moon, Mars, Jupiter, Saturn, Uranus, and Neptune. The four giant planets
+  have orbital platforms.
+- **Tau Ceti** has two imagined landing sites. **40 Eridani A** has Erid and Eridian surveyors, inspired by
+  *Project Hail Mary*. Right-click a surveyor to say hello. **Proxima Centauri** has a landing site on Proxima b.
+- Use `/rocket` again to depart or return to Earth. Use **C** to change the flight camera and **X** to abort,
+  or tap **View** and **Abort** on touch screens.
+
 ## Controls
 
 | | |
