@@ -74,7 +74,8 @@ Characters aged 15 or older can visit school whenever they want.
 ## Spaceflight
 
 Type `/rocket` to visit the current world's spaceport and open the star map. Select a destination and press **Launch**.
-All six flyable rockets are 500× their original height and width. You can also right-click the launch console or the giant rocket from the boarding pad. The walkable cabins stay player-sized.
+Visit **Starbase, Texas** with `/tp SpaceX`. Walk through the high bay, past the tanks and launch tower, or right-click the flight screen in Mission Control or the outdoor console to launch Starship. The ISS is preselected here. Return to Earth during the same session to land at your departure site. For Hawthorne, use `/tp SpaceX California`.
+Rockets default to **Life-size** (121 m for Starship, estimated sizes for fictional ships). Choose **Giant** for the original 500× scale. Cabins stay player-sized. Liftoff uses simplified local gravity and atmospheric drag. The flight display shows altitude and vertical speed.
 The rocket lifts off, warps at **2,700,000,000× long-haul plane cruise speed**, and lands so you can explore.
 Trips to the other planets in Sol take **69 in-game days**. The Earth–Moon hop takes 3 days. Interstellar flights
 advance the mission clock during warp. Earth to either Tau Ceti landing site takes **4 in-game years**.
@@ -470,7 +471,10 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   the night. The cabin has a thin metal floor. Use the tent kit beside the bed to pitch a four-person tent on nearby
   flat grass. In Survival, bring light blue wool, four beds, and a glowstone block. Press **Ctrl+S** again or tap **Drive** to return to the driver's seat.
   Three friends can ride along by right-clicking the occupied motorhome. From outside, right-click the rear hatch
-  to open the 2×3 trunk with six storage slots.
+  to open the 2×3 trunk with six storage slots. Every parked car you own has its own six-slot trunk too.
+  Right-click the back to open it. Empty it before picking up the car. Temporary job cars have no storage.
+- Traffic slows in wet weather and yields to pedestrians. Pedestrians wait for enough green time to cross.
+  In taxi jobs, passengers take an available seat. The meter counts distance driven, with fares capped at twice the direct distance.
   Use **[** and **]** (touch: **←** and **→**) to flash the front, side, and rear lights on the side you're turning toward.
   A Tesla shows its live side camera on the tablet and driving display while a signal is on. Autopilot signals
   for navigation turns and highway lane changes. AI cars signal before turning onto another city street or changing highway lanes.

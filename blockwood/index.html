@@ -130,7 +130,7 @@ body.rocketCabin :is(#hotbar,#bBag,#bMode,#bFly,#bDown,#bJump){display:none}
 #tradeAsk[hidden]{display:none}
 .tlabel{margin:10px 0 4px}
 .tgrid{margin-bottom:4px}
-.trunk-grid{grid-template-columns:repeat(3,max-content);width:max-content}
+.grid.trunk-grid{grid-template-columns:repeat(3,max-content);width:max-content}
 #recipes .tgrid .slot{--s:clamp(24px,3.9vw,38px)}
 #tradeGo{margin-top:6px}
 
@@ -264,6 +264,13 @@ select,#seedIn,.tin,#chatIn{
 .grid{display:grid;grid-template-columns:repeat(9,auto);gap:3px;justify-content:start}
 .grid .slot{--s:clamp(28px,8.4vw,44px)}
 #invHot{margin-top:10px}
+#invUI.trunk #invGrid{max-height:43vh;overflow-y:auto;touch-action:pan-y}
+#invUI.trunk #recipes .slot{--s:40px}
+@media(max-width:760px){
+  #invUI.trunk #craft{order:-1;flex-basis:100%}
+  #invUI.trunk .grid:not(.trunk-grid) .slot{--s:min(44px,calc((100vw - 90px)/9))}
+  #invUI.trunk h2{font-size:20px}
+}
 #craft{flex:1 1 240px;min-width:0}
 #recipes{display:flex;flex-direction:column;gap:4px;max-height:min(52vh,420px);overflow-y:auto}
 .rec{
@@ -327,6 +334,8 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <label for="rocketShip">Rocket</label>
       <select id="rocketShip"><option>Explorer rocket</option><option>Starship</option><option>New Glenn</option></select>
     </div>
+    <label for="rocketScale">Rocket size</label>
+    <select id="rocketScale"><option value="real">Life-size</option><option value="giant">Giant · 500×</option></select>
     <p id="rocketDetails"></p><div class="row">
       <button type="button" class="btn small" id="rocketCancel">Close</button>
       <button type="button" class="btn small" id="rocketBoard">Explore Hail Mary</button>
@@ -408,6 +417,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Eat</dt><dd>Right click while holding food (Survival)</dd>
       <dt>Villagers</dt><dd>Right click a villager to trade for emeralds (Survival)</dd>
       <dt>Taxi</dt><dd><code>/taxi 강남역</code> (or school, mart, maple xi, X Z): a 택시 drives you there and you pay the meter</dd>
+      <dt>Car trunk</dt><dd>Right-click the back of your parked car to store items in six slots. Empty it before picking up the car.</dd>
       <dt>Motorhome</dt><dd>Right-click a friend’s motorhome to take one of three passenger seats. When parked, the driver presses <kbd>Ctrl</kbd>+<kbd>S</kbd> or taps Cabin. Walk up to the cooktop, refrigerator, storage, bunks, or tent kit and press <kbd>E</kbd> or tap Use. Right-click the rear hatch from outside to open the trunk.</dd>
       <dt>Underground parking</dt><dd>Maple Xe towers have three underground floors. Stop on the blue car lift and press <kbd>E</kbd> or tap Lift to pick a level. Use <code>/tp parking</code> to find a garage with a wide motorhome ramp.</dd>
       <dt>Driver assist</dt><dd><kbd>U</kbd> toggles Tesla Autopilot or cruise control in other cars. With cruise control, you steer and braking cancels it. Use <code>/nav X Z</code> for Tesla routes on Korean town roads.</dd>
@@ -1940,7 +1950,7 @@ function act(button, repeat = false) {
     const sg = signHit(Math.min(5, far));
     if (sg) { if (button === 2) editSign(sg, signs.get(sg), false); else breakSign(sg); return; }
     if (button === 2 && (boardKTX() || boardTrain() || boardFTrain() || boardFH())) return;
-    if (button === 2 && openMotorhomeTrunk(far)) return;
+    if (button === 2 && openCarTrunk(Math.min(5, far))) return;
     const car = carHit(Math.min(5, far));
     if (car) { if (button === 2) enterCar(car); else pickCar(car); return; }
     const ped = pedHit(Math.min(5, far));
@@ -3370,6 +3380,7 @@ function craft(out, n, ing) {
 }
 function renderInv() {
   const grid = $('#invGrid'), hot = $('#invHot'), rec = $('#recipes'), surv = mode === 's';
+  invUI.classList.toggle('trunk', chestF?.items.length === 6);
   grid.textContent = ''; hot.textContent = ''; rec.textContent = '';
   $('#invTitle').textContent = curTrades ? curTrades.name : surv ? 'Backpack' : 'All blocks and items';
   $('#craft h3').textContent = curTrades?.kitchen ? 'Cook' : curTrades ? 'Trades' : 'Crafting';
@@ -3751,7 +3762,7 @@ function updateCarFire(fires) {
     car.fireAge = touching ? (car.fireAge || 0) + FIRE_STEP : 0;
     if (car.fireAge < 1.25) continue;
     if (passenger && seatCar(passenger) === car) leaveSeat();
-    if (car.rig) for (const key of ['rv_' + car.id, 'rv_fridge_' + car.id, 'rv_trunk_' + car.id]) {
+    for (const key of ['rv_' + car.id, 'rv_fridge_' + car.id, 'rv_trunk_' + car.id]) {
       if (chestF?.key === key) closeInv(false);
       if (chests.delete(key) && mp.on) quiet(mp.fb.remove(R('/chests/' + key)));
     }
@@ -7117,7 +7128,7 @@ function fromChest(j) {
 function renderChest() {
   const rec = $('#recipes');
   $('#invTitle').textContent = chestF.name;
-  $('#craft h3').textContent = 'In the chest';
+  $('#craft h3').textContent = chestF.items.length === 6 ? 'In the trunk' : 'In the chest';
   $('#craft').hidden = false; rec.textContent = '';
   $('#invHint').textContent = (mode === 's' ? 'Click things in your backpack to put them in the chest' : 'Click any block to put 64 of it in the chest') +
     '. Click things in the chest to take them out.';
@@ -9770,6 +9781,8 @@ function carHit(maxD, list = cars) { // the car you're pointing at: test the ray
   return best;
 }
 function pickCar(c) {
+  if (job?.taxiCar === c) { toast('Drop off your passenger first.'); return; }
+  if (!c.rig && chests.has('rv_trunk_' + c.id)) { toast('Empty the trunk before picking up the car.'); return; }
   if (c.rig && (chests.has('rv_' + c.id) || chests.has('rv_fridge_' + c.id) || chests.has('rv_trunk_' + c.id))) { toast('Empty the motorhome storage, fridge and trunk before picking it up.'); return; }
   if (c.jobCar) { toast(lang === 'en' ? "That's your job's car: it goes back when the job ends (/job quit)" : '일할 때 쓰는 차예요. 일이 끝나면 돌려줘요 (/job quit)', 2500); return; }
   removeCar(c); blockSfx('break', IRON, Math.floor(c.x), Math.floor(c.y), Math.floor(c.z));
@@ -10058,20 +10071,28 @@ function chaseBehind(c) {
 const RV_CABIN = $('#bRvCabin'), RV_USE = $('#bRvUse'), rvHint = $('#rvHint');
 const rvPoint = new THREE.Vector3();
 let rvLiving = null;
-const rvTrunkPoint = new THREE.Vector3();
-function openMotorhomeTrunk(reach) {
+// Use the same six-slot save key as existing motorhomes. The rear section
+// has its own orientation when a motorhome is bent around a corner.
+function openCarTrunk(reach) {
+  dirV.set(0, 0, -1).applyQuaternion(cam.quaternion);
+  let best = null;
   for (const c of cars) {
-    if (!c.rig || !c.g.visible || c.borrowedBy || Math.abs(c.speed) > .3) continue;
-    const rear = c.rig[1];
-    const local = rear.worldToLocal(rvTrunkPoint.set(P.x, P.y, P.z));
-    if (local.z < RV_LENGTH || local.z > RV_LENGTH + 4.5 || Math.abs(local.x) > 2.4) continue;
-    const hatch = rear.localToWorld(rvTrunkPoint.set(0, 1.04, RV_LENGTH)).sub(cam.position);
-    const dist = hatch.length();
-    if (dist < .05 || dist > reach || hatch.dot(dirV) < .9 * dist) continue;
-    openChestAtKey('rv_trunk_' + c.id, 'Motorhome trunk');
-    return true;
+    if (!c.g.visible || c.borrowedBy || c.borrow || c.jobCar || Math.abs(c.speed) > .3) continue;
+    const rear = c.rig ? c.rig[1] : c.body, end = c.rig ? RV_LENGTH : c.m.L / 2;
+    rear.updateWorldMatrix(true, false);
+    const origin = rear.worldToLocal(cam.position.clone());
+    if (origin.z < end || origin.z > end + reach) continue;
+    const ray = rear.worldToLocal(cam.position.clone().add(dirV)).sub(origin);
+    if (ray.z > -.15) continue;
+    const d = (end - origin.z) / ray.z;
+    if (d > reach) continue;
+    const hit = origin.addScaledVector(ray, d);
+    if (Math.abs(hit.x) > c.m.W / 2 || hit.y < .18 || hit.y > Math.min(2.1, c.m.Ht)) continue;
+    best = c; reach = d;
   }
-  return false;
+  if (!best) return false;
+  openChestAtKey('rv_trunk_' + best.id, (best.rig ? 'Motorhome' : best.m.name) + ' trunk');
+  return true;
 }
 const RV_STATIONS = [['Electric cooktop', rvZ(2.35)], ['Storage', rvZ(5.05)], ['Refrigerator', rvZ(6.25)], ['Pitch four-person tent', RV_LENGTH + rvZ(1.35)], ['Bunk beds', RV_LENGTH + rvZ(4.35)]];
 const RV_KITCHEN = {...ELECTRIC_COOKTOP, name: 'Motorhome electric cooktop'};
@@ -11936,7 +11957,8 @@ function updateGarages(dt) {
 // goes. Only the crossings near you are built.
 const tLights = new Map(), TL_LAMP = {};
 for (const [k, on, off] of [['r', 0xff3030, 0x3a0d0d], ['y', 0xffc81a, 0x3a2e08], ['g', 0x2cff70, 0x0b3a18]]) TL_LAMP[k] = [new THREE.MeshBasicMaterial({color: off}), new THREE.MeshBasicMaterial({color: on})];
-const tlState = axis => { const k = (Date.now() / 1000 + (axis === 'x' ? 0 : 8)) % 16; return k < 6 ? 'g' : k < 8 ? 'y' : 'r'; };
+const lightPhase = axis => (Date.now() / 1000 + (axis === 'x' ? 0 : 8)) % 16;
+const tlState = axis => { const k = lightPhase(axis); return k < 6 ? 'g' : k < 8 ? 'y' : 'r'; };
 function makeTLight(x, y, z, axis) {
   const g = new THREE.Group(), lamps = {r: [], y: [], g: []};
   const dark = cMat('tlpole', () => new THREE.MeshLambertMaterial({color: 0x2a2c30})), head = cMat('tlhead', () => new THREE.MeshLambertMaterial({color: 0x121214}));
@@ -12178,6 +12200,16 @@ function trafficRoom(t, dt = 0) {
   }
   // people in the lane ahead, on foot or in a car: you and your friends
   const across = t.line + (t.hwy ? actualOff : t.off ?? (t.C ? fLane(t.C, t.axis, t.dir) : LANE[t.axis][t.dir > 0 ? 0 : 1]));
+  for (const p of peds) {
+    if (p.death || !p.g.visible) continue;
+    const {x, y, z} = p.g.position;
+    const gap = ((t.axis === 'x' ? x : z) - t.a) * t.dir;
+    if (gap <= 0 || gap > sight || Math.abs(y - t.c.y) > 2) continue;
+    const side = (t.axis === 'x' ? z : x) - across;
+    const entering = p.axis !== t.axis && p.crossUntil != null && side * p.dir < 0;
+    if (Math.abs(side) <= Math.min(1.43, t.c.m.W / 2 + .22) + (entering ? 2 : 0))
+      room = Math.min(room, Math.max(0, gap - t.c.m.L / 2 - 1.5));
+  }
   const people = t.ignorePlayer || passenger?.t === t ? [] : [driving || P];
   for (const a of avatars.values()) if (!a.car && a.g.visible && a.p && !(t.ignorePlayer && a.p.rc?.[0] === (t.c.borrow?.owner || mp.uid) && a.p.rc[1] === t.c.id)) people.push(a);
   for (const other of [...cars, ...friendCarList()]) if (other !== t.c && other !== driving && other.g.visible && !(t.c.borrow && other.id === t.c.id && other.owner === t.c.borrow.owner)) people.push(other);
@@ -12220,7 +12252,8 @@ function moveTrafficCar(t, dt, across, room) {
     signalTurn(c, a ? t.dir * turn.dir : -t.dir * turn.dir, true);
     turnSpeed = Math.sqrt(4.3 ** 2 + 9 * Math.max(0, -corner.progress));
   }
-  const want = Math.min(t.cruise, c.m.roadSpeed, turnSpeed, roomSpeed(room));
+  const weatherSpeed = (t.hwy ? 110 : 50) / 3.6 * (1 - .18 * wAmt - .12 * sAmt);
+  const want = Math.min(t.cruise, c.m.roadSpeed, turnSpeed, roomSpeed(room), t.suspect ? Infinity : weatherSpeed);
   c.speed = room < .05 ? 0 : THREE.MathUtils.clamp(t.v + THREE.MathUtils.clamp(want - t.v, -14 * dt, 4 * dt), 0, Math.max(0, room) / dt);
   const ahead = (t.axis === 'x' ? x : z) + t.dir * Math.max(8, c.speed * .6);
   if (corner) {
@@ -13245,8 +13278,11 @@ function updatePeds(dt) {
     // wait at the kerb for a green light to cross
     const L = p.dir > 0 ? ROAD_O + ROAD_G * Math.ceil((p.a + 3.6 - ROAD_O) / ROAD_G) : ROAD_O + ROAD_G * Math.floor((p.a - 4.6 - ROAD_O) / ROAD_G);
     const stopAt = p.dir > 0 ? L - 4.1 : L + 5.1, toStop = (stopAt - p.a) * p.dir;
-    const wait = toStop > -.2 && toStop < 1.5 && tlState(p.axis) !== 'g';
-    const sp = wait ? 0 : p.v;
+    // Leave enough time to reach the far kerb before cross traffic gets green.
+    if (p.crossUntil != null && (p.crossUntil - p.a) * p.dir <= 0) p.crossUntil = null;
+    const atKerb = p.crossUntil == null && toStop > -.2 && toStop < .35;
+    if (atKerb && lightPhase(p.axis) < 2) p.crossUntil = stopAt + 9.2 * p.dir;
+    const sp = p.crossUntil != null ? Math.max(1.7, p.v) : atKerb ? 0 : p.v;
     const {x, y, z} = p.g.position, block = getBlock(Math.floor(x), Math.floor(y + .1), Math.floor(z));
     if (IS_LAVA[block] || isFire(block)) hurtPed(p, IS_LAVA[block] ? 6 : fireHeat(block));
     p.sp = sp;
@@ -13931,6 +13967,13 @@ function autopilotClearance(c, ap, pose, want, dt, heightAtPose) {
     if (!floor || hits(1.25) || c.m.Ht > 2.25 && hits(2.25) || c.m.Ht > 3.25 && hits(3.25)) {
       ap.solid = true;
       return ap.clearance = d;
+    }
+    for (const p of peds) {
+      if (p.death || !p.g.visible || Math.abs(p.g.position.y - bodyY) > 2) continue;
+      const dx = p.g.position.x - x, dz = p.g.position.z - z;
+      const ahead = -dx * Math.sin(yaw) - dz * Math.cos(yaw);
+      if (ahead >= 0 && ahead < c.m.L / 2 + 1 && Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) < Math.min(1.43, c.m.W / 2 + .22))
+        return ap.clearance = d;
     }
     if (nearbyCars.some(o => sections ? sections.some(([sx, sz, heading]) =>
       carsOverlap({x: sx, z: sz, y: bodyY, yaw: heading, m: RV_SECTION}, o)) : carsOverlap({x, z, y: bodyY, yaw, m: c.m}, o))) return ap.clearance = d;
@@ -17230,7 +17273,7 @@ addCityLandmark(northCities.get('TXhouston'), {
   }
 });
 addCityLandmark(northCities.get('CAhawthorne'), {
-  en: 'SpaceX Hawthorne', al: ['SpaceX', 'SpaceX California', 'SpaceX Hawthorne Headquarters', 'Falcon 9 Hawthorne'],
+  en: 'SpaceX Hawthorne', al: ['SpaceX California', 'SpaceX Hawthorne Headquarters', 'Falcon 9 Hawthorne'],
   offset: [59, -49], hu: 62, hv: 49, entry: [0, 40], col(u, v, put) {
     put(0, B2.smooth_stone);
     civicBuilding(u, v + 22, put, 56, 22, 15, B2.iron_block, B2.quartz);
@@ -17240,14 +17283,61 @@ addCityLandmark(northCities.get('CAhawthorne'), {
 });
 const starbase = {x: TX_REGION.x + 3770, z: TX_REGION.z + 5570};
 addCityLandmark(starbase, {
-  en: 'SpaceX Starbase', al: ['Starbase', 'Boca Chica', 'SpaceX Texas', 'Starship'],
-  hu: 68, hv: 58, entry: [3, 45], col(u, v, put) {
-    put(0, Math.abs(u) > 52 ? SAND : B2.smooth_stone);
-    civicBuilding(u + 29, v + 22, put, 25, 17, 17, B2.iron_block, B2.smooth_stone);
-    displayRocket(u - 20, v + 18, put, 104, false);
-    const a = Math.abs(u - 34), b = Math.abs(v + 21);
-    if (a <= 5 && b <= 5 && (a === 5 && b === 5 || (a === 5 || b === 5) && fmod(u + v, 5) === 0))
-      for (let h = 1; h <= 118; h++) if (h % 8 < 2 || a === 5 && b === 5) put(h, B2.iron_block);
+  en:'SpaceX Starbase', al:['SpaceX','Starbase','Boca Chica','SpaceX Texas','Starship','Launch base'],
+  hu:76, hv:68, entry:[20,46], yaw:0, pitch:.48, col(u,v,put) {
+    const steel=B2.iron_block, concrete=B2.smooth_stone, dark=B2.slate;
+    const road=Math.abs(u-20)<=5 && v>3 || Math.abs(v-8)<=5;
+    const pad=Math.hypot(u-20,v+18);
+    put(0,road ? (u===20 && v%6<3 || v===8 && u%6<3 ? B2.road_yellow : B2.asphalt)
+      : pad<20 ? (Math.floor(pad)===17 ? B2.road_white : dark) : Math.abs(u)>66 ? SAND : concrete);
+    if ((Math.abs(u)===65 || Math.abs(v)===60) && !road) {
+      put(1,dark); put(2,GLASS); put(3,fmod(u+v,8)===0 ? B2.lamp : steel);
+    }
+    // Walk-in assembly hall, with an open south door, bridge crane and spare booster.
+    const bay=Math.abs(u+35);
+    if (bay<=20 && v>=-50 && v<=-4) {
+      const edge=bay===20 || v===-50 || v===-4;
+      if (edge) for (let h=1;h<=64;h++) {
+        if (v===-4 && bay<=11 && h<47) continue;
+        put(h,h>56 || h%12===0 ? dark : h%12===10 ? GLASS : fmod(u+v,5) ? steel : B2.quartz);
+      }
+      put(65,fmod(u+v,9) ? dark : B2.lamp);
+      if (Math.abs(v+23)<=1) put(49,B2.yellow_wool);
+      if (u===-30 && v===-23) for(let h=41;h<=48;h++) put(h,steel);
+      const r=Math.hypot(u+40,v+32);
+      if (r<4.6) for(let h=1;h<=43;h++) put(h,h<4 || h%14===0 ? dark : steel);
+    }
+    // Launch tower, cross braces, catch arms and red obstruction lights.
+    const a=Math.abs(u-34), b=Math.abs(v+18);
+    if (a<=4 && b<=4 && (a===4 || b===4)) for(let h=1;h<=140;h++) {
+      if (a===4 && b===4 || h%10===0 || Math.abs(h%8-4)===Math.min(a,b))
+        put(h,h===140 ? B2.red_wool : h%10===0 ? steel : dark);
+    }
+    if (u>=15 && u<=30 && (b===7 || b<=7 && u>=28)) for (const h of [65,67]) put(h,dark);
+    // Insulated storage tanks on the east apron.
+    if (u>=45 && u<=61 && v>=-51 && v<=-7) {
+      const r=Math.hypot(u-53,fmod(v+51,15)-7);
+      if(r<=6) for(let h=1;h<=22;h++) {
+        if(h>17 && Math.hypot(r,h-17)>6) continue;
+        put(h,h<3 || h===15 ? steel : h===14 ? B2.blue_wool : B2.quartz);
+      }
+    }
+    // Mission control has a viewing gallery and two rows of workstations.
+    if (u>=-53 && u<=-9 && v>=19 && v<=42) {
+      const wall=u===-53 || u===-9 || v===19 || v===42;
+      if (wall) for(let h=1;h<9;h++) {
+        if (u===-9 && v>=29 && v<=33 && h<5) continue;
+        put(h,h>=2 && h<=6 && u%6 && v%6 ? GLASS : h===8 ? dark : steel);
+      }
+      put(9,u%5 || v%5 ? concrete : B2.lamp);
+      if (u>-50 && u<-14 && (v===26 || v===35) && fmod(u,9)<6) {
+        put(1,dark); if (fmod(u,3)!==0) put(2,B2.lightblue_wool);
+      }
+    }
+    if (v===14 && fmod(u,14)===0) {
+      for(let h=1;h<=6;h++) put(h,steel);
+      put(7,B2.lamp);
+    }
   }
 });
 const atlasLandmark = (city, spec) => addCityLandmark(worldAtlas.cityNames.get(atlasName(city)), spec);
@@ -20078,8 +20168,10 @@ function roadSpot(min, max) {
 function nextTaxiFare() {
   const s = roadSpot(60, 220);
   if (!s) return false;
-  const p = makePed(s.axis, s.line, s.side, s.a, 1); p.g.position.set(s.x, s.y, s.z);
+  const look = randomLook(); look[0] = 0; look[5] = -1;
+  const p = makePed(s.axis, s.line, s.side, s.a, 1, look); p.g.position.set(s.x, s.y, s.z);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .5), new THREE.MeshBasicMaterial({map: hangulTex('🚕 택시!', '#f2b705', 256, 96), side: THREE.DoubleSide})); sign.position.set(0, 2.6, 0); p.g.add(sign);
+  p.taxiSign = sign;
   Object.assign(job, {stage: 'pickup', x: s.x, z: s.z, y: s.y, ped: p, addr: s.addr, label: lang === 'en' ? `🚕 Pick up the passenger at ${s.addr}` : `🚕 손님 태우기: ${s.addr}`});
   toast(lang === 'en' ? `🚕 Someone's waving for a taxi at ${s.addr}` : `🚕 ${s.addr}에서 손님이 택시를 불렀어요`, 3000);
   return true;
@@ -20135,6 +20227,7 @@ function endJob() {
   job = null;
   if (j) {
     if (j.ped) scene.remove(j.ped.g);
+    if (j.rider) j.rider.g.parent?.remove(j.rider.g);
     if (j.sus) { if (j.sus.mark) j.sus.c.g.remove(j.sus.mark); j.sus.suspect = false; j.sus.cruise = j.sus.oldCruise || 10; }
     if (j.fire) scene.remove(j.fire);
     if (j.hose) scene.remove(j.hose);
@@ -20150,13 +20243,31 @@ function updateJobs(dt) {
   const near = (r, v) => Math.hypot(job.x - (driving ? driving.x : P.x), job.z - (driving ? driving.z : P.z)) < r && (!driving || Math.abs(driving.speed) < v);
   if (job.kind === 'taxi' && driving && !friendTaxiStep(dt)) {
     if (job.stage === 'pickup' && near(6, 1.2)) {
-      scene.remove(job.ped.g); job.ped = null;
+      const taken = seatTaken(driving);
+      const seat = driving.m.seats.findIndex((_, i) => i > 1 && !driving.rig && !taken.has(i-1));
+      const index = seat > 1 ? seat : driving.m.seats.length > 1 && !taken.has(0) ? 1 : -1;
+      if (index < 0) return;
+      const p = job.ped, m = driving.m, [x,z] = m.seats[index];
+      const scale = Math.min(.88, (m.Ht - m.floor - .075) / 1.04);
+      p.g.remove(p.taxiSign); driving.body.add(p.g);
+      p.g.position.set(x, m.floor + .12 - .738 * scale, z + .08);
+      p.g.scale.setScalar(scale); p.g.rotation.set(0,0,0); seatedFigure(p, false);
+      openDoor(driving, index);
+      Object.assign(job, {rider:p, ped:null, taxiCar:driving, taxiSeat:index, meter:0});
       const s = roadSpot(220, 650);
       if (!s) { endJob(); return; }
       Object.assign(job, {stage: 'ride', from: [job.x, job.z], x: s.x, z: s.z, y: s.y, addr: s.addr, label: lang === 'en' ? `🚕 Take the passenger to ${s.addr}` : `🚕 손님 목적지: ${s.addr}`});
       toast(lang === 'en' ? `"${s.addr}, please!"` : `"${s.addr}로 가주세요!"`, 3000); tone(700, 900, .1, .05, 'sine');
-    } else if (job.stage === 'ride' && near(8, 1.2)) {
-      const d = Math.hypot(job.x - job.from[0], job.z - job.from[1]), fare = 4800 + 100 * Math.floor(d / 40), tip = Math.random() < .4 ? 1000 * (1 + Math.floor(Math.random() * 3)) : 0;
+    } else if (job.stage === 'ride' && job.taxiCar === driving) {
+      job.meter += Math.abs(driving.speed) * dt;
+      const direct = Math.hypot(job.x - job.from[0], job.z - job.from[1]);
+      const fare = 4800 + 100 * Math.floor(Math.min(job.meter, direct * 2) / 40);
+      job.label = `🚕 ${job.addr} · ${Math.round(job.meter)} m · ₩${fare}`;
+      if (!near(8, 1.2)) return;
+      openDoor(driving, job.taxiSeat);
+      driving.body.remove(job.rider.g);
+      job.rider = job.taxiCar = null;
+      const tip = Math.random() < .4 ? 1000 * (1 + Math.floor(Math.random() * 3)) : 0;
       addWon(JOB_PAY_RATE * (fare + tip), lang === 'en' ? `🚕 Fare${tip ? ' and a tip' : ''}! "Thank you!"` : `🚕 택시 요금${tip ? ' + 팁' : ''}! "감사합니다!"`);
       if (!nextTaxiFare()) { endJob(); return; }
     }
@@ -20837,7 +20948,7 @@ function hailFriendTaxi(dst) {
 }
 // the driver gets the call
 function gotHail(v) {
-  if (!job || job.kind !== 'taxi' || job.real || !Array.isArray(v.hail) || v.hail.length !== 4 || !v.hail.every(Number.isFinite) || typeof v.uid !== 'string') return;
+  if (!job || job.kind !== 'taxi' || job.real || job.rider || !Array.isArray(v.hail) || v.hail.length !== 4 || !v.hail.every(Number.isFinite) || typeof v.uid !== 'string') return;
   if (job.ped) { scene.remove(job.ped.g); job.ped = null; }
   const name = typeof v.by === 'string' ? v.by.slice(0, 12) : 'A friend', [x, z, dx, dz] = v.hail;
   job.real = {uid: v.uid, name, dest: [dx, dz], destName: typeof v.tn === 'string' ? v.tn.slice(0, 30) : `X ${Math.round(dx)} Z ${Math.round(dz)}`};
@@ -21141,7 +21252,12 @@ function planetPort(world = dim) {
   const port = SPACE_PORTS[Number(world.slice(1))];
   return port?.dim === world ? port : undefined;
 }
-function rocketPort() { return planetPort() || (dim === 'o' ? SPACE_PORTS[0] : null); }
+const texasPort={...SPACE_PORTS[0],x:starbase.x+20,z:starbase.z+38,y:CITY_Y,texas:true};
+let earthReturn=SPACE_PORTS[0];
+function rocketPort() {
+  if (dim!=='o') return planetPort();
+  return Math.hypot(P.x-starbase.x,P.z-starbase.z)<180 ? texasPort : SPACE_PORTS[0];
+}
 function planetGround(port, x, z) {
   const radius = Math.max(Math.abs(x), Math.abs(z));
   const ripple = (fbm(x / 69, z / 69, 3, 4000 + Number(port.dim.slice(1)) * 12) - .5) * port.relief * 2;
@@ -21364,13 +21480,31 @@ function updateRocketCabin(dt) {
 }
 // Exterior dimensions in blocks. Crew rooms and the boarding console are
 // separate, human-scale spaces. Keep giant hulls clear of the playable pad.
-const ROCKET_SCALE = 500;
+const ROCKET_SCALE = 500, rocketScale=$('#rocketScale');
+const giantRocket=()=>rocketScale.value==='giant';
+let baseSigns;
+function updateStarbaseSigns(visible) {
+  if (!baseSigns && visible) {
+    baseSigns=new THREE.Group(); scene.add(baseSigns);
+    baseSigns.position.set(starbase.x+.5,CITY_Y,starbase.z+.5);
+    for (const [title,x,y,z,width] of [
+      ['SPACEX   /   HIGH BAY',-35,52,-3.46,33],
+      ['MISSION CONTROL',-31,6,42.54,31],
+      ['STARBASE   •   TEXAS',20,4,37,12],
+      ['TANK FARM',53,11,-7.4,12]
+    ]) showSign(baseSigns,title,'#0c233a',width,width/8,x,y,z);
+    showSign(baseSigns,'FLIGHT CONTROL    /    /rocket','#11284b',21,4,-31,4.6,19.55);
+  }
+  if (baseSigns) baseSigns.visible=visible;
+}
 const rocketModels = new Map();
 let launchDeck, boardingConsole;
 const launchOffsetX = port => port.station || port.globe ? -12 : 0;
-function launchOrigin(port) {
-  return new THREE.Vector3(port.x+.5+launchOffsetX(port)*ROCKET_SCALE,
-    port.y+1, port.z+.5+11*ROCKET_SCALE);
+function launchOrigin(port,scale) {
+  if (port.texas && giantRocket()) return new THREE.Vector3(port.x+.5,port.y+1,port.z+.5-11*scale);
+  if (port.texas) return new THREE.Vector3(port.x+.5,port.y+1,port.z-55.5);
+  return new THREE.Vector3(port.x+.5+launchOffsetX(port)*scale,
+    port.y+1, port.z+.5+11*scale);
 }
 function makeLaunchDeck() {
   const deck = new THREE.Group();
@@ -21394,7 +21528,7 @@ function makeLaunchDeck() {
     part(tower,0x667888,.082,1.18,.082,0,i+.5,-.32).rotation.z=(i%2 ? 1 : -1)*.57;
   }
   for (const y of [3,6,9]) part(tower,0xf18d3c,1.65,.18,.36,.78,y,0);
-  deck.scale.setScalar(ROCKET_SCALE);
+  deck.userData.tower=tower;
   scene.add(deck);
   return deck;
 }
@@ -21403,13 +21537,19 @@ function makeBoardingConsole() {
   part(g,0x253444,2.6,.15,1.4,0,.08,0);
   part(g,0x526a81,.66,1.12,.58,0,.7,0);
   part(g,0x132538,2.4,.85,.26,0,1.56,0);
-  for (const side of [-1,1]) showSign(g,'LAUNCH  /  500×','#0d5774',2.25,.54,0,1.56,side*.14,side<0 ? Math.PI : 0);
+  for (const side of [-1,1]) showSign(g,'LAUNCH  /  READY','#0d5774',2.25,.54,0,1.56,side*.14,side<0 ? Math.PI : 0);
   scene.add(g);
   return g;
 }
 const parkedRocketShips = new Map();
 const HAIL_MARY = 'Hail Mary', ARTEMIS = 'Artemis', HERMES = 'Hermes', EXPLORER = 'Explorer rocket';
 const STARSHIP = 'Starship', NEW_GLENN = 'New Glenn';
+// Approximate stack height and core diameter in metres. Fictional designs
+// use game dimensions. One block represents one metre.
+const rocketSizes={
+  [STARSHIP]:[121,9,3.18], [NEW_GLENN]:[98,7,2.84], [ARTEMIS]:[98,8.4,2.60],
+  [HAIL_MARY]:[48,11,3.1], [HERMES]:[86,12,2.24], [EXPLORER]:[64,6,2.56]
+};
 const hasRocketCabin = ship => ship === HAIL_MARY || ship === HERMES;
 function rocketFor(from, to) {
   if (from.system !== to.system || from.system !== 'sol') return HAIL_MARY;
@@ -21437,9 +21577,9 @@ function rocketWarpDuration(from, to) {
   return Math.max(2 / ROCKET_SPEED_RATE, distance / ROCKET_WARP_SPEED);
 }
 function placeAtRocketPad(port) {
-  const x = port.x, z = port.z - 8;
+  const x = port.x, z = port.z + (port.texas ? 8 : -8);
   goTo(x, port.y + 1, z);
-  P.yaw = Math.atan2(-launchOffsetX(port),-11);
+  P.yaw = port.texas ? 0 : Math.atan2(-launchOffsetX(port),-11);
   P.pitch = .47; P.fly = false;
   $('#bDown').hidden = !port.station;
   st.fallY = null;
@@ -21473,14 +21613,17 @@ function openRocketNav() {
   const from = rocketPort();
   if (!from || rocketTrip || dead || driving || riding || passenger) return false;
   if (!playing) startPlaying(TOUCH);
+  if (from.texas) $('#rocketShip').value=STARSHIP;
+  $('#rocketTitle').textContent=from.texas ? 'SpaceX Starbase · Texas' : 'Rocket navigation';
   rocketDestination.replaceChildren();
   for (const [system, star] of Object.entries(STAR_SYSTEMS)) {
     const group = document.createElement('optgroup'); group.label = star.name;
-    for (const port of SPACE_PORTS.filter(p => p.system === system && p !== from)) {
+    for (const port of SPACE_PORTS.filter(p => p.system === system && p.dim !== from.dim)) {
       group.append(new Option(port.name, port.dim));
     }
     rocketDestination.append(group);
   }
+  if (from.texas) rocketDestination.value = SPACE_PORTS.find(p => p.station).dim;
   for (const k in keys) keys[k] = false;
   joy.x = joy.y = 0; held = null; mine.on = false; rocketNav.hidden = false;
   refreshRocketDetails();
@@ -21491,10 +21634,11 @@ function openRocketNav() {
 function refreshRocketDetails() {
   const to = SPACE_PORTS.find(p => p.dim === rocketDestination.value), from = rocketPort();
   const profile = atmosphereProfile(to);
+  const size = key=>giantRocket() ? '500× size' : rocketSizes[key][0]+' m tall';
   const days = to && from ? missionDays(from, to) : 0;
   const ship = days ? selectedRocket(from, to) : '';
   const duration = days === 1460 ? '4 game years' : `${days} game ${days === 1 ? 'day' : 'days'}`;
-  $('#rocketDetails').textContent = days ? `${ship} · ${duration} · ${ROCKET_SCALE}× size. ${to.note} ${profile.air}. ${profile.gravity}g${to.globe ? ' on deck' : ''}.` : '';
+  $('#rocketDetails').textContent = days ? `${ship} · ${duration} · ${size(ship)}. ${to.note} ${profile.air}. ${profile.gravity}g${to.globe ? ' on deck' : ''}.` : '';
   $('#rocketShipChoice').hidden = !days || rocketFor(from, to) !== EXPLORER;
   $('#rocketBoard').hidden = !hasRocketCabin(ship);
   if (hasRocketCabin(ship)) $('#rocketBoard').textContent = `Explore ${ship}`;
@@ -21506,9 +21650,11 @@ function closeRocketNav(relock) {
 }
 function startRocketFlight(to) {
   const from = rocketPort();
-  if (!to || to === from || !from || rocketTrip || !closeToRocket(from)) return false;
+  if (!to || !from || to.dim===from.dim || rocketTrip || !closeToRocket(from)) return false;
+  if (from.dim==='o') earthReturn=from;
+  if (to.dim==='o') to=earthReturn;
   rocketTrip = {from, to, phase: 'launch', t: 0, duration: 3.4 / ROCKET_SPEED_RATE, warp: rocketWarpDuration(from, to),
-    days: missionDays(from, to), ship: selectedRocket(from, to), height: 0, elapsed: 0};
+    days: missionDays(from, to), ship: selectedRocket(from, to), height: 0, velocity: 0, elapsed: 0};
   rocketView = 0;
   closeRocketNav(false);
   rocketHud.hidden = false; $('#bRocketSteer').hidden = $('#bRocketAbort').hidden = false;
@@ -21516,7 +21662,11 @@ function startRocketFlight(to) {
   refreshRocketHud();
   return true;
 }
-function closeToRocket(port, pos = P) { return Math.hypot(pos.x - port.x, pos.z - port.z) <= 18 && Math.abs(pos.y - port.y) <= 15; }
+function inMissionControl(pos) {
+  const x = pos.x - starbase.x, z = pos.z - starbase.z;
+  return x > -52 && x < -8 && z > 19 && z < 43 && pos.y >= CITY_Y && pos.y < CITY_Y + 9;
+}
+function closeToRocket(port, pos = P) { return (port.texas && inMissionControl(pos)) || Math.hypot(pos.x - port.x, pos.z - port.z) <= 18 && Math.abs(pos.y - port.y) <= 15; }
 function changeRocketView() {
   if (!rocketTrip) return;
   if (rocketCabin) closeRocketCabin();
@@ -21525,7 +21675,7 @@ function changeRocketView() {
 }
 function stopRocketFlight() {
   if (rocketCabin) closeRocketCabin(false);
-  if (rocketTrip && rocketPort()) parkedRocketShips.set(dim, rocketTrip.ship);
+  if (rocketTrip && rocketPort()) parkedRocketShips.set(rocketPort().texas ? 'texas' : dim, rocketTrip.ship);
   rocketTrip = null; rocketHud.hidden = true; $('#bRocketSteer').hidden = $('#bRocketAbort').hidden = true;
   closeRocketNav(false);
 }
@@ -21540,7 +21690,19 @@ function updateRocketFlight(dt) {
   const trip = rocketTrip;
   trip.t += dt;
   if (trip.phase === 'launch') {
-    trip.height = Math.min(275, 275 * (trip.t / trip.duration) ** 2);
+    // Short vertical launch in SI units. Approximate thrust per unit mass
+    // rises as propellant burns. Orbital platforms use docking thrusters.
+    const port = trip.from, orbital = port.station || port.globe;
+    const gravity = orbital ? 0 : 9.80665 * atmosphereProfile(port).gravity;
+    const density = orbital ? 0 : ({o:1.225, s1:0, s2:65, s3:0, s4:.02})[port.dim] ?? 1.2;
+    const elapsed = trip.t - dt;
+    for (let t = elapsed; t < Math.min(trip.t, trip.duration); t += .05) {
+      const step = Math.min(.05, trip.t - t, trip.duration - t);
+      const thrust = orbital ? .3 : Math.max(14, gravity + 4) * (1 + .32 * t / trip.duration);
+      const acceleration = thrust - gravity - .000035 * density * trip.velocity ** 2;
+      trip.height += step * (trip.velocity + .5 * acceleration * step);
+      trip.velocity += step * acceleration;
+    }
     if (trip.t >= trip.duration) { trip.phase = 'warp'; trip.t = 0; trip.duration = trip.warp; }
   } else if (trip.phase === 'warp') {
     trip.height = 275;
@@ -21551,10 +21713,14 @@ function updateRocketFlight(dt) {
       parkMissionRover(trip.to);
       if (!mp.on) { seasonAge += trip.days * DAY * CLOCK_RATE; schoolDoneToday = false; }
       trip.phase = 'landing'; trip.t = 0; trip.duration = 3.8 / ROCKET_SPEED_RATE;
+      trip.height = trip.entryHeight = trip.to.station || trip.to.globe ? 15 : 275;
+      trip.velocity = -2 * trip.height / trip.duration;
       noise(1.4, 'lowpass', 155, 1.1, .6);
     }
   } else {
-    trip.height = Math.max(0, 275 * (1 - trip.t / trip.duration) ** 2);
+    const remaining = Math.max(0, 1 - trip.t / trip.duration);
+    trip.height = trip.entryHeight * remaining ** 2;
+    trip.velocity = -2 * trip.entryHeight * remaining / trip.duration;
     if (trip.t >= trip.duration) {
       stopRocketFlight();
       saveDirty = true;
@@ -21574,6 +21740,7 @@ function refreshRocketHud() {
     `${trip.ship} · Warp · ${trip.to.name} · ${calendar}` :
     trip.phase === 'launch' ? `${trip.ship} · ${trip.from.station ? 'Undocking' : 'Liftoff'} · ${trip.to.name}` :
       `${trip.to.station ? 'Docking' : 'Landing'} · ${trip.to.name}`;
+  if (trip.phase !== 'warp') $('#rocketStatus').textContent += ` · ${Math.round(trip.height)} m · ${trip.velocity.toFixed(1)} m/s`;
   $('#rocketProgress').value = trip.phase === 'launch' ? p * .12 : trip.phase === 'warp' ? .12 + p * .76 : .88 + p * .12;
 }
 function rocketCamera() {
@@ -21581,9 +21748,10 @@ function rocketCamera() {
   const warp=rocketTrip.phase==='warp';
   const length=spaceRocket.userData.length;
   const mid=(length-5)/2, span=(length+6)*.86;
-  const distance=span*ROCKET_SCALE*(warp ? Math.max(1,1/cam.aspect) : Math.max(1,.64/cam.aspect));
+  const scale=spaceRocket.scale.y;
+  const distance=span*scale*(warp ? Math.max(1,1/cam.aspect) : Math.max(1,.64/cam.aspect));
   const center=spaceRocket.position.clone();
-  if (warp) center.x+=mid*ROCKET_SCALE; else center.y+=mid*ROCKET_SCALE;
+  if (warp) center.x+=mid*scale; else center.y+=mid*scale;
   cam.position.set(rocketView ? -.34 : .58,rocketView ? .34 : .14,rocketView ? -.95 : .9);
   cam.position.setLength(distance).add(center);
   cam.lookAt(center);
@@ -21592,6 +21760,9 @@ function useSpaceObject() {
   const p = rocketPort();
   if (!p) return false;
   if (closeToRocket(p)) {
+    if (p.texas && inMissionControl(P) &&
+        rayBox([starbase.x-41,CITY_Y+2.6,starbase.z+20], [starbase.x-20,CITY_Y+6.6,starbase.z+20.2], 9)>=0)
+      return openRocketNav();
     const consoleHit=rayBox([p.x-.85,p.y+1,p.z-.25],[p.x+1.85,p.y+3.1,p.z+1.25],9);
     if (consoleHit>=0 || (spaceRocket?.visible && new THREE.Raycaster(cam.position,dirV).intersectObject(spaceRocket,true).length))
       return openRocketNav();
@@ -21713,7 +21884,6 @@ function makeSpaceRocket(ship) {
   }
   shell(1.03, 1.18, .88, .53, 0x252c35);
   g.userData.length=new THREE.Box3().setFromObject(g).max.y;
-  g.scale.setScalar(ROCKET_SCALE);
   const flame = new THREE.Mesh(new THREE.ConeGeometry(.62, 4.8, 10), new THREE.MeshBasicMaterial({color: 0x9ae4ff}));
   flame.rotation.z = Math.PI; flame.position.y = -2.2; g.add(flame);
   g.userData.flame = flame; scene.add(g);
@@ -21794,7 +21964,8 @@ function updateRocketScene(now) {
     rocketStars.scale.setScalar(1);
     rocketStars.rotation.y = warp ? now * .00019 : .04;
   } else if (rocketStars) rocketStars.visible = false;
-  const near = p && (rocketTrip || Math.hypot(P.x-p.x,P.z-p.z)<4*ROCKET_SCALE);
+  updateStarbaseSigns(!!p?.texas);
+  const near = p && (rocketTrip || Math.hypot(P.x-p.x,P.z-p.z)<(giantRocket() ? 4*ROCKET_SCALE : 350));
   const flightView=rocketTrip && !rocketCabin;
   const clipNear=flightView ? 10 : .05, clipFar=near && !rocketCabin ? 100000 : 2000;
   if (cam.near!==clipNear || cam.far!==clipFar) {
@@ -21804,24 +21975,31 @@ function updateRocketScene(now) {
   if (boardingConsole) boardingConsole.visible=false;
   if (near) {
     const to = !rocketNav.hidden && SPACE_PORTS.find(port => port.dim === rocketDestination.value);
-    const parked = parkedRocketShips.get(p.dim) || (p.name === 'Mars' ? HERMES : p.name === 'Moon' ? ARTEMIS : p.system !== 'sol' ? HAIL_MARY : EXPLORER);
+    const parked = parkedRocketShips.get(p.texas ? 'texas' : p.dim) || (p.texas ? STARSHIP : p.name === 'Mars' ? HERMES : p.name === 'Moon' ? ARTEMIS : p.system !== 'sol' ? HAIL_MARY : EXPLORER);
     const ship = rocketTrip?.ship || (to ? selectedRocket(p, to) : parked);
     if (spaceRocket) spaceRocket.visible = false;
     if (!rocketModels.has(ship)) rocketModels.set(ship, makeSpaceRocket(ship));
     spaceRocket = rocketModels.get(ship);
     spaceRocket.visible = true;
-    const origin=launchOrigin(p);
+    const [height,diameter,core]=rocketSizes[ship];
+    const scale=giantRocket() ? ROCKET_SCALE : height/spaceRocket.userData.length;
+    const width=giantRocket() ? ROCKET_SCALE : diameter/core;
+    spaceRocket.scale.set(width,scale,width);
+    const origin=launchOrigin(p,scale);
     launchDeck ??= makeLaunchDeck();
     launchDeck.visible=!warp; launchDeck.position.copy(origin);
+    launchDeck.scale.setScalar(p.texas && !giantRocket() ? 3 : scale);
+    launchDeck.userData.tower.visible=!p.texas || giantRocket();
     boardingConsole ??= makeBoardingConsole();
     boardingConsole.visible=!rocketTrip;
     boardingConsole.rotation.y=Math.atan2(launchOffsetX(p),11);
     boardingConsole.position.set(p.x+.5,p.y+1,p.z+.5);
     spaceRocket.position.copy(origin);
-    spaceRocket.position.y+=(rocketTrip?.height || 0)*ROCKET_SCALE;
+    if (warp) spaceRocket.position.y+=275*scale;
+    else if (rocketTrip) spaceRocket.position.y+=rocketTrip.height*(giantRocket() ? scale*spaceRocket.userData.length/height : 1);
     if (warp) {
       rocketStars.position.copy(spaceRocket.position);
-      rocketStars.scale.setScalar(120);
+      rocketStars.scale.setScalar(giantRocket() ? 120 : 1.5);
     }
     spaceRocket.rotation.z = warp ? -Math.PI / 2 : 0;
     const ring = spaceRocket.getObjectByName('habitatRing');
@@ -21851,6 +22029,7 @@ $('#rocketRoute').addEventListener('submit', e => {
 });
 rocketDestination.addEventListener('change', refreshRocketDetails);
 $('#rocketShip').addEventListener('change', refreshRocketDetails);
+rocketScale.addEventListener('change',refreshRocketDetails);
 $('#rocketCancel').addEventListener('click', () => closeRocketNav(true));
 $('#rocketBoard').addEventListener('click', openRocketCabin);
 $('#rocketCabinUse').addEventListener('click', useRocketCabin);
@@ -21874,7 +22053,7 @@ CMDS.rocket = arg => {
   const q = (arg || '').trim().toLowerCase();
   const match = SPACE_PORTS.find(p => p.name.toLowerCase() === q || p.station && ['iss', 'international space station'].includes(q)) ||
     SPACE_PORTS.find(p => [STAR_SYSTEMS[p.system].name.toLowerCase(), STAR_SYSTEMS[p.system].name.toLowerCase().replace(/ a$/, '')].includes(q));
-  if (match && match !== from) { rocketDestination.value = match.dim; refreshRocketDetails(); }
+  if (match && match.dim !== from.dim) { rocketDestination.value = match.dim; refreshRocketDetails(); }
   return 'Choose a destination and press Launch.';
 };
 CMDS.rover = () => summonRover();
