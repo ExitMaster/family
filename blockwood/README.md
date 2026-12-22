@@ -7,7 +7,9 @@ build on it, fly over it. The world saves in the browser.
 > <https://unimai.net/blockwood/>
 
 The title screen and `/version` show the running release. The auto-merge workflow adds 0.5 each time it merges an update to `blockwood/` (for example, 40.0, 40.5, 41.0).
-Tesla cars have curved bodywork, tinted glass, rounded tyres and reflective paint. The Cybertruck keeps its folded panels. Press **C** for the driver’s view to watch the steering wheel follow manual turns and Autopilot. The Cybercab has no steering wheel.
+Cars now share curved bodywork, tinted glass, rounded tyres and reflective paint. Press **C** to see the steering wheel turn. The Cybertruck keeps its folded panels and the Cybercab has no steering wheel.
+
+Players, pedestrians, villagers, clones and athletes have rounded figures. At Maple Xi garages, adult pedestrians walk to their cars, get in, drive out and return to parking spaces. Drivers are also visible in street and highway traffic. Tesla Autopilot and other cars’ cruise control still work as before.
 All 11 Tesla vehicles have updated lights, rims, door panels and dashboard details. Look for the Cybertruck’s slatted bed cover, the Semi’s two screens and the Model X’s opening falcon-wing doors. The Motorhome and rocket-powered Roadster are game concepts.
 Version **40.0** makes the laser beam brighter and fires it with any click or tap.
 Version **39.5** adds the diamond laser gun.
@@ -53,11 +55,9 @@ Use `/hospital` to visit the nearest hospital, `/hospital list` to see locations
 `/hospital Vancouver` for a specific city. Right-click or tap a bed in a treatment room to restore all
 your hearts in Survival. Hospitals have reception desks, a central hall, and two treatment wards.
 
-## Background music
+## Seoul concert
 
-With sound on, **Play** opens a looping YouTube player for CORTIS’s “REDRED”. If your browser blocks
-autoplay, press Play in the video. Close the player or use **Stop REDRED** to turn it off.
-**Choose audio** switches to a local track. Muting the game stops the YouTube player and pauses local audio.
+Type `/cortis` or `/tp cortis` to visit the stage at Seoul’s starting point. Face the stage and walk closer with sound on to watch CORTIS’s “REDRED” on the looping YouTube screen. If autoplay is blocked, tap Play on the video. Looking away, leaving the audience area, pausing or muting stops the player. There is no global background music.
 
 ## Game time
 
