@@ -8978,6 +8978,7 @@ function modelIcon(m) {
 for (const m of MODELS) { item(m.item, m.name, modelIcon(m), {max: 1}); PALETTE.push(m.item); } // no recipes: in Survival you buy cars (/buy car)
 let carHum = null, carView = 0, seatView = 0, hornT = 0;
 const CAR_VIEWS = [['Chase camera', '추적 시점'], ['Driver’s seat', '운전석 시점'], ['Front camera', '앞 범퍼 시점'], ['Side camera', '옆 시점']];
+const teslaMirror = new THREE.CircleGeometry(.5,32);
 const mirrorGlass = new THREE.PlaneGeometry(1, 1);
 const mirrorIdle = new THREE.MeshBasicMaterial({color: 0x91b0c3});
 const carGeos = {};
@@ -9005,18 +9006,22 @@ function bodyShape(m, cabinCut) {
 }
 // Bake small fittings into shared meshes once per model. Keep brake lights,
 // headlights and spinning wheels separate so they still animate independently.
+const curvedStrip=new THREE.BoxGeometry(1,1,1,16,1,1);
 function teslaTrim(m) {
   const hw = m.W / 2, k = m.key, truck = k === 'ct', semi = k === 'semi';
   const juniper = k === 'y' || k === 'yl', cab = k === 'cab';
   const dark = 0x141921, alloy = 0xb8c2cb, graphite = 0x444d57;
-  function batch() {
+  function batch(followBody=true) {
     const positions = [], colors = [];
     function part(color, x, y, z, w, h, d, rotation = new THREE.Quaternion()) {
       const rgb = new THREE.Color(color), v = new THREE.Vector3();
-      for (const i of boxG.index.array) {
-        v.fromBufferAttribute(boxG.attributes.position, i);
+      const wrap=followBody && !truck && Math.abs(z)>m.L/2-.7;
+      const geo=wrap && w>.18 ? curvedStrip : boxG;
+      for (const i of geo.index.array) {
+        v.fromBufferAttribute(geo.attributes.position, i);
         v.set(v.x*w, v.y*h, v.z*d).applyQuaternion(rotation);
-        positions.push(v.x+x, v.y+y, v.z+z);
+        if (wrap) positions.push(...teslaContour(m,v.x+x,v.y+y,v.z+z));
+        else positions.push(v.x+x, v.y+y, v.z+z);
         colors.push(rgb.r, rgb.g, rgb.b);
       }
     }
@@ -9035,8 +9040,13 @@ function teslaTrim(m) {
     }
     return {part, strip, finish};
   }
-  const trim = batch(), lamps = batch(), tail = batch(), wheel = batch();
+  const trim = batch(), lamps = batch(), tail = batch(), wheel = batch(false);
   const {part, strip} = trim;
+  if (!m.rv) {
+    const y=m.yb+.13;
+    part(dark,0,y,noseAt(m,y)-.057,m.W-.71,.112,.058);
+    part(dark,0,y,noseAt(m,y,true)+.053,m.W-.43,.145,.083);
+  }
   const front = y => noseAt(m,y)-.065, rear = y => noseAt(m,y,true)+.065;
   const bar = juniper || cab || truck || m.rv;
   if (bar) {
@@ -9065,10 +9075,15 @@ function teslaTrim(m) {
     } else {
       // Swept running lamps follow the hood on the sedans and sports cars.
       const rise = k === 'rd' ? .075 : k === '3' ? .036 : .045;
-      const a = [s*(hw-.54),fy-.018,front(fy)], b = [s*(hw-.16),fy+rise,front(fy+rise)-.045];
-      strip(dark,a,b,.075,.1);
-      lamps.strip(0xffffff,[a[0],a[1]+.051,a[2]-.045],[b[0],b[1]+.051,b[2]-.045],.02,.022);
-      for (const t of [.55,.76]) lamps.part(0xffffff,a[0]+(b[0]-a[0])*t,fy+rise*t-.028,a[2]+(b[2]-a[2])*t-.042,.055,.03,.025);
+      const len=k==='3' ? .36 : .42;
+      for (let j=0;j<16;j++) {
+        const t=(j+.5)/16, xx=s*(hw-.115-len*(1-t));
+        const y=fy-.024+rise*t*t, z=front(y)-.012;
+        const h=.025+.079*Math.sin(Math.PI*t)**.7;
+        part(dark,xx,y,z,len/16+.004,h,.067);
+        lamps.part(0xffffff,xx,y+h*.33,z-.035,len/16+.004,.016,.019);
+        if (j===7 || j===10) lamps.part(0xffffff,xx,y-.014,z-.036,.043,.022,.018);
+      }
     }
     if (!bar) {
       const z = Math.max(rear(ry),rear(ry-.09)), xx = s*(hw-.17);
@@ -9098,7 +9113,8 @@ function teslaTrim(m) {
       // Trace the same curve as the roof, including the sharp Cybertruck peak.
       const path = new THREE.Path(); outlinePath(path,m.glass);
       const points = path.getPoints(5);
-      const edge = p => [s*(hw-.124-teslaInset(m,p.y)),p.y+.005,p.x];
+      const edge = p => truck ? [s*(hw-.124-teslaInset(m,p.y)),p.y+.005,p.x]
+        : teslaContour(m,s*(hw-.124),p.y+.005,p.x,true);
       for (let i=1;i<points.length;i++) strip(dark,edge(points[i-1]),edge(points[i]),.053,.065);
       const first = points[0], last = points[points.length-1];
       strip(dark,edge(first),edge(last),.045,.046);
@@ -9168,31 +9184,101 @@ function teslaTrim(m) {
 function teslaInset(m,y) {
   return Math.max(0,y-m.glass[0][1])*(m.rv ? .04 : m.key==='ct' ? .15 : .285);
 }
+// Bend cross sections across the car. Keep the axles and the interior floor
+// fixed so the rendered tyre openings still match the driving simulation.
+function teslaContour(m,x,y,z,glass=false) {
+  const u=Math.min(1,Math.abs(x)/(m.W/2)), u2=u*u, u4=u2*u2;
+  const sport=m.key==='rd'||m.key==='rd26';
+  const end=Math.max(0,Math.min(1,(Math.abs(z)-m.L/2+.84)/.84));
+  const bend=end*end*(3-2*end);
+  const t=Math.max(0,Math.min(1,(y-m.yb)/.42));
+  const axle=Math.min(...m.axles.map(a=>Math.abs(z-a)));
+  const flare=Math.exp(-axle*axle/.24);
+  if (glass) {
+    const roof=Math.max(0,Math.min(1,(y-m.glass[0][1])/(m.Ht-m.glass[0][1])));
+    return [x*(1-teslaInset(m,y)/(m.W/2-.13)),y-(.07*u2+.15*u4)*roof,z+.08*u2*(z<0 ? -1 : 1)*Math.min(1,Math.abs(z))*roof];
+  }
+  const corner=(z<0 ? .37 : .26)*(m.big ? .55 : 1);
+  const shoulder=(sport ? .12 : .07)*flare*u4;
+  return [x*(1-.055*bend+.018*flare*u2),
+    y+t*(shoulder-.041*u2-.038*u4*u4),
+    z-Math.sign(z)*corner*bend*(.44*u2+.56*u4*u4)];
+}
+
+// Extrusion duplicates vertices along each strip. Share normals across the
+// strips so highlights flow across the curves without faceted bands.
+function smoothTeslaShell(geo,m,glass) {
+  const p=geo.attributes.position, vertices=[], indices=[], lookup=new Map();
+  for (let i=0;i<p.count;i++) {
+    const v=teslaContour(m,p.getX(i),p.getY(i),p.getZ(i),glass);
+    const key=v.map(n=>Math.round(n*10000)).join(',');
+    if (!lookup.has(key)) { lookup.set(key,vertices.length/3); vertices.push(...v); }
+    indices.push(lookup.get(key));
+  }
+  const shell=new THREE.BufferGeometry();
+  shell.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  shell.setIndex(indices);
+  shell.computeVertexNormals();
+  geo.dispose();
+  return shell;
+}
+
+// A rounded tyre shoulder and recessed sidewall around the alloy rim.
+function teslaTyre(m) {
+  const w=m.big ? .18 : .135;
+  const profile=[[.62,-1],[.84,-1],[.94,-.94],[.985,-.79],[1,-.55],[1,.55],[.985,.79],[.94,.94],[.84,1],[.62,1],[.62,-1]];
+  return new THREE.LatheGeometry(profile.map(([r,x])=>new THREE.Vector2(r*m.r,x*w)),48).rotateZ(Math.PI/2);
+}
+
+// A shared sky / horizon reflection for curved glass and clear coat.
+let carSky;
+function carFinish() {
+  if (!carSky) {
+    const faces=Array.from({length:6},(_,i)=>{
+      const cv=document.createElement('canvas'); cv.width=cv.height=128;
+      const ctx=cv.getContext('2d'), gradient=ctx.createLinearGradient(0,0,0,128);
+      for (const [t,c] of [[0,'#55739c'],[.32,'#aacbeb'],[.45,'#f7fbff'],[.49,'#e5efff'],[.51,'#293947'],[.6,'#171f2b'],[1,'#43464b']]) gradient.addColorStop(t,c);
+      ctx.fillStyle=i===2 ? '#55739c' : i===3 ? '#43464b' : gradient;
+      ctx.fillRect(0,0,128,128);
+      return cv;
+    });
+    carSky=new THREE.CubeTexture(faces); carSky.needsUpdate=true;
+  }
+  return {envMap:carSky,combine:THREE.MixOperation};
+}
+function teslaPaint(color) {
+  return cMat('clearCoat'+color,()=>new THREE.MeshPhongMaterial({
+    ...carFinish(),color:CAR_COLORS[color][1],reflectivity:color===14 ? .46 : .21,
+    shininess:105,specular:0x858585
+  }));
+}
 function carGeometry(m) {
   if (carGeos[m.key]) return carGeos[m.key];
   const W = m.W - .16, SIDE = .13;
-  const ext = (sh, depth, bevel) => new THREE.ExtrudeGeometry(sh, {depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: .05, bevelSegments: 3, curveSegments: 12});
+  const curved=m.tesla && m.key!=='ct';
+  const ext = (sh, depth, bevel) => new THREE.ExtrudeGeometry(sh, {
+    depth, steps:curved ? Math.ceil(depth/.095) : 1, bevelEnabled:true,
+    bevelThickness:bevel, bevelSize:.05, bevelSegments:curved ? 5 : 3, curveSegments:12
+  });
   const sideL = ext(bodyShape(m, false), SIDE, .08), sideR = ext(bodyShape(m, false), SIDE, .08), core = ext(bodyShape(m, true), W - 2 * SIDE, .02);
   sideL.translate(0, 0, -W / 2); sideR.translate(0, 0, W / 2 - SIDE); core.translate(0, 0, -W / 2 + SIDE);
   const parts = [sideL, sideR, core];
   let glass = null;
   if (m.glass) { const gs = new THREE.Shape(); outlinePath(gs, m.glass); gs.lineTo(m.glass[0][0], m.glass[0][1]); glass = ext(gs, W - .3, .1); glass.translate(0, 0, -(W - .3) / 2); }
-  for (const geo of [...parts, glass]) if (geo) { geo.rotateY(-Math.PI / 2);
-    if (m.tesla) {
-      const p = geo.attributes.position;
-      for (let i=0; i<p.count; i++) {
-        const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
-        if (geo === glass) p.setX(i,x*(1-teslaInset(m,y)/(m.W/2-.13)));
-        else if (!m.big && m.key !== 'ct') {
-          const end = Math.max(0,Math.abs(z)-m.L/2+.72);
-          p.setX(i,x*(1-.19*end*end));
-          p.setY(i,y-.04*Math.pow(x/(m.W/2),4));
-        }
-      }
-    }
-    geo.computeVertexNormals();
+  for (let i=0;i<parts.length;i++) {
+    parts[i].rotateY(-Math.PI/2);
+    if (curved) parts[i]=smoothTeslaShell(parts[i],m,false);
   }
-  return carGeos[m.key] = {body: parts, glass, fittings: m.tesla ? teslaTrim(m) : null, tire: new THREE.CylinderGeometry(m.r, m.r, m.big ? .36 : .27, 28).rotateZ(Math.PI / 2), rim: new THREE.CylinderGeometry(m.r * .68, m.r * .68, m.big ? .38 : .29, 24).rotateZ(Math.PI / 2),
+  if (glass) {
+    glass.rotateY(-Math.PI/2);
+    if (curved) glass=smoothTeslaShell(glass,m,true);
+    else if (m.key==='ct') {
+      const p=glass.attributes.position;
+      for (let i=0;i<p.count;i++) p.setX(i,p.getX(i)*(1-teslaInset(m,p.getY(i))/(m.W/2-.13)));
+      glass.computeVertexNormals();
+    }
+  }
+  return carGeos[m.key] = {body: parts, glass, mirror:m.tesla ? new THREE.SphereGeometry(1,20,12) : null, fittings: m.tesla ? teslaTrim(m) : null, tire: m.tesla ? teslaTyre(m) : new THREE.CylinderGeometry(m.r, m.r, m.big ? .36 : .27, 28).rotateZ(Math.PI / 2), rim: new THREE.CylinderGeometry(m.r * .68, m.r * .68, m.big ? .38 : .29, 24).rotateZ(Math.PI / 2),
     hub: new THREE.CylinderGeometry(.06, .06, m.big ? .4 : .31, 10).rotateZ(Math.PI / 2), wheelRing: new THREE.TorusGeometry(.17, .028, 8, 20)};
 }
 // where the outline's front (or back) is at height y
@@ -9219,7 +9305,7 @@ const paintMat = color => cMat('p' + color, () => new THREE.MeshPhongMaterial({c
 function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
   const m = modelOf(mi), G = carGeometry(m), g = new THREE.Group(), body = new THREE.Group();
   color = Math.max(0, Math.min(CAR_COLORS.length - 1, color | 0));
-  const paint = paintMat(color);
+  const paint = m.tesla ? teslaPaint(color) : paintMat(color);
   const glassM = cMat('glass', () => new THREE.MeshPhongMaterial({color: 0x0c1016, shininess: 140, specular: 0xaab4c0, transparent: true, opacity: .9}));
   const black = cMat('black', () => new THREE.MeshPhongMaterial({color: 0x15161a, shininess: 30, specular: 0x222222}));
   const tireM = cMat('tire', () => new THREE.MeshLambertMaterial({color: 0x19191b}));
@@ -9235,7 +9321,7 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
   const hw = m.W / 2;
   for (const part of G.body) mesh(part, paint);
   if (G.glass) mesh(G.glass, m.tesla ? cMat('teslaGlass', () => new THREE.MeshPhongMaterial({
-    color:0x172c40, shininess:100, specular:0xabc6de, transparent:true, opacity:.74
+    ...carFinish(), reflectivity:.38, color:0x0b1624, shininess:110, specular:0xabc6de, transparent:true, opacity:.88
   })) : glassM);
   const trimM = m.tesla && cMat('teslaTrim', () => new THREE.MeshPhongMaterial({vertexColors:true, shininess:65}));
   if (m.cabin) box(m.rv ? silver : seatM, m.W - .3, .02, m.cabin[1] - m.cabin[0] - .1, 0, m.floor + .01, (m.cabin[0] + m.cabin[1]) / 2);
@@ -9251,7 +9337,10 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
     box(lampM, m.W - .4, .025, .03, 0, m.fy, fz); for (const s of [-1, 1]) box(lampM, .34, .05, .04, s * (hw - .34), m.fy - .05, fz + .01);
     box(tailM, m.W - .35, .035, .03, 0, m.ry, rz); for (const s of [-1, 1]) box(tailM, .34, .07, .04, s * (hw - .32), m.ry - .06, rz - .01);
   }
-  box(black, m.W - .65, .13, .05, 0, m.yb + .14, noseAt(m, m.yb + .14) - .02); box(black, m.W - .35, .18, .08, 0, m.yb + .1, noseAt(m, m.yb + .1, true) + .02); // intake, diffuser
+  if (!m.tesla || m.rv) {
+    box(black, m.W - .65, .13, .05, 0, m.yb + .14, noseAt(m, m.yb + .14) - .02);
+    box(black, m.W - .35, .18, .08, 0, m.yb + .1, noseAt(m, m.yb + .1, true) + .02);
+  }
   const gz = y => noseAt(m, y) - .03;
   if (m.grille === 'kidney') { const gh = m.bigGrille ? .26 : .15, gy = m.fy - .07 - gh / 2; for (const s of [-1, 1]) { box(silver, .27, gh + .04, .02, s * .15, gy, gz(gy) + .005); box(black, .23, gh, .025, s * .15, gy, gz(gy)); } }
   if (m.grille === 'mb' || m.grille === 'amg' || m.grille === 'g') { const gw = m.grille === 'g' ? .9 : .78, gh = m.grille === 'amg' ? .16 : .22, gy = m.fy - .06 - gh / 2; box(black, gw, gh, .025, 0, gy, gz(gy));
@@ -9300,8 +9389,12 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
   }
   const cz = m.cabin ? m.cabin[0] : m.axles[0] + .9, beltY = m.cabin ? noseAtTop(m, cz) : m.floor + .5;
   const mirrors = [], mirror = (x, y, z, width, height, yaw = 0) => {
-    box(black, width + .04, height + .04, .1, x, y, z).rotation.y = yaw;
+    if (m.tesla && x) {
+      const shell=mesh(G.mirror,paint,x,y,z-.03);
+      shell.scale.set(width*.63,height*.7,.079); shell.rotation.y=yaw;
+    } else box(black, width + .04, height + .04, .1, x, y, z).rotation.y = yaw;
     const pane = mesh(mirrorGlass, mirrorIdle, x + Math.sin(yaw) * .052, y, z + Math.cos(yaw) * .052);
+    if (m.tesla && x) pane.geometry=teslaMirror;
     pane.scale.set(width, height, 1); pane.rotation.y = yaw;
     mirrors.push(pane);
   };
@@ -9311,10 +9404,10 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
     mirror(x, y, z, .30, .15, -side * .22);
   }
   // The rear-view mirror sits above the dashboard, within reach from the driver's seat.
-  const rearY = m.tesla && !m.big ? Math.min(m.Ht-.19,m.floor+.77) : (m.eye || m.floor + .61) + .22;
-  const rearZ = m.tesla && !m.big ? (m.key === 'rd' ? -.22 : m.seats[0][1]-.36) : m.seats[0][1] - .85;
-  box(black, .055, .11, .07, 0, rearY + .11, rearZ);
-  mirror(0, rearY, rearZ, .46, .16, -.12);
+  const rearY = m.tesla ? Math.min(m.Ht-.206,(m.eye || m.floor+.61)+.105) : (m.eye || m.floor + .61) + .22;
+  const rearZ = m.tesla ? (m.key === 'rd' ? -.22 : m.seats[0][1]-.14) : m.seats[0][1] - .85;
+  box(black, .055, m.tesla ? .067 : .11, .07, 0, rearY + (m.tesla ? .063 : .11), rearZ);
+  mirror(0, rearY, rearZ, m.tesla ? .27 : .46, m.tesla ? .085 : .16, -.12);
   // doors: a panel on each side that swings open (Model X back doors lift up like wings, Cybercab's open upwards)
   const doors = [];
   const [dy0, dy1] = m.doorY || [m.yb + .1, Math.min(beltY - .04, m.floor + .38)];
@@ -9341,17 +9434,17 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
     doors.push({pivot, panel, side: s, kind, z0, z1, t: 0, want: 0, pulse: 0});
   }
   // inside: dashboard, centre screen, steering wheel (not in a Cybercab) and the seats
-  let tablet = null;
+  let tablet = null, steeringWheel = null;
   if (m.cabin || m.key === 'semi') {
     const dz = (m.cabin ? m.cabin[0] : -2.9) + .14, d0 = m.seats[0];
-    box(black, m.W - .35, .16, .38, 0, m.floor + .24, dz);
+    box(black, m.W - .35, .15, .26, 0, m.floor + .215, dz-.06);
     tablet = box(screenM, .42, .25, .02, 0, m.floor + .43, dz + .15);
     tablet.rotation.x = -.25;
     if (m.tesla) {
-      const y = m.floor+.27, sx = d0[0], sz = d0[1]-.4;
+      const y = m.floor+.27, sx = d0[0];
       box(black,.44,.27,.021,m.key === 'semi' ? .47 : 0,m.floor+.43,dz+.137).rotation.x = -.25;
-      box(cMat('ashTrim',()=>new THREE.MeshLambertMaterial({color:0x997459})),m.W-.36,.046,.025,0,y,dz+.194);
-      box(silver,m.W-.36,.008,.024,0,y+.03,dz+.197);
+      box(cMat('ashTrim',()=>new THREE.MeshLambertMaterial({color:0x997459})),m.W-.36,.046,.025,0,y-.028,dz+.074);
+      box(silver,m.W-.36,.008,.024,0,y+.002,dz+.077);
       if (m.key === 'semi') {
         tablet.position.x = .47;
         box(screenM,.42,.25,.025,-.47,m.floor+.43,dz+.15).rotation.x = -.25;
@@ -9362,14 +9455,26 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
           cup.rotation.x=Math.PI/2; cup.scale.setScalar(.22);
         }
       }
-      if (!m.noWheel) {
-        box(black,.31,.04,.035,sx,y,sz);
-        box(seatM,.14,.089,.06,sx,y,sz+.01);
-        for (const s of [-1,1]) box(silver,.014,.021,.02,sx+s*.104,y,sz+.019);
-      }
       if (['s','x','rd'].includes(m.key)) box(screenM,.29,.105,.025,sx,y+.12,dz+.2);
     }
-    if (!m.noWheel) { const w = mesh(G.wheelRing, black, d0[0], m.floor + .27, d0[1] - .4); w.rotation.x = -.35; }
+    if (!m.noWheel) {
+      // The rim, spokes, horn and thumb switches share the tilted column axis.
+      steeringWheel = new THREE.Group();
+      // Leave room for the lower rim in cars with a short dashboard.
+      steeringWheel.position.set(d0[0],m.floor+.335,Math.max(d0[1]-.4,dz+.19));
+      steeringWheel.rotation.x = -.35;
+      body.add(steeringWheel);
+      mesh(G.wheelRing,black,0,0,0,steeringWheel);
+      box(black,.334,.04,.035,0,0,0,steeringWheel);
+      box(black,.04,.15,.03,0,-.086,0,steeringWheel);
+      box(seatM,.14,.089,.06,0,0,.01,steeringWheel);
+      box(silver,.021,.072,.008,0,-.112,.018,steeringWheel);
+      for (const side of [-1,1]) box(silver,.014,.021,.02,side*.104,0,.019,steeringWheel);
+      if (m.tesla) {
+        box(silver,.041,.005,.004,0,.013,.042,steeringWheel);
+        box(silver,.005,.027,.004,0,-.002,.042,steeringWheel);
+      }
+    }
     for (const [sx, sz] of (m.rv ? m.seats.slice(0, 2) : m.seats)) { box(seatM, .5, .12, .5, sx, m.floor + .1, sz); box(seatM, .5, .5, .1, sx, m.floor + .38, sz + .26); box(seatM, .26, .14, .08, sx, m.floor + .7, sz + .27); }
   }
   // wheels: tyre, rim with five spokes, centre cap; the front ones steer
@@ -9466,7 +9571,7 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
     box(black, .31, .07, .18, 0, 1.04, 6.62, coach);
   }
   // extras some models need
-  if (m.key === 'semi') { const ws = box(glassM, m.W - .5, 1.15, .05, 0, 2.45, -2.86); ws.rotation.x = .62; box(black, 1.3, .1, 1.3, 0, 1.26, 1.9); box(paint, .05, 1.2, 2.2, -hw + .02, 1.6, -2.1); box(paint, .05, 1.2, 2.2, hw - .02, 1.6, -2.1); }
+  if (m.key === 'semi') { const ws = box(glassM, m.W - .5, 1.23, .05, 0, 2.45, -2.96); ws.rotation.x = .66; box(black, 1.3, .1, 1.3, 0, 1.26, 1.9); box(paint, .05, 1.2, 2.2, -hw + .02, 1.6, -2.1); box(paint, .05, 1.2, 2.2, hw - .02, 1.6, -2.1); }
   if (m.truck) { box(paint, m.W - .16, .08, 1.45, 0, 1.99, -1.73); for (const s of [-1, 1]) box(paint, .06, .4, 3.45, s * (hw - .03), 1.18, .8); box(paint, m.W - .16, .4, .06, 0, 1.18, 2.52); box(paint, m.W - .16, .4, .06, 0, 1.18, -.92); }
   // headlights: a bright glow round each lamp, beams of light and a pool of light on the road (on while it's driven)
   const beams = new THREE.Group(); body.add(beams); beams.visible = false;
@@ -9478,18 +9583,22 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
   const signalMat = cMat('amberTurnSignal', () => new THREE.MeshBasicMaterial({color: 0xffae27}));
   const signalLamps = [-1, 1].map(side => {
     const x = side * (hw - .19), frontY = m.fy - (m.grille === 'g' ? .28 : .10), rearY = m.ry - .13;
+    const lampPosition = (y,back) => {
+      const z = noseAt(m,y,back)+(back ? .075 : -.075);
+      return m.tesla && m.key!=='ct' ? teslaContour(m,x,y,z) : [x,y,z];
+    };
     const lamps = [
-      box(signalMat, .31, .10, .065, x, frontY, noseAt(m, frontY) - .075),
+      box(signalMat, .31, .10, .065, ...lampPosition(frontY,false)),
       box(signalMat, .065, .10, .31, side * (hw + .045), beltY + .01, cz + .05),
       m.rv ? box(signalMat, .31, .10, .065, x, 1.35, 6.57, rig[1].children[0])
-        : box(signalMat, .31, .10, .065, x, rearY, noseAt(m, rearY, true) + .075)
+        : box(signalMat, .31, .10, .065, ...lampPosition(rearY,true))
     ];
     if (m.rv) lamps.push(box(signalMat, .065, .10, .31, side * (hw + .035), 1.46, 5.95, rig[1].children[0]));
     return lamps;
   });
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(m.W + .2, m.L + .3), shadowM); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .02; g.add(shadow);
   g.add(body); g.rotation.order = 'YXZ'; scene.add(g);
-  const car = {g, body, tablet, mirrors, rig, signalLamps, signal: 0, signalUntil: 0, signalManual: 0, bends: rig ? [0, 0] : null, wheels, doors, tailM, beams, m, mi: m.i, x, y, z, yaw, color, id: id || 1 + Math.floor(Math.random() * 1e9), speed: 0, steer: 0, vy: 0, vis: y, tilt: 0, brake: false,
+  const car = {g, body, tablet, steeringWheel, mirrors, rig, signalLamps, signal: 0, signalUntil: 0, signalManual: 0, bends: rig ? [0, 0] : null, wheels, doors, tailM, beams, m, mi: m.i, x, y, z, yaw, color, id: id || 1 + Math.floor(Math.random() * 1e9), speed: 0, steer: 0, vy: 0, vis: y, tilt: 0, brake: false,
     painted: [...body.children.filter(o => o.material === paint), ...doors.map(d => d.panel), ...coachPaint]};
   if (!remote) cars.push(car);
   syncCar(car, 0);
@@ -9528,6 +9637,8 @@ function syncCar(c, dt) {
   c.g.position.set(c.x, c.vis, c.z); c.g.rotation.set(0, c.yaw, 0);
   c.body.rotation.set(c.tilt + (c.thrust > 0 ? -.12 : 0), 0, -c.steer * Math.min(1, Math.abs(c.speed) / 20) * .06);
   if (c.body.userData.flames) { c.thrust = Math.max(0, (c.thrust || 0) - dt); for (const f of c.body.userData.flames) { f.visible = c.thrust > 0; f.scale.z = .12 + Math.random() * .08; } }
+  // Right is positive at the tyres, clockwise when seen from the seat.
+  if (c.steeringWheel) c.steeringWheel.rotation.z = -c.steer * (c.m.key === 'ct' ? 4.8 : 14);
   for (const w of c.wheels) { w.spin.rotation.x -= c.speed / c.m.r * dt; if (w.front) w.steerG.rotation.y = -c.steer; }
   c.tailM.color.setHex(c.brake ? 0xff2a2a : c.lightsOn ? 0xd01a20 : 0x9a0f16);
   c.beams.visible = !!c.lightsOn && !c.lightsOff;
@@ -10162,7 +10273,7 @@ for (let k = 1; k <= 9; k++) PAINT_KEYS['Digit' + k] = SWAP_COLORS[k - 1];
 function paintCar(c, color, quietly) {
   if (!c || c.color === color) return;
   c.color = color;
-  const paint = paintMat(color);
+  const paint = c.m.tesla ? teslaPaint(color) : paintMat(color);
   for (const m of c.painted) m.material = paint;
   if (quietly) return;
   noise(.5, 'highpass', 4000, 1, .25); // pssshh
