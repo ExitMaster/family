@@ -7,6 +7,7 @@ build on it, fly over it. The world saves in the browser.
 > <https://unimai.net/blockwood/>
 
 The title screen and `/version` show the running release. The auto-merge workflow adds 0.5 each time it merges an update to `blockwood/` (for example, 40.0, 40.5, 41.0).
+All 11 Tesla vehicles have updated lights, rims, door panels and dashboard details. Look for the Cybertruck’s slatted bed cover, the Semi’s two screens and the Model X’s opening falcon-wing doors. The Motorhome and rocket-powered Roadster are game concepts.
 Version **40.0** makes the laser beam brighter and fires it with any click or tap.
 Version **39.5** adds the diamond laser gun.
 Version **19.0** adds the World Atlas, new landmarks and wildlife, hospitals, school, the REDRED player, and updated Creative blast effects.
