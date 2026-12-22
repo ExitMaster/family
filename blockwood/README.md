@@ -33,7 +33,8 @@ and city size. The existing detailed cities and airports are still part of the B
 
 - Try `/tp Gastown Steam Clock` in Vancouver and `/tp Pinecone Burke` for a chance to see black bears north of Coquitlam.
   Visit Victoria's waterfront with `/tp Victoria Inner Harbour`, and Ottawa's `/tp Parliament Hill`.
-- Use `/tp Big Cypress` for Florida’s forests. Florida panthers are about one in every 100 eligible forest wildlife spawns.
+- Use `/tp Big Cypress` for Florida’s forests, where hopping Crocs shoes roam among the deer. Florida panthers are
+  about one in every 100 eligible forest wildlife spawns. Use `/summon crocs` to call a shoe nearby.
   Western Texas is dry, with sandy terrain and cacti. You can visit `/tp NASA` in Houston.
 - Visit `/tp White House` in Washington, D.C., `/tp SpaceX Hawthorne` in California, and `/tp Starbase` in Texas.
 - Find more landmarks with `/tp Pyramids of Giza`, `/tp Taj Mahal`, `/tp Colosseum`, `/tp Parthenon`,
@@ -452,7 +453,11 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   a live **Reality View** of the road ahead. Press **C** (touch: **View**) to cycle through chase, driver's seat,
   hood-free front camera, and side camera. The corner display keeps showing Reality View in all four. Type `/fsd`
   to toggle Autopilot.
-  Road traffic uses the same block collisions, gravity, and water drag as player cars. Cars can enter Nether and End
+  Road traffic uses the same block collisions, gravity, and water drag as player cars. AI cars keep a larger gap
+  at speed, yield when cross traffic is in the intersection, and check for faster cars before changing lanes.
+  Tesla Autopilot uses those lane checks too, slows for obstacles, and waits for the road to clear. The motorhome
+  checks each section during level turns. Moving cars can kill creatures and NPCs they strike.
+  Cars can enter Nether and End
   portals. In solo play, traffic cars that drive into a portal park near the other side when you visit it. Mob
   attacks cannot hurt you while you are inside a car.
   The **Tesla Motorhome** is 13.992 blocks long (2.12 Tesla Semis), 2.4 blocks wide, and still bends at both joints.

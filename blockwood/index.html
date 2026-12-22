@@ -2869,7 +2869,7 @@ function wildlifeArea(x, z) {
 }
 function wildAnimal(area, random) {
   if (area === 'bc') return random < .38 ? 'blackbear' : 'deer';
-  if (area === 'florida') return random < .01 ? 'floridapanther' : 'deer';
+  if (area === 'florida') return random < .01 ? 'floridapanther' : random < .22 ? 'crocshoe' : 'deer';
   if (area === 'africa') return 'wildhare';
   return SAFARI_ANIMALS[Math.floor(random * SAFARI_ANIMALS.length)];
 }
@@ -6989,7 +6989,7 @@ function watcherThink(m, K, dt) {
 }
 CMDS.summon = a => { // /summon zombie, /summon 100 zombie, /summon zombie 100, /summon 1000 every monster
   const num = ((a || '').match(/\d+/) || [])[0];
-  const q = (a || '').toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '');
+  const q = (a || '').toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '').replace(/^(croc|crocsshoe)$/, 'crocshoe');
   if (/^(dome|eridiandome|glassdome)$/.test(q)) return summonEridianDome();
   if (q === 'eridian') return summonEridian();
   if (/^(moon|lunar|mars)?rover$/.test(q)) return summonRover(q);
@@ -7601,6 +7601,18 @@ def2('floridapanther', {name: 'Florida panther', speed: 1.55, hp: 22, neutral: t
     part(g, 0x554137, .11, .12, .19, 0, a.by + .07, a.back + .63);
   })
 });
+def2('crocshoe', {name: 'Crocs shoe', col: 0x94c52e, hw: .36, h: .48, speed: 1.35, hp: 8, hop: true, build(g) {
+  part(g, 0x537624, .65, .11, 1.12, 0, .055, 0);
+  part(g, 0x9bd23a, .63, .30, .63, 0, .25, -.23);
+  part(g, 0x739e2c, .52, .06, .43, 0, .14, .31);
+  part(g, 0x91c735, .64, .10, .09, 0, .36, .44);
+  for (const side of [-1, 1]) {
+    part(g, 0x91c735, .085, .22, .09, side * .28, .25, .44);
+    part(g, 0x42552b, .032, .08, .08, side * .33, .27, .39);
+  }
+  for (const z of [-.39, -.20, -.04]) for (const x of [-.17, 0, .17]) part(g, 0x475d21, .075, .012, .08, x, .405, z);
+  return [];
+}, say(at) { noise(.08, 'bandpass', 580, 3, .16, at); }});
 MORE.wildhare = {...KINDS.rabbit, name: 'African hare'};
 Object.assign(KINDS, MORE);
 // any animal that isn't a monster or a fighter can be a pet; spawn lists by place
@@ -9557,6 +9569,7 @@ function driveCar(dt) {
   if (autoPark && (Math.abs(thr) > .2 || Math.abs(turn) > .2)) { autoPark = null; toast('You took over'); }
   if (autoPark) {
     autoParkStep(c, dt); carFall(c, dt); carBattery(c, dt);
+    bumpCarMobs(c, x0, z0, dt, true);
     P.x = c.x; P.z = c.z; P.y = c.y + .35; P.vx = P.vy = P.vz = 0; st.fallY = null;
     { let d = c.yaw - P.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); P.yaw += d * Math.min(1, 2.5 * dt); }
     if (carHum) { const t = S.ctx.currentTime; carHum.o.frequency.setTargetAtTime(70 + c.speed * 26, t, .05); carHum.o2.frequency.setTargetAtTime(140 + c.speed * 52, t, .05); carHum.g.gain.setTargetAtTime(.02, t, .08); }
@@ -9599,7 +9612,7 @@ function driveCar(dt) {
   }
   checkHighwayToll(c, x0, z0);
   carFall(c, dt);
-  bumpCarMobs(c, true);
+  bumpCarMobs(c, x0, z0, dt, true);
   if (carHum) {
     const s = Math.abs(c.speed), t = S.ctx.currentTime;
     carHum.o.frequency.setTargetAtTime(70 + s * 26, t, .05); carHum.o2.frequency.setTargetAtTime(140 + s * 52, t, .05);
@@ -9611,23 +9624,31 @@ function driveCar(dt) {
   syncCar(c, dt);
 }
 // Integrate steering, water drag and block collisions for player and traffic cars.
-function bumpCarMobs(c, byPlayer = false) {
-  // bump into mobs: they get knocked aside (and hurt if you're going fast)
-  if (Math.abs(c.speed) > 3) for (const m of mobs.slice()) {
-    const dx = m.x - c.x, dz = m.z - c.z, lx = dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw), lz = dx * Math.sin(c.yaw) + dz * Math.cos(c.yaw);
-    if (Math.abs(lx) > 1.2 || Math.abs(lz) > 2.7 || Math.abs(m.y - c.y) > 1.6 || (m.carT || 0) > performance.now()) continue;
-    m.carT = performance.now() + 600;
-    const fx = -Math.sin(c.yaw) * Math.sign(c.speed), fz = -Math.cos(c.yaw) * Math.sign(c.speed);
-    m.vx = (fx + Math.sign(lx) * .6) * Math.abs(c.speed) * .5; m.vz = fz * Math.abs(c.speed) * .5; m.vy = 6;
-    if (Math.abs(c.speed) > 9) hurtMob(m, Math.round(Math.abs(c.speed) / 5), byPlayer);
-    c.speed *= .85;
+function bumpCarMobs(c, oldX, oldZ, dt, byPlayer = false) {
+  const dx = c.x - oldX, dz = c.z - oldZ;
+  if (dx * dx + dz * dz < Math.max(.000001, dt * dt)) return;
+  const model = c.rig ? RV_SECTION : c.m;
+  const bodies = c.rig ? rvSections(c.x, c.z, c.yaw, c.bends) : [[c.x, c.z, c.yaw]];
+  const hits = (actor, halfWidth, height) => actor.y < c.y + (c.m.Ht || 1.4) && actor.y + height > c.y && bodies.some(([x, z, yaw]) => {
+    const co = Math.cos(yaw), si = Math.sin(yaw), ax = actor.x - x, az = actor.z - z;
+    const start = [ax * co - az * si, ax * si + az * co], sweep = [dx * co - dz * si, dx * si + dz * co];
+    const bounds = [model.W / 2 + halfWidth, model.L / 2 + halfWidth];
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 2; i++) {
+      if (Math.abs(sweep[i]) < 1e-6) { if (Math.abs(start[i]) > bounds[i]) return false; continue; }
+      const a = (-bounds[i] - start[i]) / sweep[i], b = (bounds[i] - start[i]) / sweep[i];
+      lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b));
+    }
+    return lo <= hi;
+  });
+  let hit = false;
+  for (const m of mobs.slice()) if (!m.ridden && hits(m, KINDS[m.kind].hw, KINDS[m.kind].h)) {
+    hurtMob(m, m.hp + 1, byPlayer); hit = true;
   }
-  if (Math.abs(c.speed) > 9) for (const p of peds) {
-    const pos = p.g.position, dx = pos.x - c.x, dz = pos.z - c.z;
-    const co = Math.cos(c.yaw), si = Math.sin(c.yaw);
-    if (Math.abs(pos.y - c.y) < 1.3 && Math.abs(dx * co - dz * si) < c.m.W / 2 + .25 &&
-        Math.abs(dx * si + dz * co) < c.m.L / 2 + .25) hurtPed(p, Math.round(Math.abs(c.speed) / 4));
+  for (const p of peds) if (!p.remote && !p.death && hits(p.g.position, .28, 1.8)) {
+    hurtPed(p, Infinity); hit = true;
   }
+  if (hit) c.speed *= .85;
 }
 const RV_SECTION = {L: RV_LENGTH, W: 2.4};
 function rvSections(x, z, yaw, bends) {
@@ -11783,18 +11804,32 @@ function spawnHwyTraffic() {
 }
 // is o in lane `off` (or moving into it)?
 const inLane = (o, off) => Math.abs((o.offV ?? o.off) - off) < 1.6 || o.off === off;
+function highwayLaneBusy(c, axis, line, dir, off) {
+  const alongX = axis === 'x', along = alongX ? c.x : c.z;
+  const blockedBy = (other, speed) => {
+    const gap = ((alongX ? other.x : other.z) - along) * dir;
+    const length = (c.m.L + other.m.L) / 2;
+    const faster = gap >= 0 ? c.speed : speed, slower = gap >= 0 ? speed : c.speed;
+    return Math.abs(gap) < length + Math.max(8, faster * .55, (faster - slower) * 1.5);
+  };
+  return traffic.some(o => o.c !== c && o.c.g.visible && o.hwy && o.axis === axis && o.line === line && o.dir === dir &&
+      inLane(o, off) && Math.abs(c.y - o.c.y) < 2 && blockedBy(o.c, o.v)) ||
+    [...cars, ...friendCarList()].some(o => o !== c && o.g.visible && Math.abs(c.y - o.y) < 2 &&
+      Math.abs((alongX ? o.z : o.x) - line - off) < (o.m.W + c.m.W) / 2 &&
+      blockedBy(o, (alongX ? -Math.sin(o.yaw) : -Math.cos(o.yaw)) * dir * o.speed));
+}
 // a highway car stuck behind a slower one moves over to a free lane next to it
 function hwyLaneChange(t, dt) {
   if ((t.lcT -= dt) > 0 || t.offV !== t.off) return;
   t.lcT = .6;
   let ahead = null;
-  for (const o of traffic) if (o !== t && o.hwy && o.axis === t.axis && o.line === t.line && o.dir === t.dir && inLane(o, t.off) && (o.a - t.a) * t.dir > 0 && (o.a - t.a) * t.dir < 26 && (!ahead || (o.a - ahead.a) * t.dir < 0)) ahead = o;
+  for (const o of traffic) if (o !== t && o.c.g.visible && o.hwy && o.axis === t.axis && o.line === t.line && o.dir === t.dir && inLane(o, t.off) && (o.a - t.a) * t.dir > 0 && (o.a - t.a) * t.dir < Math.max(26, t.v * 1.25) && (!ahead || (o.a - ahead.a) * t.dir < 0)) ahead = o;
   if (!ahead || ahead.v > t.cruise - 1.5) return;
   const lanes = HW_LANES[t.axis][t.dir > 0 ? 0 : 1], k = lanes.indexOf(t.off);
   for (const n of [k - 1, k + 1]) { // pass on the median side first, like in Korea
     if (n < 0 || n > 2) continue;
     const off = lanes[n];
-    if (traffic.some(o => o !== t && o.hwy && o.axis === t.axis && o.line === t.line && o.dir === t.dir && inLane(o, off) && (o.a - t.a) * t.dir > -12 && (o.a - t.a) * t.dir < 22)) continue;
+    if (highwayLaneBusy(t.c, t.axis, t.line, t.dir, off)) continue;
     const me = driving || {x: P.x, y: P.y, z: P.z}, mA = t.axis === 'x' ? me.x : me.z, mC = t.axis === 'x' ? me.z : me.x;
     if (Math.abs(me.y - t.c.y) < 3 && Math.abs(mC - (t.line + off)) < 2 && (mA - t.a) * t.dir > -12 && (mA - t.a) * t.dir < 22) continue; // you're there
     signalTurn(t.c, Math.sign(off - t.off) * t.dir * (t.axis === 'x' ? 1 : -1), true);
@@ -11811,28 +11846,45 @@ function removeTraffic(t) {
   scene.remove(t.c.g); traffic.splice(traffic.indexOf(t), 1);
 }
 // how far t can go before it must stop (Infinity if nothing's in the way)
-function trafficRoom(t) {
+function roomSpeed(room, braking = 7) {
+  const gap = Math.max(0, room);
+  return Math.min(gap * 1.6, Math.sqrt(2 * braking * gap));
+}
+function trafficRoom(t, dt = 0) {
   let room = Infinity;
-  // the next crossing's stop line, if its light isn't green for us
-  const L = t.dir > 0 ? ROAD_O + ROAD_G * Math.ceil((t.a + 5.3 - ROAD_O) / ROAD_G) : ROAD_O + ROAD_G * Math.floor((t.a - 6.3 - ROAD_O) / ROAD_G);
-  const stopAt = t.dir > 0 ? L - 5.8 : L + 6.8, toStop = (stopAt - t.a) * t.dir, light = tlState(t.axis);
-  if (!t.hwy && !t.suspect && toStop > -.5 && toStop < 30 && (light === 'r' || (light === 'y' && toStop > 3))) room = Math.max(0, toStop);
-  // cars in front in the same lane (yours and friends')
-  for (const o of traffic) if (o !== t && Math.abs(o.c.y - t.c.y) < 2 &&
+  const v = Math.max(0, t.v ?? t.c.speed), sight = Math.max(42, v * 1.6 + 8);
+  const others = t.C ? fTraffic : traffic;
+  if (!t.hwy && !t.suspect && !t.unsignalled) {
+    const nose = Math.max(0, (t.c.m.L - 4.5) / 2);
+    const origin = t.C ? (t.axis === 'x' ? t.C.x : t.C.z) + 2.5 : ROAD_O + .5, spacing = t.C ? 48 : ROAD_G;
+    const buffer = (t.C ? 5 : 6.3) + nose;
+    const approaching = (t.a + t.dir * (buffer - .35) - origin) / spacing;
+    const junction = origin + spacing * (t.dir > 0 ? Math.ceil(approaching) : Math.floor(approaching));
+    const toStop = (junction - t.a) * t.dir - buffer, light = t.C ? 'g' : tlState(t.axis);
+    const crossTraffic = toStop >= -.35 && toStop <= 10 && others.some(o => o !== t && o.c !== t.c && o.c.g.visible && !o.hwy &&
+      o.axis !== t.axis && Math.abs(o.line - junction) < 3 && Math.abs(o.a - t.line) < 4 && Math.abs(o.c.y - t.c.y) < 2);
+    if (toStop >= -.35 && toStop < sight && (light === 'r' || light === 'y' && toStop > v ** 2 / 24 + .5 || crossTraffic)) room = Math.max(0, toStop);
+  }
+  const actualOff = (t.axis === 'x' ? t.c.z : t.c.x) - t.line;
+  for (const o of others) if (o !== t && o.c !== t.c && o.c.g.visible && Math.abs(o.c.y - t.c.y) < 2 &&
     (!o.parking || Math.abs((t.axis === 'x' ? o.c.z : o.c.x) - t.line) <= ROAD_W) &&
-    o.axis === t.axis && o.line === t.line && o.dir === t.dir && (!t.hwy || inLane(o, t.off))) {
+    o.axis === t.axis && o.line === t.line && o.dir === t.dir && (!t.hwy || inLane(o, t.off) || Math.abs((o.offV ?? o.off) - actualOff) < 1.75)) {
     const gap = (o.a - t.a) * t.dir;
-    if (gap > 0 && gap < 30) room = Math.min(room, Math.max(0, gap - (t.c.m.L + o.c.m.L) / 2 - 1.5));
+    if (gap > 0 && gap < sight) room = Math.min(room, Math.max(0, gap - (t.c.m.L + o.c.m.L) / 2 - 1.7 - Math.min(v, Math.max(0, o.v)) * .55));
   }
   // people in the lane ahead, on foot or in a car: you and your friends
-  const across = t.line + (t.hwy ? t.offV ?? t.off : LANE[t.axis][t.dir > 0 ? 0 : 1]), people = t.ignorePlayer ? [] : [driving ? {x: driving.x, y: driving.y, z: driving.z, car: true} : {x: P.x, y: P.y, z: P.z}];
-  for (const a of avatars.values()) if (a.g.visible && a.p && !(t.ignorePlayer && a.p.rc?.[0] === (t.c.borrow?.owner || mp.uid) && a.p.rc[1] === t.c.id)) people.push(a.car ? {x: a.car.x, y: a.car.y, z: a.car.z, car: true} : {x: a.x, y: a.y, z: a.z});
-  if (passenger && passenger.t === t) people.shift(); // you're inside this one
+  const across = t.line + (t.hwy ? actualOff : t.off ?? (t.C ? fLane(t.C, t.axis, t.dir) : LANE[t.axis][t.dir > 0 ? 0 : 1]));
+  const people = t.ignorePlayer || passenger?.t === t ? [] : [driving || P];
+  for (const a of avatars.values()) if (!a.car && a.g.visible && a.p && !(t.ignorePlayer && a.p.rc?.[0] === (t.c.borrow?.owner || mp.uid) && a.p.rc[1] === t.c.id)) people.push(a);
+  for (const other of [...cars, ...friendCarList()]) if (other !== t.c && other !== driving && other.g.visible && !(t.c.borrow && other.id === t.c.id && other.owner === t.c.borrow.owner)) people.push(other);
+  t.honkT = (t.honkT || 0) - dt;
   for (const who of people) {
     const yAcross = t.axis === 'x' ? who.z : who.x, yAlong = t.axis === 'x' ? who.x : who.z, gap = (yAlong - t.a) * t.dir;
-    if (Math.abs(yAcross - across) > (who.car ? 2.4 : 1.6) || gap <= 0 || gap > 16 || Math.abs(who.y - t.c.y) > 3) continue;
-    room = Math.min(room, Math.max(0, gap - t.c.m.L / 2 - (who.car ? 3.5 : 1.5)));
-    if (gap < 10 && (t.honkT -= .1) <= 0) { t.honkT = 3; tone(400, 400, .25, .09, 'square', [t.c.x, t.c.y + 1, t.c.z]); tone(505, 505, .25, .07, 'square', [t.c.x, t.c.y + 1, t.c.z]); }
+    const width = who.m ? (who.m.W + t.c.m.W) / 2 : t.c.m.W / 2 + .65;
+    const inPath = Math.abs(yAcross - across) <= width + .15 || t.hwy && Math.abs(yAcross - t.line - t.off) <= width + .15;
+    if (!inPath || gap <= 0 || gap > sight || Math.abs(who.y - t.c.y) > 2) continue;
+    room = Math.min(room, Math.max(0, gap - t.c.m.L / 2 - (who.m ? who.m.L / 2 + 1.7 : 1.5)));
+    if (dt && who === P && gap < 10 && t.honkT <= 0) { t.honkT = 3; tone(400, 400, .25, .09, 'square', [t.c.x, t.c.y + 1, t.c.z]); tone(505, 505, .25, .07, 'square', [t.c.x, t.c.y + 1, t.c.z]); }
   }
   return room;
 }
@@ -11854,7 +11906,8 @@ function planTrafficTurn(t) {
   t.turn = {axis, dir: out, line, a: t.line, x: x + (a ? toLane : fromLane), z: z + (a ? fromLane : toLane)};
 }
 function moveTrafficCar(t, dt, across, room) {
-  const c = t.c, x = c.x, z = c.z, yaw = c.yaw;
+  const c = t.c, {x, y, z, yaw} = c;
+  const previousSpeed = t.v;
   planTrafficTurn(t);
   const turn = t.turn, a = t.axis === 'x';
   let corner, turnSpeed = Infinity;
@@ -11863,18 +11916,17 @@ function moveTrafficCar(t, dt, across, room) {
     signalTurn(c, a ? t.dir * turn.dir : -t.dir * turn.dir, true);
     turnSpeed = Math.sqrt(4.3 ** 2 + 9 * Math.max(0, -corner.progress));
   }
-  const want = Math.min(t.cruise, c.m.roadSpeed, turnSpeed, Math.max(0, room) * 1.1);
-  c.speed = room < .05 ? 0 : Math.max(0, t.v + Math.max(-14 * dt, Math.min(4 * dt, want - t.v)));
+  const want = Math.min(t.cruise, c.m.roadSpeed, turnSpeed, roomSpeed(room));
+  c.speed = room < .05 ? 0 : THREE.MathUtils.clamp(t.v + THREE.MathUtils.clamp(want - t.v, -14 * dt, 4 * dt), 0, Math.max(0, room) / dt);
   const ahead = (t.axis === 'x' ? x : z) + t.dir * Math.max(8, c.speed * .6);
   if (corner) {
     const [ax, az] = corner.pose(3.5);
     steerAlongPath(c, x, z, ax, az, .78, dt);
   } else steerCarToward(c, a ? ahead : across, a ? across : ahead, dt);
-  moveCar(c, dt);
-  if (trafficHit(c) || cars.some(other => other !== c && carsOverlap(c, other))) {
-    c.x = x; c.z = z; c.yaw = yaw; c.speed = 0;
-  }
-  carFall(c, dt); bumpCarMobs(c);
+  const impact = moveCar(c, dt);
+  const obstructed = !!trafficHit(c) || cars.some(other => other !== c && carsOverlap(c, other));
+  if (obstructed) Object.assign(c, {x, y, z, yaw, speed: 0});
+  carFall(c, dt); bumpCarMobs(c, x, z, dt);
   t.v = Math.max(0, c.speed);
   if (corner?.done) {
     t.axis = turn.axis; t.line = turn.line; t.dir = turn.dir;
@@ -11882,7 +11934,7 @@ function moveTrafficCar(t, dt, across, room) {
     c.signal = c.signalUntil = 0;
   }
   t.a = t.axis === 'x' ? c.x : c.z;
-  c.brake = want < t.v - .5 || (t.v < .3 && room < 1);
+  c.brake = obstructed || impact > 0 || previousSpeed - t.v > .15 || want < previousSpeed - .35 || (t.v < .3 && room < 1);
   t.portal = vehiclePortalAt(c, x, z);
 }
 // In a room, one player near each group drives the traffic (the same one who runs the mobs) and shares it under
@@ -11961,6 +12013,7 @@ function refreshParkingTraffic(lead) {
 }
 function parkingTrafficDrive(t, points, reverse, dt) {
   const c = t.c, parking = t.parking;
+  const {x: oldX, z: oldZ} = c;
   let budget = (reverse ? 2.2 : 3.8) * dt, moved = 0;
   while (budget > .001 && parking.index < points.length) {
     const [px, pz] = points[parking.index], dx = px - c.x, dz = pz - c.z, d = Math.hypot(dx, dz);
@@ -11975,6 +12028,7 @@ function parkingTrafficDrive(t, points, reverse, dt) {
     if (step === d) parking.index++;
   }
   t.v = c.speed = moved / Math.max(dt, .001) * (reverse ? -1 : 1);
+  bumpCarMobs(c, oldX, oldZ, dt);
   c.brake = moved < .001;
   t.a = t.axis === 'x' ? c.x : c.z;
   return parking.index >= points.length;
@@ -12035,7 +12089,7 @@ function updateTraffic(dt) {
     } else if (t.parking) updateParkingCar(t, dt);
     else {
       if (t.hwy) hwyLaneChange(t, dt);
-      const room = t.bus ? Math.min(trafficRoom(t), busStopRoom(t, dt)) : trafficRoom(t);
+      const room = t.bus ? Math.min(trafficRoom(t, dt), busStopRoom(t, dt)) : trafficRoom(t, dt);
       const across = t.line + (t.hwy ? t.off : LANE[t.axis][t.dir > 0 ? 0 : 1]);
       moveTrafficCar(t, dt, across, room);
       if (t.hwy) {
@@ -12776,7 +12830,7 @@ function placePed(p) {
   p.g.position.set(x, p.y + Math.max(0, Math.sin(Math.min(1, p.hop) * Math.PI)) * .9, z); p.g.rotation.y = laneYaw(p.axis, p.dir);
 }
 function hurtPed(p, damage) {
-  if (p.remote || p.death || (p.hurtUntil || 0) > performance.now()) return;
+  if (p.remote || p.death || damage !== Infinity && (p.hurtUntil || 0) > performance.now()) return;
   p.hp = Math.max(0, p.hp - damage);
   p.hurtUntil = performance.now() + 450;
   if (p.hp === 0) { p.death = .001; p.sp = 0; pedPubT = 0; }
@@ -13288,14 +13342,11 @@ CMDS.fsd = () => {
 };
 // move one lane left (-1, towards the median) or right (+1) on the highway, if that lane is there and free
 function hwyApLane(c, side, asked) {
-  const ap = autopilot, lanes = HW_LANES[ap.axis][ap.dir > 0 ? 0 : 1], n = lanes.indexOf(ap.off) + side, along = ap.axis === 'x' ? c.x : c.z;
+  const ap = autopilot, lanes = HW_LANES[ap.axis][ap.dir > 0 ? 0 : 1], n = lanes.indexOf(ap.off) + side;
   const across = ap.axis === 'x' ? c.z : c.x;
   if (Math.abs(across - ap.line - ap.off) > .65) { if (asked) toast('Finish the current lane change first', 1200); return false; }
   if (n < 0 || n > 2) { if (asked) toast(side < 0 ? 'Already in the fast lane' : 'Already in the outside lane', 1200); return false; }
-  const busy = traffic.some(o => o.hwy && o.axis === ap.axis && o.line === ap.line && o.dir === ap.dir && inLane(o, lanes[n]) && (o.a - along) * ap.dir > -10 && (o.a - along) * ap.dir < 18)
-    || [...cars, ...friendCarList()].some(o => o !== c && o.g.visible && Math.abs(o.y - c.y) < 2
-      && Math.abs((ap.axis === 'x' ? o.z : o.x) - ap.line - lanes[n]) < (o.m.W + c.m.W) / 2
-      && Math.abs((ap.axis === 'x' ? o.x : o.z) - along) < (c.m.L + o.m.L) / 2 + 10);
+  const busy = highwayLaneBusy(c, ap.axis, ap.line, ap.dir, lanes[n]);
   if (busy) { if (asked) toast('Lane change cancelled: a car is in that lane', 1500); return false; }
   ap.off = lanes[n]; ap.lcT = 3; ap.idle = 0; ap.scanT = 0; c.signalManual = 0; signalTurn(c, side, true);
   if (asked) toast(side < 0 ? '← Changing lanes' : 'Changing lanes →', 1200);
@@ -13446,8 +13497,8 @@ function autopilotStep(c, dt) {
   const [ax, az] = pose(turn ? Math.min(4.2, look) : look);
   steerAlongPath(c, x, z, ax, az, turn ? .78 : .46, dt);
 
-  const room = ap.foreign || turn?.inside && !requestedTurn ? Infinity :
-    trafficRoom({axis: ap.axis, line: ap.line, dir: ap.dir, a: along, c, honkT: 99, hwy: ap.hwy, off: ap.off, ignorePlayer: true});
+  const room = trafficRoom({axis: ap.axis, line: ap.line, dir: ap.dir, a: along, c, C: ap.city,
+    hwy: ap.hwy, off: ap.off, ignorePlayer: true, unsignalled: ap.foreign && !ap.city});
   const goal = requestedTurn ? null : ap.legs?.[0];
   const end = goal?.end !== undefined ? Math.max(0, (goal.end - (ap.axis === 'x' ? c.x : c.z)) * ap.dir) * 1.15 : Infinity;
   if (ap.cornerExit !== undefined && ((ap.axis === 'x' ? c.x : c.z) - ap.cornerExit) * ap.dir >= 0) {
@@ -13455,9 +13506,9 @@ function autopilotStep(c, dt) {
     delete ap.rampExit;
   }
   const speed = turn?.speed ?? (ap.cornerExit !== undefined ? 5 : Infinity);
-  const desire = Math.min(ap.set, room * 1.15, speed, end);
+  const desire = Math.min(ap.set, roomSpeed(room), speed, end);
   const clearance = autopilotClearance(c, ap, pose, desire, dt);
-  const safe = Math.sqrt(Math.max(0, clearance - 1.3) * 16);
+  const safe = roomSpeed(clearance - (c.rig ? 1.7 : 1.25));
   regulateSpeed(c, Math.max(0, Math.min(desire, safe)), dt);
   if (clearance < .68 || room < .06) {
     c.speed = 0; c.brake = true;
@@ -13465,11 +13516,11 @@ function autopilotStep(c, dt) {
   ap.blocked = clearance < 2 && c.speed < .3;
   if (ap.blocked) {
     ap.blockTime = (ap.blockTime || 0) + dt;
-    if (ap.solid && ap.blockTime > 4) {
+    if (ap.solid && taxiRide && ap.blockTime > 4) {
       autopilot = null;
-      if (taxiRide) taxiRide.blocked = true;
+      taxiRide.blocked = true;
       toast('Autopilot stopped. The road ahead is blocked.', 3500);
-    }
+    } else if (ap.blockTime >= 2 && ap.blockTime - dt < 2) toast('Autopilot is waiting for the road to clear.', 2200);
   } else ap.blockTime = 0;
 }
 function autopilotClearance(c, ap, pose, want, dt, heightAtPose) {
@@ -13480,7 +13531,7 @@ function autopilotClearance(c, ap, pose, want, dt, heightAtPose) {
   const nearbyCars = [...cars, ...traffic.map(t => t.c), ...fTraffic.map(t => t.c), ...friendCarList()]
     .filter(other => other !== c && !(c.borrow && other.id === c.id && other.owner === c.borrow.owner)
       && other.g.visible && Math.abs(other.y - c.y) < (heightAtPose ? 10 : 2) && Math.hypot(other.x - c.x, other.z - c.z) < 58);
-  const horizon = Math.min(48, Math.max(6, Math.max(c.speed, Math.min(want, 18)) ** 2 / 16 + 4));
+  const horizon = Math.min(52, Math.max(7, Math.max(c.speed, Math.min(want, 20)) ** 2 / 14 + 4));
   const cab = c.rig ? RV_LENGTH : 0;
   const rate = -Math.tan(c.steer) / c.m.wb;
   // Sample the current motion first, then blend to the planned lane or curve.
@@ -13501,14 +13552,16 @@ function autopilotClearance(c, ap, pose, want, dt, heightAtPose) {
     const relax = c.rig ? Math.max(0, 1 - d / RV_LENGTH) : 0, turn = yaw - c.yaw;
     const b0 = c.rig ? THREE.MathUtils.clamp((c.bends[0] - turn) * relax, -.75, .75) : 0;
     const b1 = c.rig ? THREE.MathUtils.clamp((c.bends[0] + c.bends[1] - turn - b0) * relax, -.75, .75) : 0;
-    const hits = h => !c.rig ? carFront(x, bodyY + h, z, yaw, c.m, 1)
-      : t < .7 && !heightAtPose && !ap.rampExit ? rvHits(x, bodyY + h, z, yaw, [b0, b1])
-        : carFront(x - Math.sin(yaw) * cab, bodyY + h, z - Math.cos(yaw) * cab, yaw, RV_SECTION, 1);
+    const sections = c.rig ? rvSections(x, z, yaw, [b0, b1]) : null;
+    const hits = h => !sections ? carFront(x, bodyY + h, z, yaw, c.m, 1)
+      : heightAtPose || ap.rampExit ? carFront(sections[0][0], bodyY + h, sections[0][1], yaw, RV_SECTION, 1)
+        : sections.some(([sx, sz, heading]) => carHits(sx, bodyY + h, sz, heading, RV_SECTION));
     if (!floor || hits(1.25) || c.m.Ht > 2.25 && hits(2.25) || c.m.Ht > 3.25 && hits(3.25)) {
       ap.solid = true;
       return ap.clearance = d;
     }
-    if (nearbyCars.some(o => carsOverlap({x, z, y: bodyY, yaw, m: c.m}, o))) return ap.clearance = d;
+    if (nearbyCars.some(o => sections ? sections.some(([sx, sz, heading]) =>
+      carsOverlap({x: sx, z: sz, y: bodyY, yaw: heading, m: RV_SECTION}, o)) : carsOverlap({x, z, y: bodyY, yaw, m: c.m}, o))) return ap.clearance = d;
   }
   return ap.clearance = Infinity;
 }
@@ -14270,7 +14323,7 @@ function updateRoadSigns(dt) {
 // About one car in five in town is a Seoul city bus: blue (간선, three-digit routes) or green (지선, four-digit), its
 // route number on the front, sides and back. Each road has its own route. Buses stop at every bus stop for a few
 // seconds; right-click one to ride along like any car on the road.
-const randomTrafficModel = () => { let i; do i = Math.floor(Math.random() * MODELS.length); while (MODELS[i].city || MODELS[i].rv); return i; };
+const randomTrafficModel = () => { let i; do i = Math.floor(Math.random() * MODELS.length); while (MODELS[i].city || MODELS[i].rv || MODELS[i].roverSpeed); return i; };
 function busRoute(axis, line) {
   const h = hash2(line, axis === 'x' ? 3 : 4, 811), blue = hash2(line, axis === 'x' ? 5 : 6, 812) < .55;
   return blue ? {no: String(100 + Math.floor(h * 650)), color: 17, hex: '#1f6fd1'} : {no: String(1000 + Math.floor(h * 6800)), color: 18, hex: '#3d9a22'};
@@ -18549,19 +18602,14 @@ function updateForeignTraffic(dt) {
     for (const t of fTraffic.slice()) if (!C || t.C !== C || Math.hypot(t.c.x - P.x, t.c.z - P.z) > 140) { scene.remove(t.c.g); fTraffic.splice(fTraffic.indexOf(t), 1); }
     if (C) for (let k = 0; k < 12 && fTraffic.length < F_TRAFFIC_MAX; k++) spawnFTraffic(C);
   }
-  const me = driving || P;
   for (const t of fTraffic) {
-    let room = Infinity;
-    for (const o of fTraffic) if (o !== t && o.axis === t.axis && o.line === t.line && o.dir === t.dir) { const gap = (o.a - t.a) * t.dir; if (gap > 0 && gap < 30) room = Math.min(room, gap - (t.c.m.L + o.c.m.L) / 2 - 1.5); }
-    const across = t.line + fLane(t.C, t.axis, t.dir), yAc = t.axis === 'x' ? me.z : me.x, gap = ((t.axis === 'x' ? me.x : me.z) - t.a) * t.dir;
-    if (Math.abs(yAc - across) < (driving ? 2.4 : 1.6) && gap > 0 && gap < 16 && Math.abs(me.y - t.c.y) < 3) room = Math.min(room, gap - t.c.m.L / 2 - (driving ? 3.5 : 1.5));
     const a0 = t.axis === 'x' ? t.C.x : t.C.z;
     const landmark = flmAt(t.c.x + (t.axis === 'x' ? 6 * t.dir : 0), t.c.z + (t.axis === 'z' ? 6 * t.dir : 0), 1);
     if (!t.turn && ((t.a - a0) * t.dir > t.C.R - 8 || landmark)) {
       t.dir = -t.dir;
       t.c.yaw = laneYaw(t.axis, t.dir); t.c.steer = 0;
     }
-    moveTrafficCar(t, dt, t.line + fLane(t.C, t.axis, t.dir), room);
+    moveTrafficCar(t, dt, t.line + fLane(t.C, t.axis, t.dir), trafficRoom(t, dt));
     syncCar(t.c, dt);
   }
   sendTrafficThroughPortals(fTraffic);
