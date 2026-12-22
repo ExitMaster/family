@@ -74,6 +74,7 @@ Characters aged 15 or older can visit school whenever they want.
 ## Spaceflight
 
 Type `/rocket` to visit the current world's spaceport and open the star map. Select a destination and press **Launch**.
+All six flyable rockets are 500× their original height and width. You can also right-click the launch console or the giant rocket from the boarding pad. The walkable cabins stay player-sized.
 The rocket lifts off, warps at **2,700,000,000× long-haul plane cruise speed**, and lands so you can explore.
 Trips to the other planets in Sol take **69 in-game days**. The Earth–Moon hop takes 3 days. Interstellar flights
 advance the mission clock during warp. Earth to either Tau Ceti landing site takes **4 in-game years**.

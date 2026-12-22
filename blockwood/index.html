@@ -21362,7 +21362,51 @@ function updateRocketCabin(dt) {
   const room = cabin.z < -3.5 ? 'control' : cabin.z > 3.5 ? 'dorm' : 'lab';
   if (room !== cabin.room) { cabin.room = room; refreshRocketCabin(); }
 }
+// Exterior dimensions in blocks. Crew rooms and the boarding console are
+// separate, human-scale spaces. Keep giant hulls clear of the playable pad.
+const ROCKET_SCALE = 500;
 const rocketModels = new Map();
+let launchDeck, boardingConsole;
+const launchOffsetX = port => port.station || port.globe ? -12 : 0;
+function launchOrigin(port) {
+  return new THREE.Vector3(port.x+.5+launchOffsetX(port)*ROCKET_SCALE,
+    port.y+1, port.z+.5+11*ROCKET_SCALE);
+}
+function makeLaunchDeck() {
+  const deck = new THREE.Group();
+  const disk = new THREE.Mesh(new THREE.CylinderGeometry(6,6.35,.52,64),mmat(0x303e50));
+  disk.position.y=-.26; deck.add(disk);
+  for (const radius of [3.2,5.75]) {
+    const rim=new THREE.Mesh(new THREE.RingGeometry(radius,radius+.105,64),mmat(0xffb441));
+    rim.rotation.x=-Math.PI/2; rim.position.y=.006; deck.add(rim);
+  }
+  for (let i=0;i<24;i++) {
+    const a=i*Math.PI/12;
+    part(deck,0xf2f6f7,.13,.035,.64,Math.sin(a)*5.25,.02,Math.cos(a)*5.25).rotation.y=a;
+  }
+  // A service tower gives the distant hull a visible scale reference.
+  const tower=new THREE.Group();
+  tower.position.set(-4.2,0,1.5); deck.add(tower);
+  for (const x of [-.32,.32]) for (const z of [-.32,.32])
+    part(tower,0x485464,.095,10,.095,x,5,z);
+  for (let i=0;i<10;i++) {
+    part(tower,0x8293a6,.88,.075,.88,0,i+1,0);
+    part(tower,0x667888,.082,1.18,.082,0,i+.5,-.32).rotation.z=(i%2 ? 1 : -1)*.57;
+  }
+  for (const y of [3,6,9]) part(tower,0xf18d3c,1.65,.18,.36,.78,y,0);
+  deck.scale.setScalar(ROCKET_SCALE);
+  scene.add(deck);
+  return deck;
+}
+function makeBoardingConsole() {
+  const g=new THREE.Group();
+  part(g,0x253444,2.6,.15,1.4,0,.08,0);
+  part(g,0x526a81,.66,1.12,.58,0,.7,0);
+  part(g,0x132538,2.4,.85,.26,0,1.56,0);
+  for (const side of [-1,1]) showSign(g,'LAUNCH  /  500×','#0d5774',2.25,.54,0,1.56,side*.14,side<0 ? Math.PI : 0);
+  scene.add(g);
+  return g;
+}
 const parkedRocketShips = new Map();
 const HAIL_MARY = 'Hail Mary', ARTEMIS = 'Artemis', HERMES = 'Hermes', EXPLORER = 'Explorer rocket';
 const STARSHIP = 'Starship', NEW_GLENN = 'New Glenn';
@@ -21395,7 +21439,8 @@ function rocketWarpDuration(from, to) {
 function placeAtRocketPad(port) {
   const x = port.x, z = port.z - 8;
   goTo(x, port.y + 1, z);
-  P.yaw = Math.PI; P.pitch = .06; P.fly = false;
+  P.yaw = Math.atan2(-launchOffsetX(port),-11);
+  P.pitch = .47; P.fly = false;
   $('#bDown').hidden = !port.station;
   st.fallY = null;
 }
@@ -21449,7 +21494,7 @@ function refreshRocketDetails() {
   const days = to && from ? missionDays(from, to) : 0;
   const ship = days ? selectedRocket(from, to) : '';
   const duration = days === 1460 ? '4 game years' : `${days} game ${days === 1 ? 'day' : 'days'}`;
-  $('#rocketDetails').textContent = days ? `${ship} · ${duration}. ${to.note} ${profile.air}. ${profile.gravity}g${to.globe ? ' on deck' : ''}.` : '';
+  $('#rocketDetails').textContent = days ? `${ship} · ${duration} · ${ROCKET_SCALE}× size. ${to.note} ${profile.air}. ${profile.gravity}g${to.globe ? ' on deck' : ''}.` : '';
   $('#rocketShipChoice').hidden = !days || rocketFor(from, to) !== EXPLORER;
   $('#rocketBoard').hidden = !hasRocketCabin(ship);
   if (hasRocketCabin(ship)) $('#rocketBoard').textContent = `Explore ${ship}`;
@@ -21532,17 +21577,25 @@ function refreshRocketHud() {
   $('#rocketProgress').value = trip.phase === 'launch' ? p * .12 : trip.phase === 'warp' ? .12 + p * .76 : .88 + p * .12;
 }
 function rocketCamera() {
-  const p = rocketPort(), y = p.y + 1 + rocketTrip.height;
-  const large = rocketTrip.ship === STARSHIP || rocketTrip.ship === NEW_GLENN;
-  const warp = rocketTrip.phase === 'warp', midship = large ? 8 : 5;
-  const span = large ? 1.25 : 1;
-  cam.position.set(p.x + .5 + (rocketView ? -11 : 17) * span, y + (rocketView ? 11 : 8) * span, p.z + .5 + (rocketView ? -25 : 19) * span);
-  cam.lookAt(p.x + .5 + (warp ? midship : 0), y + (warp ? 0 : midship), p.z + .5);
+  // Fit the nose, engines and exhaust in either camera, including on phones.
+  const warp=rocketTrip.phase==='warp';
+  const length=spaceRocket.userData.length;
+  const mid=(length-5)/2, span=(length+6)*.86;
+  const distance=span*ROCKET_SCALE*(warp ? Math.max(1,1/cam.aspect) : Math.max(1,.64/cam.aspect));
+  const center=spaceRocket.position.clone();
+  if (warp) center.x+=mid*ROCKET_SCALE; else center.y+=mid*ROCKET_SCALE;
+  cam.position.set(rocketView ? -.34 : .58,rocketView ? .34 : .14,rocketView ? -.95 : .9);
+  cam.position.setLength(distance).add(center);
+  cam.lookAt(center);
 }
 function useSpaceObject() {
   const p = rocketPort();
   if (!p) return false;
-  if (closeToRocket(p) && rayBox([p.x - 2, p.y + 1, p.z - 2], [p.x + 3, p.y + 20, p.z + 3], 8) >= 0) return openRocketNav();
+  if (closeToRocket(p)) {
+    const consoleHit=rayBox([p.x-.85,p.y+1,p.z-.25],[p.x+1.85,p.y+3.1,p.z+1.25],9);
+    if (consoleHit>=0 || (spaceRocket?.visible && new THREE.Raycaster(cam.position,dirV).intersectObject(spaceRocket,true).length))
+      return openRocketNav();
+  }
   if (p.system === 'eridani') for (const [x, z] of ERIDIAN_STATIONS) {
     if (rayBox([x - 1.3, p.y + 1, z - 1.3], [x + 1.3, p.y + 3.5, z + 1.3], 6) < 0) continue;
     greetEridian({x, y: p.y + 1, z}, true);
@@ -21659,6 +21712,8 @@ function makeSpaceRocket(ship) {
     }
   }
   shell(1.03, 1.18, .88, .53, 0x252c35);
+  g.userData.length=new THREE.Box3().setFromObject(g).max.y;
+  g.scale.setScalar(ROCKET_SCALE);
   const flame = new THREE.Mesh(new THREE.ConeGeometry(.62, 4.8, 10), new THREE.MeshBasicMaterial({color: 0x9ae4ff}));
   flame.rotation.z = Math.PI; flame.position.y = -2.2; g.add(flame);
   g.userData.flame = flame; scene.add(g);
@@ -21735,10 +21790,18 @@ function updateRocketScene(now) {
   if (offWorld || warp) {
     rocketStars ??= makeRocketStars();
     rocketStars.visible = true;
-    rocketStars.position.set(P.x, warp ? 300 : P.y, P.z);
+    rocketStars.position.set(P.x,P.y,P.z);
+    rocketStars.scale.setScalar(1);
     rocketStars.rotation.y = warp ? now * .00019 : .04;
   } else if (rocketStars) rocketStars.visible = false;
-  const near = p && Math.hypot(P.x - p.x, P.z - p.z) < 180;
+  const near = p && (rocketTrip || Math.hypot(P.x-p.x,P.z-p.z)<4*ROCKET_SCALE);
+  const flightView=rocketTrip && !rocketCabin;
+  const clipNear=flightView ? 10 : .05, clipFar=near && !rocketCabin ? 100000 : 2000;
+  if (cam.near!==clipNear || cam.far!==clipFar) {
+    cam.near=clipNear; cam.far=clipFar; cam.updateProjectionMatrix();
+  }
+  if (launchDeck) launchDeck.visible=false;
+  if (boardingConsole) boardingConsole.visible=false;
   if (near) {
     const to = !rocketNav.hidden && SPACE_PORTS.find(port => port.dim === rocketDestination.value);
     const parked = parkedRocketShips.get(p.dim) || (p.name === 'Mars' ? HERMES : p.name === 'Moon' ? ARTEMIS : p.system !== 'sol' ? HAIL_MARY : EXPLORER);
@@ -21747,7 +21810,19 @@ function updateRocketScene(now) {
     if (!rocketModels.has(ship)) rocketModels.set(ship, makeSpaceRocket(ship));
     spaceRocket = rocketModels.get(ship);
     spaceRocket.visible = true;
-    spaceRocket.position.set(p.x + .5, p.y + 1 + (rocketTrip?.height || 0), p.z + .5);
+    const origin=launchOrigin(p);
+    launchDeck ??= makeLaunchDeck();
+    launchDeck.visible=!warp; launchDeck.position.copy(origin);
+    boardingConsole ??= makeBoardingConsole();
+    boardingConsole.visible=!rocketTrip;
+    boardingConsole.rotation.y=Math.atan2(launchOffsetX(p),11);
+    boardingConsole.position.set(p.x+.5,p.y+1,p.z+.5);
+    spaceRocket.position.copy(origin);
+    spaceRocket.position.y+=(rocketTrip?.height || 0)*ROCKET_SCALE;
+    if (warp) {
+      rocketStars.position.copy(spaceRocket.position);
+      rocketStars.scale.setScalar(120);
+    }
     spaceRocket.rotation.z = warp ? -Math.PI / 2 : 0;
     const ring = spaceRocket.getObjectByName('habitatRing');
     if (ring) ring.rotation.y = now / 2000;
