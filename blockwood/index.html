@@ -165,11 +165,10 @@ body.rocketCabin :is(#hotbar,#bBag,#bMode,#bFly,#bDown,#bJump){display:none}
   width:44px;height:44px;font-size:16px;
 }
 
-#redredPlayer{position:fixed;top:calc(60px + env(safe-area-inset-top,0px));right:max(8px,env(safe-area-inset-right,0px));
-  width:min(358px,calc(100vw - 16px));z-index:8;padding:6px;border-radius:5px;background:#201811;color:#fff}
-#redredPlayer header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px 6px}
-#redredPlayer a{color:inherit;font-size:13px}
-#redredPlayer iframe{display:block;width:100%;height:200px;border:0;background:#161616}
+#redredPlayer{position:fixed;top:0;left:0;width:640px;height:360px;transform-origin:0 0;z-index:2;background:#161616}
+#redredPlayer iframe{display:block;width:640px;height:360px;border:0}
+#redredPlayer header{position:absolute;top:100%;width:100%;display:flex;align-items:center;justify-content:space-between;background:#211522;color:white}
+#redredPlayer a{color:inherit;padding-left:10px}
 
 /* pause / title card */
 #overlay{
@@ -494,14 +493,8 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <button id="snd" class="btn small" type="button">Sound on</button>
     </div>
     <div class="row">
-      <span class="meta" id="musicStatus" role="status">Background music · REDRED by CORTIS</span>
-      <div>
-        <button id="playRedred" class="btn small" type="button">Play REDRED</button>
-        <button id="pickMusic" class="btn small" type="button">Choose audio</button>
-        <button id="musicToggle" class="btn small" type="button" hidden>Stop music</button>
-      </div>
-      <input id="musicFile" type="file" accept="audio/*" hidden>
-      <audio id="backgroundMusic" loop preload="metadata" hidden></audio>
+      <span class="meta">Seoul concert · /cortis · walk closer to watch REDRED</span>
+      <a class="btn small" href="https://www.youtube.com/watch?v=U6BDbXIah-Y" target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
     </div>
     <div class="row">
       <span class="meta" id="spawnInfo"></span>
@@ -562,7 +555,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
 <aside id="redredPlayer" aria-label="REDRED music player" hidden>
   <header>
     <a href="https://www.youtube.com/watch?v=U6BDbXIah-Y" target="_blank" rel="noopener noreferrer">REDRED on YouTube</a>
-    <button id="closeRedred" class="btn small" type="button">Close music</button>
+    <button id="closeRedred" class="btn small" type="button">Close screen</button>
   </header>
   <div id="redredFrame"></div>
 </aside>
@@ -2235,15 +2228,22 @@ function persist() {
 function loadSaved() {
   try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; }
 }
-function spawn() {
+function naturalSpawn() {
   for (let i = 0; i < 2000; i++) {
     const ang = i * 2.4, r = Math.sqrt(i) * 6;
     const x = Math.floor(Math.cos(ang) * r) + 8, z = Math.floor(Math.sin(ang) * r) + 8;
-    const h = heightAt(x, z);
-    if (h <= WATER + 1) continue;
+    // Seoul has level streets cut into the original hills.
+    const h = dim==='o' ? colTop(x,z) : heightAt(x,z);
+    if (h <= WATER + 1 || h>H-4) continue;
     if (getBlock(x, h + 1, z) !== AIR || getBlock(x, h + 2, z) !== AIR) continue;
-    P.x = x + .5; P.z = z + .5; P.y = h + 1; P.vx = P.vy = P.vz = 0;
-    spawnPt = [P.x, P.y, P.z];
+    return [x+.5,h+1,z+.5];
+  }
+}
+function spawn() {
+  const point=naturalSpawn();
+  if (point) {
+    [P.x,P.y,P.z]=point; P.vx=P.vy=P.vz=0;
+    spawnPt=point;
     return;
   }
   P.x = 8.5; P.z = 8.5; P.y = LOW - 4; P.fly = true;
@@ -2364,14 +2364,9 @@ function refreshMeta() {
   $('#asmrBtn').textContent = dim === 'a' ? 'Back to the big world' : 'ASMR mode';
   $('#gm').value = mode; $('#stats').hidden = mode !== 's'; statsKey = '';
 }
-const backgroundMusic = $('#backgroundMusic'), musicFile = $('#musicFile'), musicStatus = $('#musicStatus'), musicToggle = $('#musicToggle');
-let musicURL = '', musicName = '', musicEnabled = false;
-backgroundMusic.volume = .3;
-const redredPlayer = $('#redredPlayer'), redredFrame = $('#redredFrame'), playRedred = $('#playRedred');
+const redredPlayer = $('#redredPlayer'), redredFrame = $('#redredFrame');
 const REDRED_VIDEO = 'U6BDbXIah-Y';
-let redredSelected = true;
-function syncRedred() {
-  const show = redredSelected && S.on;
+function syncRedred(show) {
   if (show && !redredFrame.firstElementChild) {
     const player = document.createElement('iframe');
     player.title = 'REDRED by CORTIS on YouTube';
@@ -2381,61 +2376,12 @@ function syncRedred() {
     player.src = `https://www.youtube-nocookie.com/embed/${REDRED_VIDEO}?autoplay=1&loop=1&playlist=${REDRED_VIDEO}&playsinline=1`;
     redredFrame.append(player);
   } else if (!show) redredFrame.replaceChildren();
-  playRedred.textContent = show ? 'Stop REDRED' : 'Play REDRED';
   redredPlayer.hidden = !show;
 }
-function stopRedred() {
-  redredSelected = false;
-  syncRedred();
-}
-playRedred.addEventListener('click', () => {
-  if (!redredPlayer.hidden) { stopRedred(); return; }
-  if (!S.on) { toast('Turn on sound to play REDRED.'); return; }
-  musicEnabled = false;
-  syncBackgroundMusic();
-  redredSelected = true;
-  syncRedred();
-});
-$('#closeRedred').addEventListener('click', stopRedred);
-function syncBackgroundMusic() {
-  if (!musicURL) return;
-  musicToggle.textContent = musicEnabled ? 'Stop music' : 'Play music';
-  musicStatus.textContent = musicName + (musicEnabled && S.on ? ' · repeating' : ' · paused');
-  if (musicEnabled && S.on) {
-    const url = musicURL;
-    backgroundMusic.play().catch(error => {
-      if (url === musicURL && musicEnabled && S.on && error.name !== 'AbortError') {
-        musicEnabled = false;
-        musicToggle.textContent = 'Play music';
-        musicStatus.textContent = 'Could not play this audio file.';
-      }
-    });
-  } else backgroundMusic.pause();
-}
-$('#pickMusic').addEventListener('click', () => musicFile.click());
-musicFile.addEventListener('change', () => {
-  const file = musicFile.files[0];
-  if (!file) return;
-  stopRedred();
-  backgroundMusic.pause();
-  if (musicURL) URL.revokeObjectURL(musicURL);
-  musicURL = URL.createObjectURL(file);
-  musicName = file.name.replace(/\.[^.]+$/, '');
-  backgroundMusic.src = musicURL;
-  musicEnabled = true;
-  musicToggle.hidden = false;
-  syncBackgroundMusic();
-  musicFile.value = '';
-});
-musicToggle.addEventListener('click', () => {
-  musicEnabled = !musicEnabled;
-  if (musicEnabled) stopRedred();
-  syncBackgroundMusic();
-});
+$('#closeRedred').addEventListener('click', () => { concertClosed=true; syncRedred(false); });
 function toggleSound() {
   S.on = !S.on; if (S.on) audio(); else engineOff();
-  if (!S.on || everPlayed || !redredPlayer.hidden) syncRedred();
-  syncBackgroundMusic();
+  if (!S.on) syncRedred(false);
   refreshMeta(); toast(S.on ? 'Sound on' : 'Sound off'); saveDirty = true;
 }
 
@@ -2466,7 +2412,6 @@ function requestLock() {
 }
 $('#play').addEventListener('click', () => {
   audio();
-  if (!timeIsUp()) syncRedred();
   if (TOUCH) startPlaying(false); else if (canvas.requestPointerLock) requestLock(); else startPlaying(true);
 });
 document.addEventListener('pointerlockchange', () => {
@@ -2811,22 +2756,48 @@ const boxG = new THREE.BoxGeometry(1, 1, 1), mobMats = {};
 const mmat = c => mobMats[c] || (mobMats[c] = new THREE.MeshLambertMaterial({color: c}));
 function part(g, c, w, h, d, x, y, z) { const m = new THREE.Mesh(boxG, mmat(c)); m.scale.set(w, h, d); m.position.set(x, y, z); g.add(m); return m; }
 function leg(g, c, w, h, x, z) { const p = new THREE.Group(); p.position.set(x, h, z); part(p, c, w, h, w, 0, -h / 2, 0); g.add(p); return p; }
-// People are chunky toy figures: short legs on a hip piece, a flat torso that's wider at the bottom, arms with round
-// hands, and a round head with a face and a hairpiece. Returns the moving parts (head, arms, legs) like before.
-const FIG_G = {torso: new THREE.CylinderGeometry(.3, .37, .56, 4, 1), head: new THREE.CylinderGeometry(.19, .19, .3, 16), hair: new THREE.CylinderGeometry(.205, .205, .14, 16),
-  hand: new THREE.SphereGeometry(.085, 10, 8), neck: new THREE.CylinderGeometry(.08, .08, .06, 10)};
+// Reuse the same rounded meshes for players, walkers, drivers and performers.
+const figureOval = new THREE.SphereGeometry(.5,14,10);
+const figureShirt = new THREE.LatheGeometry([[0,-.5],[.39,-.49],[.43,-.4],[.39,-.12],[.49,.26],[.48,.37],[.35,.46],[.16,.5],[0,.5]].map(([x,y])=>new THREE.Vector2(x,y)),16);
+function roundedPart(parent,color,w,h,d,x,y,z,geometry=figureOval) {
+  const mesh=new THREE.Mesh(geometry,color?.isMaterial ? color : mmat(color));
+  mesh.position.set(x,y,z); mesh.scale.set(w,h,d); parent.add(mesh); return mesh;
+}
 function buildFigure(g, skin, shirt, pants, hair) {
-  const mesh = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, mmat(c)); m.position.set(x, y, z); g.add(m); return m; };
-  part(g, pants, .5, .12, .26, 0, .6, 0); // hips
-  const torso = mesh(FIG_G.torso, shirt, 0, .94, 0); torso.rotation.y = Math.PI / 4; torso.scale.set(1, 1, .62);
-  mesh(FIG_G.neck, skin, 0, 1.25, 0);
-  const head = new THREE.Group(); head.position.set(0, 1.28, 0); g.add(head);
-  const hd = new THREE.Mesh(FIG_G.head, mmat(skin)); hd.position.y = .15; head.add(hd);
-  const hr = new THREE.Mesh(FIG_G.hair, mmat(hair)); hr.position.y = .3; head.add(hr);
-  part(head, 0x141414, .05, .06, .02, -.07, .18, -.19); part(head, 0x141414, .05, .06, .02, .07, .18, -.19); part(head, 0x141414, .12, .025, .02, 0, .08, -.19); // eyes and a smile
-  const arms = [-.29, .29].map(sx => { const a = new THREE.Group(); a.position.set(sx, 1.15, 0); a.rotation.z = sx < 0 ? -.12 : .12; const s = part(a, shirt, .14, .42, .16, sx < 0 ? -.03 : .03, -.2, 0); const h = new THREE.Mesh(FIG_G.hand, mmat(skin)); h.position.set(sx < 0 ? -.04 : .04, -.46, -.03); a.add(h); g.add(a); return a; });
-  const legs = [-.12, .12].map(x => { const l = new THREE.Group(); l.position.set(x, .55, 0); part(l, pants, .22, .5, .26, 0, -.25, 0); part(l, pants, .22, .08, .34, 0, -.51, -.04); g.add(l); return l; });
-  return {head, arms, legs};
+  roundedPart(g,pants,.406,.24,.28,0,.728,0);
+  roundedPart(g,shirt,.49,.60,.32,0,1.057,0,figureShirt);
+  roundedPart(g,skin,.16,.23,.16,0,1.36,0);
+  const head=new THREE.Group(); head.position.y=1.382; g.add(head);
+  roundedPart(head,skin,.302,.37,.326,0,.146,-.014);
+  roundedPart(head,hair,.325,.206,.353,0,.265,.01);
+  roundedPart(head,hair,.31,.273,.185,0,.176,.084);
+  roundedPart(head,skin,.047,.061,.063,0,.119,-.168);
+  roundedPart(head,0x803f36,.081,.012,.017,0,.058,-.157);
+  for (const side of [-1,1]) {
+    roundedPart(head,skin,.052,.085,.05,side*.15,.128,.004);
+    roundedPart(head,0x251c18,.031,.039,.023,side*.062,.148,-.164);
+    roundedPart(head,hair,.061,.012,.016,side*.064,.189,-.157).rotation.z=side*-.1;
+  }
+  const arms=[],legs=[],knees=[];
+  for (const side of [-1,1]) {
+    const arm=new THREE.Group(), leg=new THREE.Group(), knee=new THREE.Group();
+    g.add(arm,leg); leg.add(knee); arms.push(arm); legs.push(leg); knees.push(knee);
+    arm.position.set(side*.236,1.263,0); arm.rotation.z=side*.09;
+    roundedPart(arm,shirt,.156,.375,.174,0,-.108,0);
+    roundedPart(arm,skin,.119,.315,.121,0,-.369,-.024).rotation.x=.17;
+    roundedPart(arm,skin,.114,.164,.132,0,-.541,-.055);
+    leg.position.set(side*.103,.738,0);
+    roundedPart(leg,pants,.192,.46,.231,0,-.157,0);
+    knee.position.y=-.338;
+    roundedPart(knee,pants,.15,.402,.167,0,-.145,0);
+    roundedPart(knee,0x222733,.164,.132,.295,0,-.332,-.051);
+  }
+  return {head, arms, legs, knees};
+}
+function seatedFigure(a,driving) {
+  for (const leg of a.legs) leg.rotation.set(1.47,0,0);
+  for (const knee of a.knees) knee.rotation.x=-1.15;
+  for (const arm of a.arms) arm.rotation.x=driving ? 1.38 : .52;
 }
 function eyes(g, y, z, dx) { part(g, 0x141414, .07, .07, .02, -dx, y, z); part(g, 0x141414, .07, .07, .02, dx, y, z); }
 const KINDS = {
@@ -4212,12 +4183,14 @@ const PROF_KEYS = Object.keys(PROFS);
 let curTrades = null;
 KINDS.villager = {hw: .3, h: 1.95, speed: 1, hp: 20, col: 0xc89870, hurtF: 400, biped: true, villager: true, prof: 'farmer', build(g) {
   const skin = this.col, pr = PROFS[this.prof];
-  part(g, pr.col, .5, 1.1, .32, 0, .95, 0);
-  part(g, skin, .46, .5, .46, 0, 1.75, 0); part(g, 0xb07a58, .1, .2, .1, 0, 1.66, -.27);
-  eyes(g, 1.8, -.235, .1); part(g, 0x3a2a1a, .3, .04, .02, 0, 1.9, -.235);
-  part(g, pr.col, .62, .18, .22, 0, 1.25, -.2); part(g, skin, .2, .16, .2, 0, 1.25, -.32);
-  if (pr.hat) part(g, pr.hat, .7, .06, .7, 0, 2.02, 0);
-  return [leg(g, 0x4a3a2a, .2, .4, -.11, 0), leg(g, 0x4a3a2a, .2, .4, .11, 0)];
+  const {legs,head,arms}=buildFigure(g,skin,pr.col,0x4a3a2a,0x433123);
+  g.scale.setScalar(1.1);
+  for (const arm of arms) arm.rotation.x=.55;
+  if (pr.hat) {
+    roundedPart(head,pr.hat,.54,.046,.54,0,.281,0);
+    roundedPart(head,pr.hat,.36,.19,.37,0,.33,0);
+  }
+  return legs;
 }, say(at) { tone(230, 170, .22, .18, 'triangle', at); tone(200, 240, .18, .14, 'triangle', at, .22); }};
 function villagerThink(m, dt) {
   const dx = P.x - m.x, dz = P.z - m.z, d = Math.hypot(dx, dz);
@@ -5670,7 +5643,7 @@ function mpPlayers(all) {
   renderFriendButtons();
 }
 function buildAvatar(name, col) {
-  const g = new THREE.Group(), {head, arms, legs} = buildFigure(g, 0xe0b48c, col, 0x2e3a6a, 0x3a2a1a);
+  const g = new THREE.Group(), {head, arms, legs, knees} = buildFigure(g, 0xe0b48c, col, 0x2e3a6a, 0x3a2a1a);
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
   const x = c.getContext('2d'); x.font = '600 32px "Pixelify Sans", monospace';
   const w = Math.min(250, x.measureText(name).width + 28);
@@ -5679,7 +5652,7 @@ function buildAvatar(name, col) {
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({map: new THREE.CanvasTexture(c), depthTest: false}));
   tag.material.fog = false; tag.scale.set(2, .5, 1); tag.position.y = 2.05; tag.renderOrder = 5; g.add(tag);
   scene.add(g);
-  return {g, head, arms, legs, tag, name, x: 0, y: 0, z: 0, yaw: 0, ph: 0, p: null, seen: 0};
+  return {g, head, arms, legs, knees, tag, name, x: 0, y: 0, z: 0, yaw: 0, ph: 0, p: null, seen: 0};
 }
 function mpTick(dt) {
   if (!mp.on) return;
@@ -5701,6 +5674,7 @@ function mpTick(dt) {
     a.legs[0].rotation.x = sw; a.legs[1].rotation.x = -sw; a.arms[0].rotation.x = -sw; a.arms[1].rotation.x = sw;
     a.head.rotation.x = Math.max(-1, Math.min(1, p.pitch || 0));
     a.g.position.set(a.x, a.y, a.z); a.g.rotation.y = a.yaw;
+    for (const knee of a.knees) knee.rotation.x=0;
     avatarState(a, p.k || 0);
     friendCar(a, p, dt);
     if (a.car || seatFriendInHeli(a) || seatFriend(a, p)) continue;
@@ -7728,11 +7702,9 @@ function nameTag(text) {
 }
 KINDS.clone = {name: 'Clone', col: 0xd8342c, hw: .3, h: 1.85, speed: 2.2, hp: 20, hurtF: 400, biped: true, bite: 4, build(g) {
   const shirt = mp.on ? mp.color : SHIRTS[0], skin = 0xe0b48c, pants = 0x2e3a6a;
-  part(g, shirt, .5, .7, .28, 0, 1.1, 0);
-  part(g, skin, .46, .46, .46, 0, 1.68, 0); part(g, 0x3a2a1a, .48, .12, .48, 0, 1.89, 0); eyes(g, 1.72, -.235, .1);
-  const arm = sx => { const a = new THREE.Group(); a.position.set(sx, 1.42, 0); part(a, shirt, .2, .62, .2, 0, -.28, 0); part(a, skin, .2, .12, .2, 0, -.62, 0); g.add(a); return a; };
+  const {legs,arms}=buildFigure(g,skin,shirt,pants,0x3a2a1a);
   const tag = nameTag((mp.on ? mp.name : myName()) + ' (clone)'); tag.position.y = 2.3; g.add(tag);
-  return [leg(g, pants, .22, .75, -.12, 0), leg(g, pants, .22, .75, .12, 0), arm(.36), arm(-.36)];
+  return [...legs,arms[1],arms[0]];
 }, say(at) { tone(520, 640, .08, .1, 'triangle', at); }};
 SECRET_LINES.clone = ['Finally, I can be myself!', 'Wait… which one of us is the real one?', 'I do all the work around here'];
 function cloneThink(m, K, dt) {
@@ -8978,7 +8950,8 @@ function modelIcon(m) {
 for (const m of MODELS) { item(m.item, m.name, modelIcon(m), {max: 1}); PALETTE.push(m.item); } // no recipes: in Survival you buy cars (/buy car)
 let carHum = null, carView = 0, seatView = 0, hornT = 0;
 const CAR_VIEWS = [['Chase camera', '추적 시점'], ['Driver’s seat', '운전석 시점'], ['Front camera', '앞 범퍼 시점'], ['Side camera', '옆 시점']];
-const teslaMirror = new THREE.CircleGeometry(.5,32);
+const mirrorShell = new THREE.SphereGeometry(1,20,12);
+const ovalMirror = new THREE.CircleGeometry(.5,32);
 const mirrorGlass = new THREE.PlaneGeometry(1, 1);
 const mirrorIdle = new THREE.MeshBasicMaterial({color: 0x91b0c3});
 const carGeos = {};
@@ -9007,7 +8980,7 @@ function bodyShape(m, cabinCut) {
 // Bake small fittings into shared meshes once per model. Keep brake lights,
 // headlights and spinning wheels separate so they still animate independently.
 const curvedStrip=new THREE.BoxGeometry(1,1,1,16,1,1);
-function teslaTrim(m) {
+function carFittings(m) {
   const hw = m.W / 2, k = m.key, truck = k === 'ct', semi = k === 'semi';
   const juniper = k === 'y' || k === 'yl', cab = k === 'cab';
   const dark = 0x141921, alloy = 0xb8c2cb, graphite = 0x444d57;
@@ -9020,7 +8993,7 @@ function teslaTrim(m) {
       for (const i of geo.index.array) {
         v.fromBufferAttribute(geo.attributes.position, i);
         v.set(v.x*w, v.y*h, v.z*d).applyQuaternion(rotation);
-        if (wrap) positions.push(...teslaContour(m,v.x+x,v.y+y,v.z+z));
+        if (wrap) positions.push(...carContour(m,v.x+x,v.y+y,v.z+z));
         else positions.push(v.x+x, v.y+y, v.z+z);
         colors.push(rgb.r, rgb.g, rgb.b);
       }
@@ -9068,11 +9041,17 @@ function teslaTrim(m) {
       part(0x263a4c,x,2.38,-2.05,.025,.76,1.37);
       part(dark,x,2.4,-1.65,.04,.85,.08);
       for (let i=0;i<3;i++) part(alloy,x,.63+i*.14,-1.55,.1,.045,.58);
+    } else if (m.pixel) {
+      for (let col=0;col<3;col++) for (let row=0;row<2;row++) {
+        const xx=s*(hw-.24-col*.096), y=fy-row*.09;
+        lamps.part(0xffffff,xx,y,front(y),.074,.069,.032);
+        tail.part(0xffffff,xx,ry-row*.09,rear(ry-row*.09),.074,.069,.032);
+      }
     } else if (bar) {
       const y = fy-(truck ? .24 : .16), xx = s*(hw-.23);
       part(dark,xx,y,front(y),.29,.115,.04);
       lamps.part(0xffffff,xx,y,front(y)-.024,.21,.043,.02);
-    } else {
+    } else if (!m.roundLamps && m.grille!=='g') {
       // Swept running lamps follow the hood on the sedans and sports cars.
       const rise = k === 'rd' ? .075 : k === '3' ? .036 : .045;
       const len=k==='3' ? .36 : .42;
@@ -9085,7 +9064,7 @@ function teslaTrim(m) {
         if (j===7 || j===10) lamps.part(0xffffff,xx,y-.014,z-.036,.043,.022,.018);
       }
     }
-    if (!bar) {
+    if (!bar && !m.pixel) {
       const z = Math.max(rear(ry),rear(ry-.09)), xx = s*(hw-.17);
       part(dark,s*(hw-.385),ry-.045,z,.48,.15,.055);
       tail.part(0xffffff,s*(hw-.385),ry,z+.035,.45,.033,.02);
@@ -9095,12 +9074,12 @@ function teslaTrim(m) {
     if (!m.big) {
       const [a,b] = m.axles;
       part(dark,x,m.yb+.028,(a+b)/2,.065,.08,b-a-2*m.r-.18);
-      if (!cab) {
+      if (m.tesla && !cab) {
         const z = a+m.r+.21;
         part(dark,x*1.008,m.fy+.065,z,.029,.061,.145);
         part(0x527993,x*1.026,m.fy+.065,z+.045,.014,.032,.036);
       }
-      if (truck || juniper || k === 'x') for (const axle of m.axles) {
+      if (truck || juniper || k === 'x' || (!m.tesla && m.Ht>1.65)) for (const axle of m.axles) {
         const n = truck ? 4 : 18;
         const arch = i => [s*(hw+.035),m.r+(m.r+.074)*Math.sin(i*Math.PI/n),axle+(m.r+.074)*Math.cos(i*Math.PI/n)];
         for (let i=0;i<n;i++) strip(dark,arch(i),arch(i+1),.075,truck ? .12 : .044);
@@ -9109,12 +9088,12 @@ function teslaTrim(m) {
     if (truck) {
       part(dark,x*.985,1.36,2.14,.065,.062,1.4,new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),.15));
     }
-    if (m.glass && k !== 'rd' && !m.rv) {
+    if (m.glass && m.glass[m.glass.length-1][0]-m.glass[0][0]>1 && !m.rv) {
       // Trace the same curve as the roof, including the sharp Cybertruck peak.
       const path = new THREE.Path(); outlinePath(path,m.glass);
       const points = path.getPoints(5);
-      const edge = p => truck ? [s*(hw-.124-teslaInset(m,p.y)),p.y+.005,p.x]
-        : teslaContour(m,s*(hw-.124),p.y+.005,p.x,true);
+      const edge = p => truck ? [s*(hw-.124-windowInset(m,p.y)),p.y+.005,p.x]
+        : carContour(m,s*(hw-.124),p.y+.005,p.x,true);
       for (let i=1;i<points.length;i++) strip(dark,edge(points[i-1]),edge(points[i]),.053,.065);
       const first = points[0], last = points[points.length-1];
       strip(dark,edge(first),edge(last),.045,.046);
@@ -9130,7 +9109,7 @@ function teslaTrim(m) {
   if (truck) for (let i=0;i<19;i++) part(i%2 ? graphite : 0x343a41,0,1.477-i*.011,1.5+i*.071,1.88,.035,.072);
   if (!m.rv) {
     // Spaced lettering across the deck lid.
-    if (!truck && !semi) {
+    if (m.tesla && !truck && !semi) {
       const ly=m.ry-(bar ? .104 : .025), lz=rear(ly)+.015;
       const letters=['1111100100001000010000100','1111110000111101000011111','1111110000111110000111111','1000010000100001000011111','0111010001111111000110001'];
       letters.forEach((glyph,i)=>{
@@ -9144,7 +9123,7 @@ function teslaTrim(m) {
     part(dark,0,y+.096,rear(y+.096),.054,.026,.034);
     for (const s of [-1,1]) part(0xa51922,s*(hw-.24),m.yb+.105,rear(m.yb+.105),.17,.031,.04);
   }
-  if (!truck && !cab) {
+  if (m.tesla && !truck && !cab) {
     const y=m.fy-.112, z=front(y)-.012;
     for (const s of [-1,1]) {
       strip(alloy,[0,y,z],[s*.074,y-.012,z],.009,.014);
@@ -9152,7 +9131,8 @@ function teslaTrim(m) {
     }
   }
   // Wheel face in local coordinates, mirrored onto the left axle end.
-  const n = {s:10,'3':9,x:10,y:7,yl:8,ct:7,rd:8,rd26:10,semi:10,motorhome:10,cab:16}[k];
+  const spokes = {H:7,K:6,BMW:10,MB:5,AUDI:10,P:8,F:5,LB:6,TY:7,HO:5};
+  const n = {s:10,'3':9,x:10,y:7,yl:8,ct:7,rd:8,rd26:10,semi:10,motorhome:10,cab:16}[k] || spokes[m.badge] || 8;
   const face = m.big ? .196 : .15, r = m.r;
   for (let i=0;i<n;i++) {
     const angle = 2*Math.PI*i/n;
@@ -9179,24 +9159,24 @@ function teslaTrim(m) {
     return new THREE.ExtrudeGeometry(shape,{depth:.022,bevelEnabled:false})
       .translate(-(start+end)/2,-(high+low)/2,-.011).rotateY(-Math.PI/2);
   });
-  return {panels, trim:trim.finish(), lamps:lamps.finish(), tail:m.rv ? null : tail.finish(), wheel:wheel.finish()};
+  return {panels, trim:trim.finish(), lamps:m.roundLamps || m.grille==='g' ? null : lamps.finish(), tail:m.rv ? null : tail.finish(), wheel:wheel.finish()};
 }
-function teslaInset(m,y) {
-  return Math.max(0,y-m.glass[0][1])*(m.rv ? .04 : m.key==='ct' ? .15 : .285);
+function windowInset(m,y) {
+  return Math.max(0,y-m.glass[0][1])*(m.rv ? .04 : m.key==='ct' || m.big ? .15 : .285);
 }
 // Bend cross sections across the car. Keep the axles and the interior floor
 // fixed so the rendered tyre openings still match the driving simulation.
-function teslaContour(m,x,y,z,glass=false) {
+function carContour(m,x,y,z,glass=false) {
   const u=Math.min(1,Math.abs(x)/(m.W/2)), u2=u*u, u4=u2*u2;
-  const sport=m.key==='rd'||m.key==='rd26';
+  const sport=m.Ht<1.32;
   const end=Math.max(0,Math.min(1,(Math.abs(z)-m.L/2+.84)/.84));
   const bend=end*end*(3-2*end);
   const t=Math.max(0,Math.min(1,(y-m.yb)/.42));
   const axle=Math.min(...m.axles.map(a=>Math.abs(z-a)));
   const flare=Math.exp(-axle*axle/.24);
   if (glass) {
-    const roof=Math.max(0,Math.min(1,(y-m.glass[0][1])/(m.Ht-m.glass[0][1])));
-    return [x*(1-teslaInset(m,y)/(m.W/2-.13)),y-(.07*u2+.15*u4)*roof,z+.08*u2*(z<0 ? -1 : 1)*Math.min(1,Math.abs(z))*roof];
+    const roof=Math.max(0,Math.min(1,(y-m.glass[0][1])/Math.max(.01,m.Ht-m.glass[0][1])));
+    return [x*(1-windowInset(m,y)/(m.W/2-.13)),y-(.07*u2+.15*u4)*roof,z+.08*u2*(z<0 ? -1 : 1)*Math.min(1,Math.abs(z))*roof];
   }
   const corner=(z<0 ? .37 : .26)*(m.big ? .55 : 1);
   const shoulder=(sport ? .12 : .07)*flare*u4;
@@ -9207,10 +9187,10 @@ function teslaContour(m,x,y,z,glass=false) {
 
 // Extrusion duplicates vertices along each strip. Share normals across the
 // strips so highlights flow across the curves without faceted bands.
-function smoothTeslaShell(geo,m,glass) {
+function smoothCarShell(geo,m,glass) {
   const p=geo.attributes.position, vertices=[], indices=[], lookup=new Map();
   for (let i=0;i<p.count;i++) {
-    const v=teslaContour(m,p.getX(i),p.getY(i),p.getZ(i),glass);
+    const v=carContour(m,p.getX(i),p.getY(i),p.getZ(i),glass);
     const key=v.map(n=>Math.round(n*10000)).join(',');
     if (!lookup.has(key)) { lookup.set(key,vertices.length/3); vertices.push(...v); }
     indices.push(lookup.get(key));
@@ -9224,7 +9204,7 @@ function smoothTeslaShell(geo,m,glass) {
 }
 
 // A rounded tyre shoulder and recessed sidewall around the alloy rim.
-function teslaTyre(m) {
+function carTyre(m) {
   const w=m.big ? .18 : .135;
   const profile=[[.62,-1],[.84,-1],[.94,-.94],[.985,-.79],[1,-.55],[1,.55],[.985,.79],[.94,.94],[.84,1],[.62,1],[.62,-1]];
   return new THREE.LatheGeometry(profile.map(([r,x])=>new THREE.Vector2(r*m.r,x*w)),48).rotateZ(Math.PI/2);
@@ -9246,7 +9226,7 @@ function carFinish() {
   }
   return {envMap:carSky,combine:THREE.MixOperation};
 }
-function teslaPaint(color) {
+function carPaint(color) {
   return cMat('clearCoat'+color,()=>new THREE.MeshPhongMaterial({
     ...carFinish(),color:CAR_COLORS[color][1],reflectivity:color===14 ? .46 : .21,
     shininess:105,specular:0x858585
@@ -9255,9 +9235,9 @@ function teslaPaint(color) {
 function carGeometry(m) {
   if (carGeos[m.key]) return carGeos[m.key];
   const W = m.W - .16, SIDE = .13;
-  const curved=m.tesla && m.key!=='ct';
+  const curved=m.key!=='ct';
   const ext = (sh, depth, bevel) => new THREE.ExtrudeGeometry(sh, {
-    depth, steps:curved ? Math.ceil(depth/.095) : 1, bevelEnabled:true,
+    depth, steps:curved ? Math.ceil(depth/.14) : 1, bevelEnabled:true,
     bevelThickness:bevel, bevelSize:.05, bevelSegments:curved ? 5 : 3, curveSegments:12
   });
   const sideL = ext(bodyShape(m, false), SIDE, .08), sideR = ext(bodyShape(m, false), SIDE, .08), core = ext(bodyShape(m, true), W - 2 * SIDE, .02);
@@ -9267,18 +9247,18 @@ function carGeometry(m) {
   if (m.glass) { const gs = new THREE.Shape(); outlinePath(gs, m.glass); gs.lineTo(m.glass[0][0], m.glass[0][1]); glass = ext(gs, W - .3, .1); glass.translate(0, 0, -(W - .3) / 2); }
   for (let i=0;i<parts.length;i++) {
     parts[i].rotateY(-Math.PI/2);
-    if (curved) parts[i]=smoothTeslaShell(parts[i],m,false);
+    if (curved) parts[i]=smoothCarShell(parts[i],m,false);
   }
   if (glass) {
     glass.rotateY(-Math.PI/2);
-    if (curved) glass=smoothTeslaShell(glass,m,true);
+    if (curved) glass=smoothCarShell(glass,m,true);
     else if (m.key==='ct') {
       const p=glass.attributes.position;
-      for (let i=0;i<p.count;i++) p.setX(i,p.getX(i)*(1-teslaInset(m,p.getY(i))/(m.W/2-.13)));
+      for (let i=0;i<p.count;i++) p.setX(i,p.getX(i)*(1-windowInset(m,p.getY(i))/(m.W/2-.13)));
       glass.computeVertexNormals();
     }
   }
-  return carGeos[m.key] = {body: parts, glass, mirror:m.tesla ? new THREE.SphereGeometry(1,20,12) : null, fittings: m.tesla ? teslaTrim(m) : null, tire: m.tesla ? teslaTyre(m) : new THREE.CylinderGeometry(m.r, m.r, m.big ? .36 : .27, 28).rotateZ(Math.PI / 2), rim: new THREE.CylinderGeometry(m.r * .68, m.r * .68, m.big ? .38 : .29, 24).rotateZ(Math.PI / 2),
+  return carGeos[m.key] = {body: parts, glass, mirror:mirrorShell, fittings:carFittings(m), tire:carTyre(m), rim: new THREE.CylinderGeometry(m.r * .68, m.r * .68, m.big ? .38 : .29, 24).rotateZ(Math.PI / 2),
     hub: new THREE.CylinderGeometry(.06, .06, m.big ? .4 : .31, 10).rotateZ(Math.PI / 2), wheelRing: new THREE.TorusGeometry(.17, .028, 8, 20)};
 }
 // where the outline's front (or back) is at height y
@@ -9301,11 +9281,10 @@ const HL = (() => {
 })();
 const carMats = {};
 const cMat = (k, make) => carMats[k] || (carMats[k] = make());
-const paintMat = color => cMat('p' + color, () => new THREE.MeshPhongMaterial({color: CAR_COLORS[color][1], shininess: color === 14 ? 50 : 90, specular: color === 14 ? 0xbbbbbb : 0x777777}));
 function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
   const m = modelOf(mi), G = carGeometry(m), g = new THREE.Group(), body = new THREE.Group();
   color = Math.max(0, Math.min(CAR_COLORS.length - 1, color | 0));
-  const paint = m.tesla ? teslaPaint(color) : paintMat(color);
+  const paint = carPaint(color);
   const glassM = cMat('glass', () => new THREE.MeshPhongMaterial({color: 0x0c1016, shininess: 140, specular: 0xaab4c0, transparent: true, opacity: .9}));
   const black = cMat('black', () => new THREE.MeshPhongMaterial({color: 0x15161a, shininess: 30, specular: 0x222222}));
   const tireM = cMat('tire', () => new THREE.MeshLambertMaterial({color: 0x19191b}));
@@ -9320,28 +9299,20 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
   const box = (mt, w, h, d, px, py, pz, parent = body) => { const o = new THREE.Mesh(boxG, mt); o.scale.set(w, h, d); o.position.set(px, py, pz); parent.add(o); return o; };
   const hw = m.W / 2;
   for (const part of G.body) mesh(part, paint);
-  if (G.glass) mesh(G.glass, m.tesla ? cMat('teslaGlass', () => new THREE.MeshPhongMaterial({
-    ...carFinish(), reflectivity:.38, color:0x0b1624, shininess:110, specular:0xabc6de, transparent:true, opacity:.88
-  })) : glassM);
-  const trimM = m.tesla && cMat('teslaTrim', () => new THREE.MeshPhongMaterial({vertexColors:true, shininess:65}));
+  if (G.glass) mesh(G.glass, cMat('carGlass', () => new THREE.MeshPhongMaterial({
+    ...carFinish(), reflectivity:.28, color:0x0b1624, shininess:110, specular:0xabc6de, transparent:true, opacity:.56
+  })));
+  const trimM = cMat('carFittings', () => new THREE.MeshPhongMaterial({vertexColors:true, shininess:65}));
   if (m.cabin) box(m.rv ? silver : seatM, m.W - .3, .02, m.cabin[1] - m.cabin[0] - .1, 0, m.floor + .01, (m.cabin[0] + m.cabin[1]) / 2);
-  // lights: front and back, as light bars (or Hyundai's little square "pixel" lights)
   const fz = noseAt(m, m.fy) - .03, rz = noseAt(m, m.ry, true) + .03;
-  if (G.fittings) {
-    mesh(G.fittings.trim, trimM);
-    mesh(G.fittings.lamps, lampM);
-    if (G.fittings.tail) mesh(G.fittings.tail, tailM);
-  } else if (m.grille === 'g' || m.roundLamps) { box(tailM, m.W - .3, .045, .03, 0, m.ry, rz); for (const s of [-1, 1]) box(tailM, .3, .07, .04, s * (m.W / 2 - .3), m.ry - .06, rz - .01); }
-  else if (m.pixel) for (const s of [-1, 1]) for (let k = 0; k < 3; k++) for (let j = 0; j < 2; j++) { box(lampM, .07, .07, .03, s * (hw - .3 - k * .1), m.fy - j * .09, fz - .01); box(tailM, .07, .07, .03, s * (hw - .3 - k * .1), m.ry - j * .09, rz + .01); }
-  else {
-    box(lampM, m.W - .4, .025, .03, 0, m.fy, fz); for (const s of [-1, 1]) box(lampM, .34, .05, .04, s * (hw - .34), m.fy - .05, fz + .01);
-    box(tailM, m.W - .35, .035, .03, 0, m.ry, rz); for (const s of [-1, 1]) box(tailM, .34, .07, .04, s * (hw - .32), m.ry - .06, rz - .01);
-  }
-  if (!m.tesla || m.rv) {
+  mesh(G.fittings.trim, trimM);
+  if (G.fittings.lamps) mesh(G.fittings.lamps, lampM);
+  if (G.fittings.tail) mesh(G.fittings.tail, tailM);
+  if (m.rv) {
     box(black, m.W - .65, .13, .05, 0, m.yb + .14, noseAt(m, m.yb + .14) - .02);
     box(black, m.W - .35, .18, .08, 0, m.yb + .1, noseAt(m, m.yb + .1, true) + .02);
   }
-  const gz = y => noseAt(m, y) - .03;
+  const gz = y => noseAt(m, y) - .065;
   if (m.grille === 'kidney') { const gh = m.bigGrille ? .26 : .15, gy = m.fy - .07 - gh / 2; for (const s of [-1, 1]) { box(silver, .27, gh + .04, .02, s * .15, gy, gz(gy) + .005); box(black, .23, gh, .025, s * .15, gy, gz(gy)); } }
   if (m.grille === 'mb' || m.grille === 'amg' || m.grille === 'g') { const gw = m.grille === 'g' ? .9 : .78, gh = m.grille === 'amg' ? .16 : .22, gy = m.fy - .06 - gh / 2; box(black, gw, gh, .025, 0, gy, gz(gy));
     for (let k = 0; k < (m.grille === 'g' ? 3 : m.grille === 'amg' ? 6 : 1); k++) { const sl = m.grille === 'amg' ? box(silver, .02, gh - .02, .03, -gw / 2 + .1 + k * (gw - .2) / 5, gy, gz(gy) - .005) : box(silver, gw - .06, .018, .03, 0, gy + (m.grille === 'g' ? (k - 1) * .06 : 0), gz(gy) - .005); } }
@@ -9352,14 +9323,20 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
     if (m.badge === 'F') for (const [c, xx] of [[0x1a8f3a, -.025], [0xffffff, 0], [0xd10f0f, .025]]) box(cMat('it' + c, () => new THREE.MeshBasicMaterial({color: c})), .025, .012, .014, xx, by + .04, bz - .002); }
   if (m.strakes) for (const s of [-1, 1]) for (let k = 0; k < 5; k++) box(black, .03, .025, 1.1, s * (m.W / 2 + .01), .45 + k * .07, .85);
   if (m.badge === 'P') { const by = m.fy + .02, bz = noseAt(m, by) - .03; box(cMat('pgold', () => new THREE.MeshPhongMaterial({color: 0xd4a62a, shininess: 90})), .07, .09, .012, 0, by, bz); box(tailM, .05, .025, .014, 0, by + .01, bz - .002); box(black, .05, .018, .014, 0, by - .02, bz - .002); }
-  if (m.roundLamps) for (const s of [-1, 1]) { const ly = m.fy + .03, l = mesh(G.hub, lampM, s * (m.W / 2 - .34), ly, gz(ly) + .06); l.scale.set(1, 2.2, 1.6); l.rotation.y = Math.PI / 2; l.rotation.x = -.5; }
+  if (m.roundLamps || m.grille==='g') for (const side of [-1,1]) {
+    const y=m.fy+.02, x=side*(hw-.27);
+    const pos=carContour(m,x,y,gz(y));
+    const bezel=mesh(G.mirror,black,...pos), lens=mesh(G.mirror,lampM,...pos);
+    bezel.scale.set(.117,.14,.065);
+    lens.scale.set(.094,.115,.061); lens.position.z-=.018;
+    bezel.rotation.x=lens.rotation.x=m.roundLamps ? .55 : 0;
+  }
   if (m.grille === 'mbpanel') { const gy = m.fy - .14; box(black, .9, .14, .02, 0, gy, gz(gy)); }
   if (m.badge === 'BMW') { const by = m.fy + .04, bz = noseAt(m, by) - .04; box(black, .11, .11, .012, 0, by, bz); [[-1, 1, 0x2a6fd6], [1, 1, 0xffffff], [-1, -1, 0xffffff], [1, -1, 0x2a6fd6]].forEach(([a, b, c]) => box(cMat('bmw' + c, () => new THREE.MeshBasicMaterial({color: c})), .035, .035, .014, a * .02, by + b * .02, bz - .002)); }
   if (m.badge === 'MB') { const by = m.grille === 'g' || m.grille === 'mb' || m.grille === 'amg' ? m.fy - .06 - (m.grille === 'amg' ? .08 : .11) : m.fy + .04, bz = noseAt(m, by) - .05;
     const ring = mesh(G.wheelRing, silver, 0, by, bz); ring.scale.setScalar(.33);
     for (let k = 0; k < 3; k++) { const sp = box(silver, .012, .05, .012, Math.sin(k * 2.094) * .025, by + Math.cos(k * 2.094) * .025, bz); sp.rotation.z = -k * 2.094; } }
   if (m.spare) { const sp = mesh(G.tire, tireM, 0, 1.0, noseAt(m, 1.0, true) + .16); sp.rotation.y = Math.PI / 2; const cv = mesh(G.rim, paint, 0, 1.0, noseAt(m, 1.0, true) + .18); cv.rotation.y = Math.PI / 2; }
-  if (m.grille === 'g') for (const s of [-1, 1]) { const l = mesh(G.hub, lampM, s * (m.W / 2 - .3), m.fy - .02, gz(m.fy) - .02); l.scale.set(1, 2.4, 2.4); l.rotation.y = Math.PI / 2; }
   if (m.bus) { const ws = box(glassM, m.W - .3, 1.05, .05, 0, 2.38, -3.42); for (const s of [-1, 1]) { box(glassM, .03, .75, 6.8, s * (m.W / 2 + .01), 2.3, .6); box(black, .03, .07, 8.6, s * (m.W / 2 + .015), 1.55, .05); box(black, .03, .07, 8.6, s * (m.W / 2 + .015), 1.8, .05); } box(glassM, m.W - .4, .8, .03, 0, 2.3, 4.47); box(cMat('stop', () => new THREE.MeshBasicMaterial({color: 0xd10f0f})), .04, .35, .35, -m.W / 2 - .05, 2.1, -2.6); }
   if (m.city) { // a low-floor Seoul bus: a big windscreen, long side windows, the route board on the front
     box(glassM, m.W - .2, 1.7, .05, 0, 2.15, -5.56);
@@ -9389,12 +9366,12 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
   }
   const cz = m.cabin ? m.cabin[0] : m.axles[0] + .9, beltY = m.cabin ? noseAtTop(m, cz) : m.floor + .5;
   const mirrors = [], mirror = (x, y, z, width, height, yaw = 0) => {
-    if (m.tesla && x) {
+    if (x) {
       const shell=mesh(G.mirror,paint,x,y,z-.03);
       shell.scale.set(width*.63,height*.7,.079); shell.rotation.y=yaw;
     } else box(black, width + .04, height + .04, .1, x, y, z).rotation.y = yaw;
     const pane = mesh(mirrorGlass, mirrorIdle, x + Math.sin(yaw) * .052, y, z + Math.cos(yaw) * .052);
-    if (m.tesla && x) pane.geometry=teslaMirror;
+    if (x) pane.geometry=ovalMirror;
     pane.scale.set(width, height, 1); pane.rotation.y = yaw;
     mirrors.push(pane);
   };
@@ -9404,43 +9381,40 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
     mirror(x, y, z, .30, .15, -side * .22);
   }
   // The rear-view mirror sits above the dashboard, within reach from the driver's seat.
-  const rearY = m.tesla ? Math.min(m.Ht-.206,(m.eye || m.floor+.61)+.105) : (m.eye || m.floor + .61) + .22;
-  const rearZ = m.tesla ? (m.key === 'rd' ? -.22 : m.seats[0][1]-.14) : m.seats[0][1] - .85;
-  box(black, .055, m.tesla ? .067 : .11, .07, 0, rearY + (m.tesla ? .063 : .11), rearZ);
-  mirror(0, rearY, rearZ, m.tesla ? .27 : .46, m.tesla ? .085 : .16, -.12);
+  const rearY = Math.min(m.Ht-.206,(m.eye || m.floor+.61)+.105);
+  const rearZ = m.seats[0][1]-.14;
+  box(black, .055, .067, .07, 0, rearY + .063, rearZ);
+  mirror(0, rearY, rearZ, .27, .085, -.12);
   // doors: a panel on each side that swings open (Model X back doors lift up like wings, Cybercab's open upwards)
   const doors = [];
   const [dy0, dy1] = m.doorY || [m.yb + .1, Math.min(beltY - .04, m.floor + .38)];
-  for (const [z0, z1, kind = 'hinge'] of m.doors) for (const s of [-1, 1]) {
+  for (const [index,[z0,z1,kind='hinge']] of m.doors.entries()) for (const s of [-1, 1]) {
     const pivot = new THREE.Group(), len = z1 - z0, hgt = dy1 - dy0, up = kind === 'falcon' || kind === 'butterfly';
     const back = kind === 'suicide';
-    pivot.position.set(s * (hw + (m.tesla ? .009 : .02)), up ? dy1 : 0, up ? (z0 + z1) / 2 : back ? z1 : z0); body.add(pivot);
+    pivot.position.set(s * (hw + .009), up ? dy1 : 0, up ? (z0 + z1) / 2 : back ? z1 : z0); body.add(pivot);
     const py = up ? -hgt / 2 : (dy0 + dy1) / 2, pz = up ? 0 : back ? -len / 2 : len / 2;
-    const panel = m.tesla ? mesh(G.fittings.panels[doors.length >> 1],paint,0,py,pz,pivot)
-      : box(paint,.05,hgt,len,0,py,pz,pivot);
-    if (m.tesla) {
-      for (const end of [-1,1]) {
-        const gap = Math.min(...m.axles.map(a=>Math.abs(a-(end<0 ? z0 : z1))));
-        const arch = (m.r+.108)**2-gap**2;
-        const h = arch>0 ? Math.max(.012,dy1-m.r-Math.sqrt(arch)) : hgt;
-        box(black,.005,h,.008,s*.012,py+(hgt-h)/2,pz+end*len/2,pivot);
-      }
-      if (!['ct','cab'].includes(m.key)) {
-        const z = panel.position.z+len*.30, y = panel.position.y+hgt*.33;
-        box(black,.012,.034,.166,s*.015,y,z,pivot);
-        if (m.key === 's' || m.key === 'x') box(silver,.012,.014,.137,s*.02,y,z,pivot);
-      }
-    } else box(silver, .03, .03, .16, s * .03, up ? -hgt * .35 : dy0 + hgt * .7, up ? len * .3 : back ? -len * .75 : len * .75, pivot); // the handle
+    const panel = mesh(G.fittings.panels[index],paint,0,py,pz,pivot);
+    for (const end of [-1,1]) {
+      const gap = Math.min(...m.axles.map(a=>Math.abs(a-(end<0 ? z0 : z1))));
+      const arch = (m.r+.108)**2-gap**2;
+      const h = arch>0 ? Math.max(.012,dy1-m.r-Math.sqrt(arch)) : hgt;
+      box(black,.005,h,.008,s*.012,py+(hgt-h)/2,pz+end*len/2,pivot);
+    }
+    if (!['ct','cab'].includes(m.key)) {
+      const z = pz+len*(back ? -.30 : .30), y = py+hgt*.33;
+      box(black,.012,.034,.166,s*.015,y,z,pivot);
+      if (!m.tesla || m.key==='s' || m.key==='x') box(silver,.012,.014,.137,s*.02,y,z,pivot);
+    }
     doors.push({pivot, panel, side: s, kind, z0, z1, t: 0, want: 0, pulse: 0});
   }
   // inside: dashboard, centre screen, steering wheel (not in a Cybercab) and the seats
   let tablet = null, steeringWheel = null;
-  if (m.cabin || m.key === 'semi') {
-    const dz = (m.cabin ? m.cabin[0] : -2.9) + .14, d0 = m.seats[0];
+  if (m.seats.length) {
+    const d0=m.seats[0], dz=m.cabin ? m.cabin[0]+.14 : d0[1]-.56;
     box(black, m.W - .35, .15, .26, 0, m.floor + .215, dz-.06);
     tablet = box(screenM, .42, .25, .02, 0, m.floor + .43, dz + .15);
     tablet.rotation.x = -.25;
-    if (m.tesla) {
+    if (!m.roverSpeed) {
       const y = m.floor+.27, sx = d0[0];
       box(black,.44,.27,.021,m.key === 'semi' ? .47 : 0,m.floor+.43,dz+.137).rotation.x = -.25;
       box(cMat('ashTrim',()=>new THREE.MeshLambertMaterial({color:0x997459})),m.W-.36,.046,.025,0,y-.028,dz+.074);
@@ -9455,7 +9429,7 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
           cup.rotation.x=Math.PI/2; cup.scale.setScalar(.22);
         }
       }
-      if (['s','x','rd'].includes(m.key)) box(screenM,.29,.105,.025,sx,y+.12,dz+.2);
+      if (!m.tesla || ['s','x','rd'].includes(m.key)) box(screenM,.29,.105,.025,sx,y+.12,dz+.2);
     }
     if (!m.noWheel) {
       // The rim, spokes, horn and thumb switches share the tilted column axis.
@@ -9477,14 +9451,13 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
     }
     for (const [sx, sz] of (m.rv ? m.seats.slice(0, 2) : m.seats)) { box(seatM, .5, .12, .5, sx, m.floor + .1, sz); box(seatM, .5, .5, .1, sx, m.floor + .38, sz + .26); box(seatM, .26, .14, .08, sx, m.floor + .7, sz + .27); }
   }
-  // wheels: tyre, rim with five spokes, centre cap; the front ones steer
+  // wheels: tyre, rim with model-specific spokes, centre cap; the front ones steer
   const wheels = [], track = hw - .09;
   m.axles.forEach((az, ai) => { for (const s of [-1, 1]) {
     const steerG = new THREE.Group(), spin = new THREE.Group();
     steerG.position.set(s * track, m.r, az); steerG.add(spin); body.add(steerG);
     mesh(G.tire, tireM, 0, 0, 0, spin); mesh(G.rim, rimM, 0, 0, 0, spin); mesh(G.hub, silver, 0, 0, 0, spin);
-    if (G.fittings) mesh(G.fittings.wheel, trimM, 0, 0, 0, spin).scale.x = s;
-    else for (let k = 0; k < 5; k++) { const a = k * Math.PI * 2 / 5, sp = box(silver, .02, m.r * .55, .06, s * .14, Math.cos(a) * m.r * .32, Math.sin(a) * m.r * .32, spin); sp.rotation.x = a; }
+    mesh(G.fittings.wheel, trimM, 0, 0, 0, spin).scale.x = s;
     wheels.push({steerG, spin, front: ai === 0});
   } });
   const rig = m.rv ? [] : null;
@@ -9585,7 +9558,7 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
     const x = side * (hw - .19), frontY = m.fy - (m.grille === 'g' ? .28 : .10), rearY = m.ry - .13;
     const lampPosition = (y,back) => {
       const z = noseAt(m,y,back)+(back ? .075 : -.075);
-      return m.tesla && m.key!=='ct' ? teslaContour(m,x,y,z) : [x,y,z];
+      return m.key!=='ct' ? carContour(m,x,y,z) : [x,y,z];
     };
     const lamps = [
       box(signalMat, .31, .10, .065, ...lampPosition(frontY,false)),
@@ -10178,7 +10151,7 @@ function carCam() {
   const c = driving, co = Math.cos(c.yaw), si = Math.sin(c.yaw);
   if (rvLiving) { cam.position.copy(rvPointAt(c, rvLiving.x, 2.25, rvLiving.z)); return; }
   if (carView === 1) { // the driver's seat
-    const [lx, lz] = c.m.seats[0];
+    const [lx, lz] = c.m.seats[taxiRide?.car===c ? 1 : 0];
     cam.position.set(c.x + lx * co + (lz + .1) * si, c.vis + (c.m.eye || c.m.floor + .61), c.z - lx * si + (lz + .1) * co);
     return;
   }
@@ -10260,7 +10233,7 @@ function friendCar(a, p, dt) {
   // your friend sits in the driver's seat
   const co = Math.cos(c.yaw), si = Math.sin(c.yaw), [dx0, dz0] = c.m.seats[0];
   a.g.position.set(c.x + dx0 * co + (dz0 + .25) * si, c.vis + c.m.floor - .47, c.z - dx0 * si + (dz0 + .25) * co); a.g.rotation.y = c.yaw; a.g.scale.setScalar(.7); // seated, under the glass roof
-  a.legs[0].rotation.set(-1.45, 0, 0); a.legs[1].rotation.set(-1.45, 0, 0); a.arms[0].rotation.x = a.arms[1].rotation.x = -1.1;
+  seatedFigure(a,true);
 }
 
 
@@ -10273,7 +10246,7 @@ for (let k = 1; k <= 9; k++) PAINT_KEYS['Digit' + k] = SWAP_COLORS[k - 1];
 function paintCar(c, color, quietly) {
   if (!c || c.color === color) return;
   c.color = color;
-  const paint = c.m.tesla ? teslaPaint(color) : paintMat(color);
+  const paint = carPaint(color);
   for (const m of c.painted) m.material = paint;
   if (quietly) return;
   noise(.5, 'highpass', 4000, 1, .25); // pssshh
@@ -10407,7 +10380,7 @@ function seatFriend(a, p) {
   const yaw = c.yaw + (rear ? c.bends[0] : 0), offset = rear ? .11 : .25;
   a.g.position.set(x + offset * Math.sin(yaw), c.vis + (rear ? .61 : c.m.floor - .47), z + offset * Math.cos(yaw));
   a.g.rotation.y = yaw; a.g.scale.setScalar(.7);
-  a.legs[0].rotation.set(-1.45, 0, 0); a.legs[1].rotation.set(-1.45, 0, 0); a.arms[0].rotation.x = a.arms[1].rotation.x = -.3;
+  seatedFigure(a,false);
   return true;
 }
 
@@ -10547,8 +10520,7 @@ function seatFriendInHeli(a) {
   a.seated = true;
   a.tag.visible = !(passenger?.last === pl && seatView === 1);
   a.g.position.copy(pos); a.g.rotation.y = pl.yaw; a.g.scale.setScalar(.65);
-  for (const leg of a.legs) leg.rotation.set(-1.42, 0, 0);
-  a.arms[0].rotation.x = a.arms[1].rotation.x = seat < 0 ? -1.0 : -.25;
+  seatedFigure(a,seat<0);
   return true;
 }
 
@@ -12169,6 +12141,7 @@ function hwyLaneChange(t, dt) {
   }
 }
 function removeTraffic(t) {
+  if (t.driver) detachWalker(t.driver);
   if (t.parking) {
     const {lot, bay} = t.parking;
     if (lot.busy === t) lot.busy = null;
@@ -12313,7 +12286,7 @@ function spawnParkingCar(lot, bay) {
   if (carHits(x, y + .4, z, yaw, m) || parkingCarOccupied(null, x, y, z, yaw, m)) return;
   const c = addCar(x, y, z, yaw, Math.floor(Math.random() * 12), true, 0, mi);
   c.lightsOn = !initial;
-  const parking = {lot, bay, stage: initial ? 'parked' : 'arriving', index: 1, wait: 10 + Math.random() * 20};
+  const parking = {lot, bay, stage: initial ? 'parked' : 'arriving', elapsed: initial ? 4 : 0, index: 1, wait: 10 + Math.random() * 20};
   const t = {c, parking, axis: g.axis, line: g.line, dir, a: g.axis === 'x' ? x : z, v: 0, cruise: 12, honkT: 0, id: ++trafficSeq};
   traffic.push(t); bay.car = t; bay.initial = false;
   if (!initial) lot.busy = t;
@@ -12364,10 +12337,72 @@ function parkingTrafficDrive(t, points, reverse, dt) {
   t.a = t.axis === 'x' ? c.x : c.z;
   return parking.index >= points.length;
 }
+// A garage walker and the driver who leaves the bay are the same person.
+// Only people on foot belong to peds, so a car cannot hit its own driver.
+function detachWalker(p) {
+  const index=peds.indexOf(p);
+  if (index>=0) peds.splice(index,1);
+  p.g.parent?.remove(p.g);
+}
+function trafficDriver(t,walk=null) {
+  const c=t.c, m=c.m;
+  if (!walk && !t.driver && Math.hypot(c.x-P.x,c.z-P.z)>45) return;
+  if (!t.driver) {
+    const id=Math.abs((t.id || c.id)|0);
+    const look=[0,id%SKINS.length,(id*7)%HAIR.length,(id*3)%SHIRT_C.length,(id*7)%PANTS.length,-1];
+    t.driver=makePed(t.axis,t.line,1,t.a,t.dir,look,true);
+  }
+  const p=t.driver;
+  if (p.death) return;
+  if (walk) {
+    if (p.g.parent!==scene) scene.add(p.g);
+    p.g.visible=!t.remote || t.d===here();
+    if (!t.remote && !peds.includes(p)) peds.push(p);
+    const [distance,returning]=walk, x=-m.W/2-.62, z=m.seats[0][1]-distance;
+    const co=Math.cos(c.yaw), si=Math.sin(c.yaw);
+    p.g.position.set(c.x+co*x+si*z,c.y,c.z-si*x+co*z);
+    p.y=c.y; p.g.scale.setScalar(1);
+    p.g.rotation.set(0,c.yaw+(returning ? Math.PI : 0),0);
+    const stride=Math.sin(distance*5)*.46;
+    for (let i=0;i<2;i++) {
+      p.knees[i].rotation.x=0;
+      p.legs[i].rotation.x=i ? stride : -stride;
+      p.arms[i].rotation.x=i ? -stride : stride;
+    }
+    return;
+  }
+  if (p.g.parent!==c.body) {
+    detachWalker(p); c.body.add(p.g);
+    const [x,z]=m.seats[0], scale=Math.min(.88,(m.Ht-m.floor-.075)/1.04);
+    p.g.position.set(x,m.floor+.12-.738*scale,z+.08);
+    p.g.scale.setScalar(scale); p.g.rotation.set(0,0,0);
+    seatedFigure(p,true);
+  }
+  p.g.visible=Math.hypot(c.x-P.x,c.z-P.z)<48;
+  p.head.rotation.y=-c.steer*.7;
+  for (const [i,arm] of p.arms.entries()) arm.rotation.x=1.38+(i ? -1 : 1)*c.steer*.5;
+}
+function parkedDriver(t,dt) {
+  const p=t.parking;
+  if (t.driver?.death) {
+    if (t.driver.death<=1.3) return false;
+    detachWalker(t.driver); t.driver=null;
+    p.wait=14; p.elapsed=4;
+  }
+  p.elapsed=(p.elapsed || 0)+dt;
+  p.wait-=dt;
+  const returning=p.wait<3;
+  const distance=Math.max(0,Math.min(3.4,1.45*(returning ? p.wait-.5 : p.elapsed-.6)));
+  t.walk=p.wait>.45 && p.elapsed>.5 ? [distance,returning ? 1 : 0] : null;
+  if (distance<.55 && p.wait>0) for (const door of t.c.doors) {
+    if (door.side===-1 && door.z0===t.c.m.doors[0][0]) door.pulse=.28;
+  }
+  return p.wait<=0;
+}
 function updateParkingCar(t, dt) {
   const p = t.parking, {lot, bay} = p, c = t.c;
   if (p.stage === 'parked') {
-    if ((p.wait -= dt) > 0 || lot.busy) return;
+    if (!parkedDriver(t,dt) || lot.busy) return;
     lot.busy = t; p.stage = 'toLift'; p.index = 0; c.lightsOn = true;
   }
   if (p.stage === 'toLift' && parkingTrafficDrive(t, [lot.lift], true, dt)) p.stage = 'liftUp';
@@ -12428,6 +12463,7 @@ function updateTraffic(dt) {
         if (Math.abs(t.offV - t.off) < .12) t.offV = t.off;
       }
     }
+    trafficDriver(t,t.walk);
     syncCar(t.c, dt);
   }
   sendTrafficThroughPortals(traffic);
@@ -12436,8 +12472,9 @@ function updateTraffic(dt) {
     const l = traffic.filter(t => !t.remote).map(t => [t.axis === 'x' ? 0 : 1, t.line, t.dir, Math.round(t.a * 10) / 10, Math.round(t.v * 10) / 10, t.c.color, t.id, t.c.brake ? 1 : 0, t.c.mi, ...(t.hwy ? [t.off * 2] : [])]);
     const p = Object.fromEntries(traffic.filter(t => !t.remote).map(t => [t.id, [t.c.x, t.c.y, t.c.z, t.c.yaw].map(n => +n.toFixed(2))]));
     const s = Object.fromEntries(traffic.filter(t => !t.remote && t.c.signal).map(t => [t.id, t.c.signal]));
-    const sig = JSON.stringify([l, p, s]);
-    if (sig !== trafficSig) { trafficSig = sig; quiet(l.length ? mp.fb.set(R('/traffic/' + mp.uid), {d: here(), l, p, s}) : mp.fb.remove(R('/traffic/' + mp.uid))); }
+    const walkers=Object.fromEntries(traffic.filter(t=>!t.remote && t.walk).map(t=>[t.id,[+t.walk[0].toFixed(2),t.walk[1]]]));
+    const sig = JSON.stringify([l, p, s, walkers]);
+    if (sig !== trafficSig) { trafficSig = sig; quiet(l.length ? mp.fb.set(R('/traffic/' + mp.uid), {d: here(), l, p, s, walkers}) : mp.fb.remove(R('/traffic/' + mp.uid))); }
   }
 }
 function mpTraffic(all) {
@@ -12462,6 +12499,9 @@ function mpTraffic(all) {
       const pose = v.p?.[id];
       t.pose = Array.isArray(pose) && pose.length === 4 && pose.every(Number.isFinite) ? pose : null;
       t.ta = a; t.at = Date.now(); t.v = sp; t.d = v.d; t.c.brake = !!brake;
+      t.id=id;
+      const walk=v.walkers?.[id];
+      t.walk=Array.isArray(walk) && walk.length===2 && walk.every(Number.isFinite) && walk[0]>=0 && walk[0]<=3.4 ? walk : null;
       const signal = v.s?.[id];
       t.c.signal = signal === -1 || signal === 1 ? signal : 0;
     }
@@ -13142,16 +13182,16 @@ function randomLook() {
   const r = n => Math.floor(Math.random() * n), kid = Math.random() < .25 ? 1 : 0;
   return [kid, r(SKINS.length), r(HAIR.length), r(SHIRT_C.length), r(PANTS.length), !kid && Math.random() < .3 ? r(DOGS.length) : -1];
 }
-function makePed(axis, line, side, a, dir, look = randomLook()) {
+function makePed(axis, line, side, a, dir, look = randomLook(), garage = false) {
   const g = new THREE.Group(), [kid, si, hi, shi, pi, di] = look;
   const skin = SKINS[si] || SKINS[0], shirt = SHIRT_C[shi] || SHIRT_C[0], pants = PANTS[pi] || PANTS[0];
-  const {head, arms, legs} = buildFigure(g, skin, shirt, pants, HAIR[hi] || HAIR[0]);
+  const {head, arms, legs, knees} = buildFigure(g, skin, shirt, pants, HAIR[hi] || HAIR[0]);
   let dog = null;
   if (di >= 0 && DOGS[di] !== undefined) { dog = new THREE.Group(); part(dog, DOGS[di], .25, .25, .55, 0, .3, 0); part(dog, 0x5a3a1a, .2, .2, .2, 0, .45, -.33); g.add(dog); dog.position.set(.6 * (side > 0 ? 1 : -1), 0, -.9); }
   if (kid) g.scale.setScalar(.68);
-  scene.add(g);
-  const p = {g, head, arms, legs, dog, axis, line, side, a, dir, look, id: ++pedSeq, v: 1.1 + Math.random() * .5, sp: 0, ph: Math.random() * 6, hop: 0, push: 0, hA: null, y: 0, hp: 12, death: 0};
-  placePed(p); return p;
+  const p = {g, head, arms, legs, knees, garage, dog, axis, line, side, a, dir, look, id: ++pedSeq, v: 1.1 + Math.random() * .5, sp: 0, ph: Math.random() * 6, hop: 0, push: 0, hA: null, y: 0, hp: 12, death: 0};
+  if (!garage) { scene.add(g); placePed(p); }
+  return p;
 }
 function placePed(p) {
   const fa = Math.floor(p.a);
@@ -13174,7 +13214,7 @@ function updatePeds(dt) {
   for (let i = peds.length - 1; i >= 0; i--) if ((!lead || dim !== 'o') && !peds[i].remote) { scene.remove(peds[i].g); peds.splice(i, 1); }
   if ((pedT -= dt) <= 0 && lead) {
     pedT = .6;
-    for (let i = peds.length - 1; i >= 0; i--) if (!peds[i].remote && Math.hypot(peds[i].g.position.x - P.x, peds[i].g.position.z - P.z) > 110) { scene.remove(peds[i].g); peds.splice(i, 1); }
+    for (let i = peds.length - 1; i >= 0; i--) if (!peds[i].remote && !peds[i].garage && Math.hypot(peds[i].g.position.x - P.x, peds[i].g.position.z - P.z) > 110) { scene.remove(peds[i].g); peds.splice(i, 1); }
     for (let tries = 0; tries < 4 && peds.filter(q => !q.remote).length < PED_MAX; tries++) {
       const axis = Math.random() < .5 ? 'x' : 'z', across = axis === 'x' ? P.z : P.x, along = axis === 'x' ? P.x : P.z;
       const line = nearLine(across + (Math.random() - .5) * 140), a = along + (Math.random() - .5) * 140;
@@ -13190,6 +13230,7 @@ function updatePeds(dt) {
       p.g.visible = p.death <= 1.3 && (!p.remote || p.d === here());
       continue;
     }
+    if (p.garage) continue;
     if (p.remote) { // a friend's pedestrian: keep walking, and ease towards where they say it is
       p.a += p.sp * p.dir * dt;
       p.a += (p.ta + p.sp * p.dir * (Date.now() - p.at) / 1000 - p.a) * Math.min(1, 3 * dt);
@@ -13231,7 +13272,7 @@ function updatePeds(dt) {
   pedHelloT -= dt;
   if (mp.on && (pedPubT -= dt) <= 0) { // share yours
     pedPubT = .3;
-    const l = peds.filter(q => !q.remote).map(q => [q.axis === 'x' ? 0 : 1, q.line, q.side, q.dir, Math.round(q.a * 10) / 10, Math.round(q.sp * 10) / 10, q.id, q.death ? 2 : q.hop > 0 ? 1 : 0, ...q.look]);
+    const l = peds.filter(q => !q.remote && !q.garage).map(q => [q.axis === 'x' ? 0 : 1, q.line, q.side, q.dir, Math.round(q.a * 10) / 10, Math.round(q.sp * 10) / 10, q.id, q.death ? 2 : q.hop > 0 ? 1 : 0, ...q.look]);
     const sig = JSON.stringify(l);
     if (sig !== pedSig) { pedSig = sig; quiet(l.length ? mp.fb.set(R('/peds/' + mp.uid), {d: here(), l}) : mp.fb.remove(R('/peds/' + mp.uid))); }
   }
@@ -15981,16 +16022,16 @@ function makeOperaStage() {
   const singer = new THREE.Group(), accompanist = new THREE.Group();
   singer.position.set(0, 7, OPERA.stage); singer.rotation.y = Math.PI; g.add(singer);
   accompanist.position.set(-5.5, 7, -20.8); accompanist.rotation.y = Math.PI; g.add(accompanist);
-  pBox(singer, teal, 1.03, .63, .57, 0, .37, 0);
-  pBox(singer, teal, .68, 1, .47, 0, 1.06, 0);
-  pBox(singer, gold, .66, .12, .48, 0, .95, 0);
-  pBox(singer, skin, .48, .53, .46, 0, 1.82, 0);
-  pBox(singer, dark, .54, .15, .49, 0, 2.08, .035);
-  const arms = [-1, 1].map(side => pBox(singer, skin, .16, .65, .18, side * .41, 1.21, -.02));
-  pBox(accompanist, dark, .64, .76, .43, 0, .93, 0);
-  pBox(accompanist, skin, .46, .48, .43, 0, 1.54, 0);
-  pBox(accompanist, dark, .48, .12, .45, 0, 1.75, 0);
-  const hands = [-1, 1].map(side => pBox(accompanist, skin, .22, .18, .43, side * .32, .89, -.34));
+  roundedPart(singer, teal, 1.03, .9, .57, 0, .46, 0,figureShirt);
+  roundedPart(singer, teal, .68, 1.13, .47, 0, 1.06, 0,figureShirt);
+  roundedPart(singer, gold, .66, .12, .48, 0, .95, 0);
+  roundedPart(singer, skin, .48, .53, .46, 0, 1.82, 0);
+  roundedPart(singer, dark, .54, .15, .49, 0, 2.08, .035);
+  const arms = [-1, 1].map(side => roundedPart(singer, skin, .16, .65, .18, side * .41, 1.21, -.02));
+  roundedPart(accompanist, dark, .64, .76, .43, 0, .93, 0);
+  roundedPart(accompanist, skin, .46, .48, .43, 0, 1.54, 0);
+  roundedPart(accompanist, dark, .48, .12, .45, 0, 1.75, 0);
+  const hands = [-1, 1].map(side => roundedPart(accompanist, skin, .22, .18, .43, side * .32, .89, -.34));
   pBox(g, dark, 2.2, .7, 1.35, -5.5, 8.05, -19.6);
   pBox(g, white, 1.82, .07, .28, -5.5, 7.99, -20.36);
   for (const x of [-6.3, -4.7]) pBox(g, dark, .15, .84, .15, x, 7.42, -19.6);
@@ -17348,12 +17389,9 @@ CMDS.province = CMDS.territory = a => regionCommand('ca', a);
 
 function sportsActor(parent, jersey, hockey) {
   const g = new THREE.Group();
-  part(g, jersey, .65, .67, .38, 0, .95, 0);
-  part(g, 0xcb956c, .43, .43, .42, 0, 1.48, 0);
-  part(g, jersey, .49, .16, .46, 0, 1.69, 0);
-  if (!hockey) part(g, jersey, .46, .06, .29, 0, 1.64, -.23);
-  const legs = [-1, 1].map(s => part(g, 0x253040, .2, .56, .23, s * .18, .36, 0));
-  const arms = [-1, 1].map(s => part(g, jersey, .18, .57, .19, s * .4, .95, -.06));
+  const {arms,legs,head}=buildFigure(g,0xcb956c,jersey,0x253040,0x38251a);
+  roundedPart(head,jersey,.369,.218,.39,0,.288,0);
+  if (!hockey) roundedPart(head,jersey,.36,.042,.26,0,.242,-.172);
   if (hockey) {
     const stick = part(g, 0x9c5a32, .055, 1.08, .055, .47, .53, -.37);
     stick.rotation.x = -.35; part(g, 0x222428, .07, .09, .37, .47, .09, -.62);
@@ -18941,6 +18979,7 @@ function updateForeignTraffic(dt) {
       t.c.yaw = laneYaw(t.axis, t.dir); t.c.steer = 0;
     }
     moveTrafficCar(t, dt, t.line + fLane(t.C, t.axis, t.dir), trafficRoom(t, dt));
+    trafficDriver(t);
     syncCar(t.c, dt);
   }
   sendTrafficThroughPortals(fTraffic);
@@ -20288,6 +20327,83 @@ CMDS.tp = arg => {
   P.fly = false; P.yaw = Math.atan2(x - cx, z - cz); P.pitch = Math.atan2(.5 - EYE, Math.hypot(x - cx, z - cz));
   return job?.kind === 'build' ? '🏗 Right-click or tap the yellow controls to start the lift.' : '🏗 Construction site. Type /job build to start work.';
 };
+// The concert uses the world's original Seoul starting point, independent
+// of later bed saves. The video is loaded only in the audience area.
+let concert=null, concertSeed=null, concertClosed=false;
+const stageMatrix=new THREE.Matrix4(), stagePixels=new THREE.Matrix4();
+function seoulStage() {
+  if (!concert) {
+    const g=new THREE.Group(), meters=[];
+    const dark=new THREE.MeshLambertMaterial({color:0x161622});
+    const red=new THREE.MeshBasicMaterial({color:0xff2447});
+    const white=new THREE.MeshBasicMaterial({color:0xffebdf});
+    pBox(g,dark,11,.48,2,0,.16,0);
+    pBox(g,dark,8.35,5.65,.38,0,3.25,0);
+    showSign(g,'CORTIS','#bf102b',8,.86,0,5.55,.21);
+    showSign(g,'REDRED','#30091c',7.2,2.15,0,3.28,.21);
+    showSign(g,'SEOUL   /   LIVE','#160c1e',5,.54,0,1.87,.21);
+    showSign(g,'Walk closer to watch  ·  /cortis','#281027',7,.46,0,.64,1.01);
+    for (const side of [-1,1]) {
+      pBox(g,red,.065,5.68,.08,side*4.11,3.26,.21);
+      pBox(g,dark,.84,4.1,.8,side*4.72,2.4,0);
+      for (let j=0;j<4;j++) {
+        const speaker=new THREE.Mesh(ovalMirror,new THREE.MeshBasicMaterial({color:0x393745}));
+        speaker.scale.set(.64,.64,1); speaker.position.set(side*4.72,1+j*.93,.41); g.add(speaker);
+      }
+    }
+    for(let i=0;i<29;i++) {
+      const x=(i-14)*.27;
+      meters.push(pBox(g,i%4 ? red : white,.19,.2,.08,x,1,.26));
+      if (!(i%2)) pBox(g,white,.21,.08,.08,x,5.996,.24);
+    }
+    scene.add(g); concert={g,meters};
+  }
+  if (concertSeed!==SEED) {
+    const [x,y,z]=naturalSpawn() || [8.5,LOW-4,8.5];
+    concertSeed=SEED;
+    const ground=colTop(Math.floor(x),Math.floor(z)-10)+1;
+    concert.g.position.set(x,ground,z-10);
+    concert.spawn=[x,y,z];
+  }
+  return concert;
+}
+function updateConcert(now) {
+  if (dim!=='o' || !playing || dead || Math.hypot(P.x-8,P.z-8)>360) {
+    if (concert) concert.g.visible=false;
+    if (dim!=='o' || Math.hypot(P.x-8,P.z-8)>360) concertClosed=false;
+    if (!redredPlayer.hidden) syncRedred(false);
+    return;
+  }
+  const {g,meters}=seoulStage(), pos=g.position;
+  const dx=P.x-pos.x, dz=P.z-pos.z;
+  g.visible=Math.hypot(dx,dz)<80;
+  if (g.visible && !reduceMotion) meters.forEach((bar,i)=>{
+    bar.scale.y=.06+.31*Math.abs(Math.sin(now*.004+i*.54));
+    bar.position.y=.91+bar.scale.y/2;
+  });
+  const near=dz>1.6 && dz<8.6 && Math.abs(dx)<5.4 && Math.abs(P.y-pos.y)<3;
+  if (!near) concertClosed=false;
+  // Map the 16:9 iframe onto the billboard using the game camera.
+  const facing=near && Math.cos(cam.rotation.y)*dz+Math.sin(cam.rotation.y)*dx>Math.hypot(dx,dz)*.68
+    && Math.abs(cam.rotation.x-Math.atan2(pos.y+3-cam.position.y,dz))<.8;
+  const show=facing && !concertClosed && S.on && !driving && !passenger && !riding;
+  if (redredPlayer.hidden !== !show) syncRedred(show);
+  if (!show) return;
+  const scale=7.04/640;
+  stageMatrix.set(scale,0,0,pos.x-3.52, 0,-scale,0,pos.y+5.1, 0,0,1,pos.z+.29, 0,0,0,1);
+  stageMatrix.premultiply(cam.matrixWorldInverse).premultiply(cam.projectionMatrix);
+  const w=innerWidth/2,h=innerHeight/2;
+  stagePixels.set(w,0,0,w, 0,-h,0,h, 0,0,1,0, 0,0,0,1);
+  redredPlayer.style.transform='matrix3d('+stageMatrix.premultiply(stagePixels).elements.join(',')+')';
+}
+const tpBeforeConcert=CMDS.tp;
+CMDS.tp=arg=>/^(cortis|redred|코르티스)$/i.test((arg||'').trim()) ? CMDS.cortis() : tpBeforeConcert(arg);
+CMDS.cortis=()=>{
+  if (dim!=='o') return 'Visit the concert in the big world.';
+  const [x,y,z]=seoulStage().spawn;
+  goTo(x,y,z); P.yaw=0; P.pitch=.12; concertClosed=false;
+  return 'CORTIS · REDRED at Seoul spawn. Walk toward the screen with sound on.';
+};
 function makeCrane(g) {
   const root = new THREE.Group(), boom = new THREE.Group(), trolley = new THREE.Group();
   const [x, z] = gCell(g, -8, 12);
@@ -20685,6 +20801,8 @@ function updateTaxiRide(dt) {
   const r = taxiRide;
   if (!r) return;
   if (driving === r.car) {
+    if (!r.traffic) r.traffic={c:r.car,axis:'x',line:nearLine(r.car.z),a:r.car.x,dir:1};
+    trafficDriver(r.traffic);
     r.dist += Math.abs(r.car.speed) * dt;
     if (r.odawara && autopilot) {
       r.stall = Math.abs(r.car.speed) < .4 ? r.stall + dt : 0;
@@ -21900,6 +22018,7 @@ function loop(now) {
   const zoom = riding?.heli && riding.forwardView ? Math.min(1, cam.aspect / .76) : 1;
   if (cam.zoom !== zoom) { cam.zoom = zoom; cam.updateProjectionMatrix(); }
   cam.updateMatrixWorld();
+  updateConcert(now);
   const hb = getBlock(Math.floor(cam.position.x), Math.floor(cam.position.y), Math.floor(cam.position.z)), hw = IS_WATER[hb] === 1, hl = IS_LAVA[hb] === 1;
   if (hw !== headInWater) { headInWater = hw; tintEl.hidden = !hw && !hl; }
   if (hl !== headInLava) { headInLava = hl; tintEl.classList.toggle('lava', hl); tintEl.hidden = !hw && !hl; }
