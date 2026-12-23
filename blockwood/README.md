@@ -398,7 +398,8 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   and opens again when you head out. **Traffic** drives on the roads near you: cars keep to the right, stop at
   red lights, keep a gap behind each other and stop and honk if you (or a friend) are in their way (you can
   bump into them, but not get in). In multiplayer everyone sees the same traffic: one player near each group
-  drives it and shares it.
+  drives it and shares it. Each shared update carries the time it was sent, so cars move smoothly for
+  everyone else and never slide backwards when an update arrives late.
   **Gas stations** have a red canopy over two fuel pumps, two Tesla Superchargers, a little shop and a GAS sign.
   The Tesla's battery runs down as you drive (about 4½ minutes flat out; the info line shows it), and when it's
   empty the car only crawls. Stop next to a Supercharger to charge, and watch the charging power on the driving display.

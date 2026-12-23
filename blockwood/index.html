@@ -12640,16 +12640,24 @@ function updateTraffic(dt) {
     if (t.remote) {
       t.c.g.visible = t.d === here();
       if (t.pose) {
-        const [x, y, z, yaw] = t.pose, k = Math.min(1, 5 * dt);
-        const coast = Math.max(0, Math.min(.35, (Date.now() - t.at) / 1000));
-        t.c.x += (x - Math.sin(yaw) * t.v * coast - t.c.x) * k;
+        // Guess where the car is now from when its driver sent the pose (not when it got here), so a slow
+        // update doesn't drag the guess backwards. A moving car never slides back: it waits for the guess instead.
+        const [x, y, z, yaw] = t.pose, k = Math.min(1, 5 * dt), fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+        const coast = Math.max(0, Math.min(.6, (serverNow() - t.sent) / 1000));
+        const gx = x + fx * t.v * coast, gz = z + fz * t.v * coast;
+        let mx = (gx - t.c.x) * k, mz = (gz - t.c.z) * k;
+        if (Math.hypot(gx - t.c.x, gz - t.c.z) > 8) { mx = gx - t.c.x; mz = gz - t.c.z; } // far off (a turn, a portal): jump there
+        else if (t.v > .3) { const back = mx * fx + mz * fz; if (back < 0) { mx -= fx * back; mz -= fz * back; } }
+        t.c.x += mx;
         t.c.y += (y - t.c.y) * k;
-        t.c.z += (z - Math.cos(yaw) * t.v * coast - t.c.z) * k;
+        t.c.z += mz;
         t.c.yaw += Math.atan2(Math.sin(yaw - t.c.yaw), Math.cos(yaw - t.c.yaw)) * k;
         t.a = t.axis === 'x' ? t.c.x : t.c.z;
       } else {
+        const was = t.a;
         t.a += t.v * t.dir * dt;
-        t.a += (t.ta + t.v * t.dir * (Date.now() - t.at) / 1000 - t.a) * Math.min(1, 3 * dt);
+        t.a += (t.ta + t.v * t.dir * Math.min(.6, (serverNow() - t.sent) / 1000) - t.a) * Math.min(1, 3 * dt);
+        if (t.v > .3 && (t.a - was) * t.dir < 0 && Math.abs(t.ta - t.a) < 8) t.a = was; // no sliding back
         placeTraffic(t);
       }
       t.c.speed = t.v;
@@ -12675,7 +12683,7 @@ function updateTraffic(dt) {
     const s = Object.fromEntries(traffic.filter(t => !t.remote && t.c.signal).map(t => [t.id, t.c.signal]));
     const walkers=Object.fromEntries(traffic.filter(t=>!t.remote && t.walk).map(t=>[t.id,[+t.walk[0].toFixed(2),t.walk[1]]]));
     const sig = JSON.stringify([l, p, s, walkers]);
-    if (sig !== trafficSig) { trafficSig = sig; quiet(l.length ? mp.fb.set(R('/traffic/' + mp.uid), {d: here(), l, p, s, walkers}) : mp.fb.remove(R('/traffic/' + mp.uid))); }
+    if (sig !== trafficSig) { trafficSig = sig; quiet(l.length ? mp.fb.set(R('/traffic/' + mp.uid), {d: here(), ts: serverNow(), l, p, s, walkers}) : mp.fb.remove(R('/traffic/' + mp.uid))); }
   }
 }
 function mpTraffic(all) {
@@ -12697,8 +12705,10 @@ function mpTraffic(all) {
       if (Math.abs(a - t.a) > 10) t.a = a;
       t.axis = axis; t.line = line; t.dir = dir > 0 ? 1 : -1;
       if (t.hwy && e.length > 9) t.off = Math.max(-9, Math.min(9, e[9] / 2));
-      const pose = v.p?.[id];
-      t.pose = Array.isArray(pose) && pose.length === 4 && pose.every(Number.isFinite) ? pose : null;
+      const pose = v.p?.[id], newPose = Array.isArray(pose) && pose.length === 4 && pose.every(Number.isFinite) ? pose : null;
+      // Any player's traffic update brings everyone's again: only a changed pose restarts this car's guess.
+      if (String(newPose) !== String(t.pose) || a !== t.ta) t.sent = Number.isFinite(v.ts) && Math.abs(serverNow() - v.ts) < 5000 ? v.ts : serverNow();
+      t.pose = newPose;
       t.ta = a; t.at = Date.now(); t.v = sp; t.d = v.d; t.c.brake = !!brake;
       t.id=id;
       const walk=v.walkers?.[id];
