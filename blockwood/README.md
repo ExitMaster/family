@@ -462,7 +462,7 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   but all four driving views lose visibility. Tesla Reality View stays clear and takes priority over turn cameras
   during a downpour. Try `/rain` or `/storm` on an open road.
   Cars have matching front and rear plates. Stop in your own car and type `/plate` to read yours,
-  `/plate ABC123` to choose up to seven letters or digits, or `/plate reset` for the original.
+  `/plate 48모3982` to set up to 12 characters (including Korean, other scripts, spaces and hyphens), or `/plate reset` for the original.
   Use `/plate swap` to exchange plates with your closest parked car within 15 blocks. Trunk contents stay with each car.
   Road traffic uses the same block collisions, gravity, and water drag as player cars. AI cars keep a larger gap
   at speed, yield when cross traffic is in the intersection, and check for faster cars before changing lanes.
