@@ -543,6 +543,10 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   to the south). Each has a runway with white markings, a taxiway, an apron with Korean Air, Asiana, Jeju Air and
   T'way planes parked at the gates, jet bridges, a long glass terminal with an arched roof, check-in counters, a
   departures board, parking by the road and a control tower. A plane lands and another takes off every 70 seconds.
+  Park in a marked bay outside any airport and get out for a ticket with the airport code and your plate.
+  Type `/plate` on foot to see your tickets again. Match the number on the front or back of your car.
+  Other travelers’ cars are locked. For cars parked at airports, `/tp car` and `/smart summon` show the plate
+  so you can find the car yourself. The usual shortcuts work again once you leave the lot.
   `/tp incheon airport` (or `/tp gmp`, `/tp cju`) takes you to the terminal. Type `/flight` to see which cities and
   airlines fly nonstop from that airport. `/flight paris on air france` chooses your airline by name, and `/flight paris on af`
   does the same by code. Routes without a nonstop flight show where to change planes. Gates, check-in counters and

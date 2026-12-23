@@ -418,6 +418,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Eat</dt><dd>Right click while holding food (Survival)</dd>
       <dt>Villagers</dt><dd>Right click a villager to trade for emeralds (Survival)</dd>
       <dt>Taxi</dt><dd><code>/taxi 강남역</code> (or school, mart, maple xi, X Z): a 택시 drives you there and you pay the meter</dd>
+      <dt>Airport parking</dt><dd>Type /plate on foot to check your ticket. Match the plate on the car to find it in the lot.</dd>
       <dt>Car plates</dt><dd>Stop in your own car. Use /plate 48모3982, /plate swap or /plate reset.</dd>
       <dt>Car trunk</dt><dd>Right-click the back of your parked car to store items in six slots. Empty it before picking up the car.</dd>
       <dt>Motorhome</dt><dd>Right-click a friend’s motorhome to take one of three passenger seats. When parked, the driver presses <kbd>Ctrl</kbd>+<kbd>S</kbd> or taps Cabin. Walk up to the cooktop, refrigerator, storage, bunks, or tent kit and press <kbd>E</kbd> or tap Use. Right-click the rear hatch from outside to open the trunk.</dd>
@@ -1786,6 +1787,8 @@ function shapeTop(b, bx, by, bz, lx, lz) {
 }
 const shapeTopAt = (b, x, y, z) => shapeTop(b, x, y, z, Math.max(0, Math.min(1, P.x - x)), Math.max(0, Math.min(1, P.z - z)));
 function collides() {
+  if (airportCars.some(c=>P.y<c.y+c.m.Ht && P.y+PHGT>c.y &&
+      Math.abs(P.x-c.x)<c.m.W/2+HW && Math.abs(P.z-c.z)<c.m.L/2+HW)) return true;
   const x0 = Math.floor(P.x - HW), x1 = Math.floor(P.x + HW), y0 = Math.floor(P.y), y1 = Math.floor(P.y + PHGT);
   const z0 = Math.floor(P.z - HW), z1 = Math.floor(P.z + HW);
   for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
@@ -1953,7 +1956,8 @@ function act(button, repeat = false) {
     if (sg) { if (button === 2) editSign(sg, signs.get(sg), false); else breakSign(sg); return; }
     if (button === 2 && (boardKTX() || boardTrain() || boardFTrain() || boardFH())) return;
     if (button === 2 && openCarTrunk(Math.min(5, far))) return;
-    const car = carHit(Math.min(5, far));
+    const car = carHit(Math.min(5, far), airportCars.length ? cars.concat(airportCars) : cars);
+    if (car?.airportVisitor) { if (!repeat) toast(plateName(car)+' · Locked · /plate for your parking ticket',2400); return; }
     if (car) { if (button === 2) enterCar(car); else pickCar(car); return; }
     const ped = pedHit(Math.min(5, far));
     if (ped) { if (button === 2) greetPed(ped); else hurtPed(ped, mode === 'c' ? 5 : damageOf()); return; }
@@ -2022,7 +2026,7 @@ function act(button, repeat = false) {
   } else if (button === 2) {
     if (s && (s.id === PLANE || s.id === HELICOPTER)) { placePlane(target.px + .5, target.py, target.pz + .5, s.id === HELICOPTER); return; }
     if (s && s.id === SIGN) { placeSign(target); return; }
-    if (s && MODEL_BY_ITEM[s.id]) { placeCar(target.px + .5, target.py, target.pz + .5, MODEL_BY_ITEM[s.id].i); if (mode === 's') use1(sel); return; }
+    if (s && MODEL_BY_ITEM[s.id]) { if (placeCar(target.px + .5, target.py, target.pz + .5, MODEL_BY_ITEM[s.id].i) && mode === 's') use1(sel); return; }
     if (s && s.id === FLINT) { useFlint(); return; }
     if (s && s.id === ENDEYE) { useEye(); return; }
     if (!s || !isBlock(s.id)) return;
@@ -2121,6 +2125,7 @@ function unloadFar() {
 function resetWorld() {
   clearCreekCast();
   clearParkingTraffic();
+  clearAirportParking();
   clearTornado();
   habitatSeals.clear(); airInDome = false; airPoll = 0; suitAir = SUIT_CAPACITY;
   lavaQ.clear(); waterQ.clear();
@@ -9343,6 +9348,7 @@ function mountPlates(c, code) {
 }
 CMDS.plate = (arg='') => {
   const c=driving, text=arg.trim().normalize('NFC').toUpperCase();
+  if (!c && !text) return parkedTickets() || 'No cars parked at an airport.';
   if (!c || c.jobCar || c.borrow || c.borrowedBy || !cars.includes(c) || Math.abs(c.speed)>.15)
     return 'Stop in your own car to change its plates.';
   if (!text) return plateName(c)+' · /plate 48모3982 · /plate swap · /plate reset';
@@ -9829,6 +9835,7 @@ function deliverTrafficThroughPortals(dt) {
 
 function placeCar(x, y, z, mi = 0) {
   const yaw = P.yaw, m = modelOf(mi);
+  if (airportCars.some(o=>carsOverlap({x,y,z,yaw,m},o))) { toast('That space is taken.'); return null; }
   for (let i = 0; i < 6 && (carHits(x, y + .3, z, yaw, m) || carHits(x, y + 1.3, z, yaw, m)); i++) y += 1;
   const c = addCar(x, y, z, yaw, m.color !== undefined ? m.color : Math.floor(Math.random() * 14), false, 0, mi);
   saveDirty = true;
@@ -9900,6 +9907,7 @@ function exitCar() {
   P.vx = P.vy = P.vz = 0; st.fallY = null; c.speed = 0; c.steer = 0;
   saveDirty = true;
   if (c.borrow) returnCar(c);
+  else if (!c.jobCar && lotAt(c)) toast('Parking ticket · '+parkingTicket(c)+' · /plate to check again',5000);
 }
 function humOn() {
   const ctx = audio();
@@ -10078,10 +10086,10 @@ function moveCar(c, dt) {
   else if (!carHits(c.x, c.y + 1.3, c.z, nyaw, M) && !carHits(c.x, c.y + .3, c.z, nyaw, M)) c.yaw = nyaw;
   const travel = Math.abs(c.speed) * dt;
   const vehicles = c === driving && travel > 4
-    ? [...cars, ...traffic.map(t => t.c), ...fTraffic.map(t => t.c), ...friendCarList()].filter(o =>
+    ? [...airportCars, ...cars, ...traffic.map(t => t.c), ...fTraffic.map(t => t.c), ...friendCarList()].filter(o =>
       o !== c && o.g.visible && !(c.borrow && o.id === c.id && o.owner === c.borrow.owner) &&
       Math.hypot(o.x - c.x, o.z - c.z) <= travel + c.m.L + o.m.L)
-    : [];
+    : airportCars;
   for (let n = Math.max(1, Math.ceil(travel / .8)), sdt = dt / n, k = 0; k < n; k++) { // in small steps, so a fast car can't skip through a wall
     const nx = c.x - Math.sin(c.yaw) * c.speed * sdt, nz = c.z - Math.cos(c.yaw) * c.speed * sdt;
     const fd = Math.sign(c.speed) || 1, hit = y => M.rv ? rvHits(nx, y, nz, c.yaw, c.bends) : carFront(nx, y, nz, c.yaw, M, fd); // only what's ahead (the back of the car can be uphill on a ramp)
@@ -10969,6 +10977,91 @@ function apInit(A) {
 const apName = A => lang === 'en' ? A.en : A.ko;
 const airportAt = (x, z, pad = 0) => AIRPORTS.find(A => x >= A.x0 - pad && x <= A.x1 + pad && z >= A.z0 - pad && z <= A.z1 + pad) || null;
 const roofH = (A, z) => ROAD_Y + 13 + Math.round(4 * Math.sin(Math.PI * (z - A.tA) / (A.tL - A.tA)));
+// Airport visitors are scenery with collision, never player inventory or network cars.
+// The same seed and bay give the same car, even after a flight away and back.
+const airportCars = [];
+const lotModels = ['yl','3','y','s','i5','son','ava','k5','ev6'].map(key => MODELS.find(m => m.key === key));
+const LOT_START = 212, LOT_ROWS = 6, LOT_PITCH = 12;
+function lotAt(c) {
+  const A = dim === 'o' && airportAt(c.x,c.z);
+  return A && Math.abs(c.y-ROAD_Y-1)<2 && c.z>=A.z0+LOT_START && c.z<A.z0+LOT_START+LOT_ROWS*LOT_PITCH ? A : null;
+}
+function parkingTicket(c) {
+  return lotAt(c).key.toUpperCase()+' · '+plateName(c);
+}
+function parkedTickets() {
+  const parked = cars.filter(c => !c.jobCar && !c.borrowedBy && !c.borrow && lotAt(c));
+  return parked.length ? 'Airport parking · '+parked.map(parkingTicket).join(' / ') : null;
+}
+function lotStripe(dx,dz) {
+  // Eight bays per bank, with an eight-block crossing opposite the terminal doors.
+  const u = dx%40, v = (dz-LOT_START)%LOT_PITCH;
+  return (u<=16 || u>=24) && v<=6 && (!v || dx%4===0);
+}
+function visitorPlate(A, slot, taken) {
+  const n = Math.floor(hash2(A.x0,A.z0,slot)*9000);
+  const syllables = '가나다라마거너더러머버서어저고노도로모보소오조';
+  const prefix = A.intl ? A.key.toUpperCase()+'-' :
+    String(10+n%90)+syllables[Math.floor(n/90)%syllables.length];
+  // A permutation of four-digit suffixes avoids duplicates between bays.
+  let number = (slot*137 + Math.floor(hash2(A.x0,A.z0,69)*10000))%10000;
+  while (taken.has(prefix+String(number).padStart(4,'0'))) number=(number+1)%10000;
+  return prefix+String(number).padStart(4,'0');
+}
+let lotRefresh=0;
+function clearAirportParking() {
+  for (const c of airportCars) scene.remove(c.g);
+  airportCars.length=0; lotRefresh=0;
+}
+function updateAirportParking(dt) {
+  const A = dim==='o' && airportAt(P.x,P.z,48);
+  if (!A || P.z<A.z0+LOT_START-48 || P.z>A.z1+48 || Math.abs(P.y-ROAD_Y)>45) {
+    clearAirportParking();
+    return;
+  }
+  if ((lotRefresh-=dt)>0) return;
+  lotRefresh=.3;
+  // A car left behind may still be hidden on the first frame after landing.
+  const occupied=[...cars.filter(c=>!c.borrowedBy),...friendCarList(),...traffic.map(t=>t.c),...fTraffic.map(t=>t.c)]
+    .filter(c=>Math.abs(c.x-P.x)<70 && Math.abs(c.z-P.z)<70 && Math.abs(c.y-ROAD_Y-1)<2);
+  const taken=new Set(occupied.map(plateName)), bays=[];
+  const center=Math.floor((P.x-A.x0)/4), y=ROAD_Y+1;
+  for (let col=Math.max(0,center-13); col<=Math.min(AP_W/4-1,center+13); col++) {
+    if (col%10===4 || col%10===5) continue;
+    for (let row=0; row<LOT_ROWS; row++) {
+      const slot=col*LOT_ROWS+row, x=A.x0+col*4+2.5, z=A.z0+LOT_START+row*LOT_PITCH+3.5;
+      const d=Math.hypot(P.x-x,P.z-z);
+      if (d>50 || hash2(x,z,716)>.68) continue;
+      const m=lotModels[Math.floor(hash2(x,z,717)*lotModels.length)];
+      const yaw=hash2(x,z,718)<.5 ? 0 : Math.PI;
+      const bay={x,y,z,yaw,m,slot,d};
+      if (occupied.some(o=>carsOverlap(bay,o,true))) continue;
+      bays.push(bay);
+    }
+  }
+  bays.sort((a,b)=>a.d-b.d);
+  bays.length=Math.min(bays.length,TOUCH ? 26 : 40);
+  const wanted=new Set(bays.map(b=>b.x+','+b.z));
+  for (let i=airportCars.length-1;i>=0;i--) {
+    const c=airportCars[i];
+    if (!wanted.has(c.x+','+c.z)) { scene.remove(c.g); airportCars.splice(i,1); }
+  }
+  let budget=4;
+  for (const {x,z,yaw,m,slot} of bays) {
+    const plate=visitorPlate(A,slot,taken);
+    taken.add(plate);
+    const old=airportCars.find(c=>c.x===x && c.z===z);
+    if (old) { if (old.plateText!==plate) setPlate(old,plate); continue; }
+    if ((Math.abs(P.x-x)<1.5 && Math.abs(P.z-z)<3) || carHits(x,y+.45,z,yaw,m) ||
+        carHits(x,y+1.25,z,yaw,m) || !SOLID[getBlock(Math.floor(x),y-1,Math.floor(z))]) continue;
+    if (budget===0) { lotRefresh=0; break; }
+    budget--;
+    const colors=[0,0,0,1,2,2,3,4,4,5];
+    const c=addCar(x,y,z,yaw,colors[Math.floor(hash2(x,z,719)*colors.length)],true,1000000001+slot,m.i,plate);
+    c.airportVisitor=true;
+    airportCars.push(c);
+  }
+}
 function buildAirports(cx, cz, inC, set, at, fillUnder) {
   const ox = cx * CS, oz = cz * CS, y = ROAD_Y;
   for (const A of AIRPORTS) {
@@ -10988,7 +11081,7 @@ function buildAirports(cx, cz, inC, set, at, fillUnder) {
       else if (dz >= 52 && dz <= 147 && inX(40, AP_W - 41)) b = A.gates.some(g => x === g + 1) && dz >= 100 ? B2.road_yellow : B2.smooth_stone; // the apron, lead-in lines to the gates
       else if (dz >= 148 && dz <= 203 && inX(60, AP_W - 61)) b = B2.smooth_stone; // the terminal floor
       else if (dz >= 204 && dz <= 211) b = dz === 204 || dz === 211 ? B2.road_white : B2.asphalt; // the drop-off lane
-      else if (dz >= 212 && dz <= AP_D - 4) b = (dz - 212) % 14 === 0 || ((dz - 212) % 14 <= 12 && dx % 4 === 0) ? B2.road_white : B2.asphalt; // parking
+      else if (dz >= LOT_START && dz <= AP_D - 4) b = lotStripe(dx,dz) ? B2.road_white : B2.asphalt; // parking
       set(x, y, z, b);
     }
     // the terminal: glass walls with steel columns, an arched steel roof with lamps, doors on the landside
@@ -12618,8 +12711,8 @@ function mpTraffic(all) {
 }
 function clearRemoteTraffic() { for (const t of traffic.slice()) if (t.remote) removeTraffic(t); trafficSig = ''; }
 // bumping into traffic while you drive
-function carsOverlap(c, other) {
-  if (other === c || !other.g.visible || Math.abs(other.y - c.y) > 2) return false;
+function carsOverlap(c, other, includeHidden = false) {
+  if (other === c || (!includeHidden && !other.g.visible) || Math.abs(other.y - c.y) > 2) return false;
   const dx = other.x - c.x, dz = other.z - c.z;
   const a = c.m, b = other.m, reach = (Math.hypot(a.L, a.W) + Math.hypot(b.L, b.W)) / 2;
   if (dx * dx + dz * dz >= reach * reach) return false;
@@ -13466,6 +13559,7 @@ function tpToCar(q) {
   if (mine && !best) return "You don't have a car yet. Get one from the Creative inventory or with /give tesla model y";
   if (!best) best = near([...traffic.map(t => t.c), ...(mp.on ? friendCarList() : [])].filter(c => c.mi === m.i));
   if (!best) return `There's no ${m.name} around. Get one with /give ${m.name.toLowerCase()}`;
+  if (best!==driving && cars.includes(best) && lotAt(best)) return 'Find your parked car by plate · '+parkingTicket(best);
   if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   const co = Math.cos(best.yaw), si = Math.sin(best.yaw), lx = best.m.W / 2 + 1;
   P.x = best.x - lx * co; P.z = best.z + lx * si; P.y = best.y + .2; P.vx = P.vy = P.vz = 0; st.fallY = null;
@@ -13776,7 +13870,7 @@ function renderCarMirrors(now) {
 // how close things are on each side of a car: front, right, back, left (metres)
 function carGaps(c) {
   const m = c.m, co = Math.cos(c.yaw), si = Math.sin(c.yaw), out = [9, 9, 9, 9], fl = Math.floor;
-  const others = [...cars, ...traffic.map(t => t.c), ...(mp.on ? friendCarList() : [])].filter(o => o !== c && o.g.visible !== false && Math.hypot(o.x - c.x, o.z - c.z) < 12);
+  const others = [...airportCars, ...cars, ...traffic.map(t => t.c), ...(mp.on ? friendCarList() : [])].filter(o => o !== c && o.g.visible !== false && Math.hypot(o.x - c.x, o.z - c.z) < 12);
   const blocked = (wx, wz) => {
     if (SOLID[getBlock(fl(wx), fl(c.y + .4), fl(wz))] || SOLID[getBlock(fl(wx), fl(c.y + 1.1), fl(wz))]) return true;
     for (const o of others) { const dx = wx - o.x, dz = wz - o.z, oc = Math.cos(o.yaw), os = Math.sin(o.yaw); if (Math.abs(dx * oc - dz * os) < o.m.W / 2 && Math.abs(dx * os + dz * oc) < o.m.L / 2 && Math.abs(o.y - c.y) < 2) return true; }
@@ -14112,7 +14206,7 @@ function autopilotClearance(c, ap, pose, want, dt, heightAtPose) {
   if (ap.scanT > 0) return ap.clearance;
   ap.scanT = .09;
   ap.solid = false;
-  const nearbyCars = [...cars, ...traffic.map(t => t.c), ...fTraffic.map(t => t.c), ...friendCarList()]
+  const nearbyCars = [...airportCars, ...cars, ...traffic.map(t => t.c), ...fTraffic.map(t => t.c), ...friendCarList()]
     .filter(other => other !== c && !(c.borrow && other.id === c.id && other.owner === c.borrow.owner)
       && other.g.visible && Math.abs(other.y - c.y) < (heightAtPose ? 10 : 2) && Math.hypot(other.x - c.x, other.z - c.z) < 58);
   const horizon = Math.min(52, Math.max(7, Math.max(c.speed, Math.min(want, 20)) ** 2 / 14 + 4));
@@ -14161,6 +14255,7 @@ function smartSummon() {
   const c = cars.find(o => o.id === lastCarId) || cars.slice().sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0];
   if (!c) return "You don't have a car to summon";
   if (driving) return "You're already in a car";
+  if (lotAt(c)) return 'Find your parked car by plate · '+parkingTicket(c);
   if (!c.m.tesla) return 'Smart Summon is available in Teslas.';
   const d = Math.hypot(c.x - P.x, c.z - P.z);
   if (d > 120) return `Your ${c.m.name} is too far away (${Math.round(d)} blocks). Smart Summon works within 120 blocks`;
@@ -15227,6 +15322,7 @@ function apTimetable(A, t) { // where the airport's moving plane is: {x, y, pitc
   return null;
 }
 function updateAirports(dt) {
+  updateAirportParking(dt);
   const t = serverNow() / 1000;
   for (const A of AIRPORTS) {
     const near = dim === 'o' && Math.hypot(P.x - (A.x0 + AP_W / 2), P.z - (A.z0 + AP_D / 2)) < 900;
@@ -21772,7 +21868,7 @@ function summonRover(kind = '') {
     const y = Math.floor(P.y + .01);
     if (!carMid(x, y - .05, z, yaw, model) || carHits(x, y + .12, z, yaw, model) || carHits(x, y + 1.4, z, yaw, model)) continue;
     if (cars.some(c => carsOverlap({x, y, z, yaw, m: model}, c))) continue;
-    placeCar(x, y, z, model.i);
+    if (!placeCar(x, y, z, model.i)) continue;
     return `${model.name} ready. Right-click to drive.`;
   }
   return 'Face a clear, level spot to call a rover.';
