@@ -75,6 +75,7 @@ Characters aged 15 or older can visit school whenever they want.
 
 Type `/rocket` to visit the current world's spaceport and open the star map. Select a destination and press **Launch**.
 Visit **Starbase, Texas** with `/tp SpaceX`. Walk through the high bay, past the tanks and launch tower, or right-click the flight screen in Mission Control or the outdoor console to launch Starship. The ISS is preselected here. Return to Earth during the same session to land at your departure site. For Hawthorne, use `/tp SpaceX California`.
+Launch **Starship** from Earth to watch the second stage separate and keep climbing. The camera follows Super Heavy through a shortened return flight and landing burn. At life-size Starbase the tower catches the booster. Elsewhere and in Giant mode it lands on the pad. The camera then follows the upper stage to your destination.
 Rockets default to **Life-size** (121 m for Starship, estimated sizes for fictional ships). Choose **Giant** for the original 500× scale. Cabins stay player-sized. Liftoff uses simplified local gravity and atmospheric drag. The flight display shows altitude and vertical speed.
 The rocket lifts off, warps at **2,700,000,000× long-haul plane cruise speed**, and lands so you can explore.
 Trips to the other planets in Sol take **69 in-game days**. The Earth–Moon hop takes 3 days. Interstellar flights
@@ -457,6 +458,12 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   a live **Reality View** of the road ahead. Press **C** (touch: **View**) to cycle through chase, driver's seat,
   hood-free front camera, and side camera. The corner display keeps showing Reality View in all four. Type `/fsd`
   to toggle Autopilot.
+  Wipers sweep automatically in rain in the driver's forward view and front camera. In a storm they speed up,
+  but all four driving views lose visibility. Tesla Reality View stays clear and takes priority over turn cameras
+  during a downpour. Try `/rain` or `/storm` on an open road.
+  Cars have matching front and rear plates. Stop in your own car and type `/plate` to read yours,
+  `/plate ABC123` to choose up to seven letters or digits, or `/plate reset` for the original.
+  Use `/plate swap` to exchange plates with your closest parked car within 15 blocks. Trunk contents stay with each car.
   Road traffic uses the same block collisions, gravity, and water drag as player cars. AI cars keep a larger gap
   at speed, yield when cross traffic is in the intersection, and check for faster cars before changing lanes.
   Tesla Autopilot uses those lane checks too, slows for obstacles, and waits for the road to clear. The motorhome

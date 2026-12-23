@@ -96,6 +96,7 @@ body.racing #teslaHud .view,body.racing #touch :is(#bBag,#bMode,#bFly,#bDown,#bJ
 #teslaHud .view{position:relative;aspect-ratio:1/1}
 #teslaHud.reality{top:calc(64px + env(safe-area-inset-top,0px));bottom:auto}
 #teslaHud.reality .view{aspect-ratio:8/5}
+#teslaHud.downpour .view{backdrop-filter:blur(4px);background:rgba(140,166,186,.32)}
 #parkCv{position:absolute;inset:0;width:100%;height:100%}
 #teslaHud .bar{display:flex;gap:8px;align-items:center;justify-content:space-between;background:rgba(18,20,24,.85);padding:5px 8px}
 #hudGear{color:#888;letter-spacing:2px}#hudGear b{color:#fff}
@@ -417,6 +418,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Eat</dt><dd>Right click while holding food (Survival)</dd>
       <dt>Villagers</dt><dd>Right click a villager to trade for emeralds (Survival)</dd>
       <dt>Taxi</dt><dd><code>/taxi 강남역</code> (or school, mart, maple xi, X Z): a 택시 drives you there and you pay the meter</dd>
+      <dt>Car plates</dt><dd>Stop in your own car. Use /plate ABC123, /plate swap or /plate reset.</dd>
       <dt>Car trunk</dt><dd>Right-click the back of your parked car to store items in six slots. Empty it before picking up the car.</dd>
       <dt>Motorhome</dt><dd>Right-click a friend’s motorhome to take one of three passenger seats. When parked, the driver presses <kbd>Ctrl</kbd>+<kbd>S</kbd> or taps Cabin. Walk up to the cooktop, refrigerator, storage, bunks, or tent kit and press <kbd>E</kbd> or tap Use. Right-click the rear hatch from outside to open the trunk.</dd>
       <dt>Underground parking</dt><dd>Maple Xe towers have three underground floors. Stop on the blue car lift and press <kbd>E</kbd> or tap Lift to pick a level. Use <code>/tp parking</code> to find a garage with a wide motorhome ramp.</dd>
@@ -2310,7 +2312,7 @@ function applySave(s, startInBigWorld = true) {
     (planeStash[dim] || []).forEach(a => addPlane(...a));
     delete planeStash[dim];
     clearCars(); carStash = {};
-    const okC = a => Array.isArray(a) ? a.filter(v => Array.isArray(v) && v.length >= 5 && v.length <= 8 && v.every(Number.isFinite)) : [];
+    const okC = a => Array.isArray(a) ? a.filter(v => Array.isArray(v) && v.length >= 5 && v.length <= 9 && v.every(Number.isFinite)) : [];
     if (s.carsX && typeof s.carsX === 'object') for (const [k, v] of Object.entries(s.carsX)) if ((/^([oneba]|w\d{1,3})$/.test(k) || planetPort(k))) carStash[k] = okC(v);
     carStash[savedCarWorld] = okC(s.cars);
     (carStash[here()] || []).forEach(restoreCar);
@@ -5613,7 +5615,7 @@ mpJoin.addEventListener('click', () => mp.on ? mpLeave() : mpJoinRoom());
 for (const el of [mpName, mpRoom]) el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') mpJoin.click(); });
 
 function hashStr(t) { let h = 0; for (const ch of t || '') h = Math.imul(h, 31) + ch.codePointAt(0) | 0; return h; }
-const mpMe = () => ({tx: job && job.kind === 'taxi' && driving ? (job.real ? 2 : 1) : 0, n: mp.name, c: mp.color, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(2), pitch: +P.pitch.toFixed(2), d: here(), s: mode === 's' && !dead ? 1 : 0, v: pvp ? 1 : 0, k: dead ? (ghost ? 2 : 1) : 0, r: mount ? +rideOff().toFixed(2) : 0, cb: driving && driving.borrow ? driving.borrow.owner : 0, cv: driving ? [driving.color, +driving.yaw.toFixed(2), +driving.steer.toFixed(2), +driving.speed.toFixed(1), driving.brake ? 1 : 0, +driving.y.toFixed(2), driving.id, driving.mi, doorMask(driving), driving.lightsOff ? 1 : 0, ...(driving.rig ? [driving.x, driving.z, ...driving.bends, rvLiving ? 1 : 0] : []), driving.signal] : 0, rc: passenger && !passenger.t && !passenger.heli ? [passenger.owner, passenger.id, passenger.seat] : 0, hv: pilotHelicopter(), rh: passenger?.heli ? [passenger.owner, passenger.id] : 0, hs: passenger?.seatRequest ? [passenger.seatRequest.seat, passenger.seatRequest.at] : 0, t: mp.fb.serverTimestamp()});
+const mpMe = () => ({tx: job && job.kind === 'taxi' && driving ? (job.real ? 2 : 1) : 0, n: mp.name, c: mp.color, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(2), pitch: +P.pitch.toFixed(2), d: here(), s: mode === 's' && !dead ? 1 : 0, v: pvp ? 1 : 0, k: dead ? (ghost ? 2 : 1) : 0, r: mount ? +rideOff().toFixed(2) : 0, cb: driving && driving.borrow ? driving.borrow.owner : 0, cv: driving ? [driving.color, +driving.yaw.toFixed(2), +driving.steer.toFixed(2), +driving.speed.toFixed(1), driving.brake ? 1 : 0, +driving.y.toFixed(2), driving.id, driving.mi, doorMask(driving), driving.lightsOff ? 1 : 0, ...(driving.rig ? [driving.x, driving.z, ...driving.bends, rvLiving ? 1 : 0] : []), driving.signal, driving.plateCode] : 0, rc: passenger && !passenger.t && !passenger.heli ? [passenger.owner, passenger.id, passenger.seat] : 0, hv: pilotHelicopter(), rh: passenger?.heli ? [passenger.owner, passenger.id] : 0, hs: passenger?.seatRequest ? [passenger.seatRequest.seat, passenger.seatRequest.at] : 0, t: mp.fb.serverTimestamp()});
 // every block change in a shared world goes to the room (called from setBlock)
 function mpSendEdit(x, y, z, b) { quiet(mp.fb.set(R(`/edits/${here()}_${x}_${y}_${z}`), b)); }
 function mpApplyEdit(key, v) {
@@ -9130,7 +9132,6 @@ function carFittings(m) {
     }
     const y=m.ry-.23;
     part(dark,0,y,rear(y),.51,.162,.032);
-    part(alloy,0,y,rear(y)+.018,.465,.126,.012);
     part(dark,0,y+.096,rear(y+.096),.054,.026,.034);
     for (const s of [-1,1]) part(0xa51922,s*(hw-.24),m.yb+.105,rear(m.yb+.105),.17,.031,.04);
   }
@@ -9292,7 +9293,69 @@ const HL = (() => {
 })();
 const carMats = {};
 const cMat = (k, make) => carMats[k] || (carMats[k] = make());
-function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
+// A leading 1 keeps zeroes in custom plates when saved in numeric car arrays.
+const plateCode = text => parseInt('1' + text, 36);
+const plateName = c => c.plateCode ? c.plateCode.toString(36).slice(1).toUpperCase()
+  : Math.abs(c.id).toString(36).toUpperCase().padStart(6,'0').slice(-7);
+const plateGeometry = new THREE.PlaneGeometry(.55,.16);
+function setPlate(c, code) {
+  c.plateCode = Number.isSafeInteger(code) && /^1[0-9a-z]{1,7}$/.test(code.toString(36)) ? code : 0;
+  const text = plateName(c);
+  if (text === c.plateText) return;
+  c.plateText = text;
+  const cv = c.plateMaterial.map.image, ctx = cv.getContext('2d');
+  ctx.fillStyle='#192638'; ctx.fillRect(0,0,256,72);
+  ctx.fillStyle='#f6f8ee'; ctx.fillRect(4,4,248,64);
+  ctx.fillStyle='#135cb4'; ctx.fillRect(4,4,25,64);
+  ctx.textAlign='center'; ctx.fillStyle='white'; ctx.font='bold 15px sans-serif'; ctx.fillText('UB',16,42);
+  ctx.fillStyle='#101b31'; ctx.font='bold 56px monospace'; ctx.fillText(text,140,56,209);
+  for (const x of [36,245]) { ctx.beginPath(); ctx.arc(x,12,3,0,Math.PI*2); ctx.fill(); }
+  c.plateMaterial.map.needsUpdate = true;
+}
+function mountPlates(c, code) {
+  const cv = document.createElement('canvas'); cv.width=256; cv.height=72;
+  c.plateMaterial = new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)});
+  setPlate(c, code);
+  for (const back of [false,true]) {
+    const plate = new THREE.Mesh(plateGeometry,c.plateMaterial);
+    plate.name = back ? 'Rear plate' : 'Front plate';
+    const y = Math.max(c.m.yb + .14, (back ? c.m.ry : c.m.fy) - .22);
+    const z = (back ? Math.max : Math.min)(...[-.08,0,.08].map(d=>noseAt(c.m,y+d,back)));
+    if (back && c.rig) {
+      plate.position.set(0,.77,RV_LENGTH+.05);
+      c.rig[1].add(plate);
+    } else {
+      plate.position.set(0,y,z+(back ? .12 : -.11));
+      if (!back) plate.rotation.y = Math.PI;
+      c.body.add(plate);
+    }
+  }
+  c.g.addEventListener('removed', () => { c.plateMaterial.map.dispose(); c.plateMaterial.dispose(); });
+}
+CMDS.plate = (arg='') => {
+  const c=driving, text=arg.trim().toUpperCase();
+  if (!c || c.jobCar || c.borrow || c.borrowedBy || !cars.includes(c) || Math.abs(c.speed)>.15)
+    return 'Stop in your own car to change its plates.';
+  if (!text) return plateName(c)+' · /plate ABC123 · /plate swap · /plate reset';
+  if (text==='SWAP') {
+    let other, nearest=15;
+    for (const o of cars) {
+      if (o===c || o.jobCar || o.borrow || o.borrowedBy || Math.abs(o.speed)>.15 || Math.abs(o.y-c.y)>2) continue;
+      const distance=Math.hypot(o.x-c.x,o.z-c.z);
+      if (distance<nearest) { nearest=distance; other=o; }
+    }
+    if (!other) return 'Park another car of yours within 15 blocks.';
+    const old=plateName(c);
+    setPlate(c,plateCode(plateName(other)));
+    setPlate(other,plateCode(old));
+  } else {
+    if (!/^[A-Z0-9]{1,7}$/.test(text)) return 'Use 1 to 7 letters or numbers. Try /plate ABC123';
+    setPlate(c,text==='RESET' ? 0 : plateCode(text));
+  }
+  saveDirty=true;
+  return (text==='SWAP' ? 'Swapped plates · ' : 'License plate · ')+plateName(c);
+};
+function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0, plate = 0) {
   const m = modelOf(mi), G = carGeometry(m), g = new THREE.Group(), body = new THREE.Group();
   color = Math.max(0, Math.min(CAR_COLORS.length - 1, color | 0));
   const paint = carPaint(color);
@@ -9584,6 +9647,7 @@ function addCar(x, y, z, yaw, color = 0, remote = false, id = 0, mi = 0) {
   g.add(body); g.rotation.order = 'YXZ'; scene.add(g);
   const car = {g, body, tablet, steeringWheel, mirrors, rig, signalLamps, signal: 0, signalUntil: 0, signalManual: 0, bends: rig ? [0, 0] : null, wheels, doors, tailM, beams, m, mi: m.i, x, y, z, yaw, color, id: id || 1 + Math.floor(Math.random() * 1e9), speed: 0, steer: 0, vy: 0, vis: y, tilt: 0, brake: false,
     painted: [...body.children.filter(o => o.material === paint), ...doors.map(d => d.panel), ...coachPaint]};
+  mountPlates(car, plate);
   if (!remote) cars.push(car);
   syncCar(car, 0);
   return car;
@@ -9643,11 +9707,12 @@ function carList(parkedOnly) {
   return cars.filter(c => !c.jobCar && (!parkedOnly || (c !== driving && !c.borrowedBy))).map(c => {
     const a = [c.x, c.y, c.z, c.yaw].map(v => Math.round(v * 100) / 100).concat(c.color, c.id, c.mi);
     if (!parkedOnly) a.push(Math.round((c.bat ?? 100) * 100) / 100);
+    if (c.plateCode) a.push(c.plateCode);
     return a;
   });
 }
-function restoreCar([x, y, z, yaw, color, id, model, battery]) {
-  const c = addCar(x, y, z, yaw, color, false, id, model);
+function restoreCar([x, y, z, yaw, color, id, model, battery, plate]) {
+  const c = addCar(x, y, z, yaw, color, false, id, model, plate);
   if (Number.isFinite(battery)) c.bat = Math.min(100, Math.max(0, battery));
 }
 function clearCars() { while (cars.length) removeCar(cars[0]); }
@@ -9699,7 +9764,7 @@ function vehicleLanding(info, x, y, z) {
         return true;
       });
       if (!clear || cars.some(c => Math.abs(c.y - yy) < 2 && Math.hypot(c.x - xx, c.z - zz) < (c.m.L + m.L) / 2)) continue;
-      const c = addCar(xx, yy, zz, yaw, info.color, false, info.id, mi);
+      const c = addCar(xx, yy, zz, yaw, info.color, false, info.id, mi, info.plate);
       c.bat = info.bat ?? 100; saveDirty = true;
       return c;
     }
@@ -9715,8 +9780,8 @@ function vehicleTravel(c, hit, trafficRide = null) {
     return;
   }
   const from = here(), [kind, px, pz] = hit;
-  const saved = [c.x, c.y, c.z, c.yaw, c.color, c.id, c.mi, c.bat ?? 100], view = carView;
-  const info = {yaw: c.yaw, color: c.color, id: trafficRide ? 0 : c.id, mi: c.mi, bat: c.bat};
+  const saved = [c.x, c.y, c.z, c.yaw, c.color, c.id, c.mi, c.bat ?? 100, c.plateCode], view = carView;
+  const info = {yaw: c.yaw, color: c.color, id: trafficRide ? 0 : c.id, mi: c.mi, bat: c.bat, plate:c.plateCode};
   if (trafficRide) { leaveSeat(); removeTraffic(trafficRide); } else removeCar(c);
   if (kind === PORTAL) travelNether(px + .5, pz + .5, Math.ceil(c.m.L / 2) + 2);
   else endTravel();
@@ -10224,11 +10289,11 @@ function mpCars(all) {
   for (const [id, f] of friendParked) if (!all[id] || id === mp.uid) { f.list.forEach(c => scene.remove(c.g)); friendParked.delete(id); }
   for (const [id, v] of Object.entries(all)) {
     if (id === mp.uid || !v || typeof v !== 'object') continue;
-    const list = Array.isArray(v.l) ? v.l.filter(a => Array.isArray(a) && a.length >= 5 && a.length <= 7 && a.every(Number.isFinite)).slice(0, 20) : [];
+    const list = Array.isArray(v.l) ? v.l.filter(a => Array.isArray(a) && a.length >= 5 && a.length <= 8 && a.every(Number.isFinite)).slice(0, 20) : [];
     const sig = String(v.d) + JSON.stringify(list), old = friendParked.get(id);
     if (old && old.sig === sig) continue;
     if (old) old.list.forEach(c => scene.remove(c.g));
-    const made = list.map(a => addCar(a[0], a[1], a[2], a[3], a[4], true, a[5], a[6]));
+    const made = list.map(a => addCar(a[0], a[1], a[2], a[3], a[4], true, a[5], a[6], a[7]));
     made.forEach(c => { c.g.visible = v.d === here(); c.owner = id; c.parked = true; });
     friendParked.set(id, {sig, d: v.d, list: made});
   }
@@ -10245,6 +10310,7 @@ function friendCar(a, p, dt) {
   const c = a.car;
   let dy = yaw - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); c.yaw += dy * Math.min(1, 10 * dt);
   const motorhome = c.rig && cv.length >= 15;
+  setPlate(c,cv[motorhome ? 16 : 11]);
   c.signal = [1, -1].includes(cv[motorhome ? 15 : 10]) ? cv[motorhome ? 15 : 10] : 0;
   c.x = motorhome ? cv[10] : a.x; c.z = motorhome ? cv[11] : a.z; c.y = cy;
   c.steer = steer; c.speed = speed; c.brake = !!brake;
@@ -10554,7 +10620,7 @@ const borrowKey = (owner, id) => owner + '_' + id;
 function borrowCar(gc) {
   const v = borrows.get(borrowKey(gc.owner, gc.id));
   if (v && !v.done && v.by !== mp.uid) { takeSeat(gc); return; }
-  const c = addCar(gc.x, gc.y, gc.z, gc.yaw, gc.color, true, gc.id, gc.mi);
+  const c = addCar(gc.x, gc.y, gc.z, gc.yaw, gc.color, true, gc.id, gc.mi, gc.plateCode);
   c.borrow = {owner: gc.owner}; c.owner = gc.owner;
   quiet(mp.fb.set(R('/borrow/' + borrowKey(gc.owner, gc.id)), {by: mp.uid, t: mp.fb.serverTimestamp()}));
   enterCar(c);
@@ -13518,10 +13584,105 @@ const realityHudScene = new THREE.Scene(), realityHudCam = new THREE.Orthographi
 realityHudCam.position.z = 1;
 realityHudScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), realityMaterial));
 let realityCar = null, realityIdleMaterial = null, realityRefresh = 0;
-const turnCameraActive = () => Boolean(playing && driving?.m.tesla && driving.signal && !rvLiving && !dead);
+const wetDrive = () => playing && driving && !rvLiving && !dead && rainMesh.visible && wAmt>=.04 &&
+  !headInWater && roofAt(driving.x,driving.z)<=driving.vis+driving.m.Ht;
+const downpour = () => sAmt>.45 && wetDrive();
+const turnCameraActive = () => Boolean(playing && driving?.m.tesla && driving.signal && !rvLiving && !dead &&
+  !(downpour() && realityActive()));
 const realityActive = () => Boolean(playing && driving?.m.tesla && autopilot && !autoPark && !dead);
 const carFeedActive = () => turnCameraActive() || realityActive();
 let feedSide = 0;
+// Composite the wet glass on the main camera only, before drawing the HUD.
+// One sweep phase drives both blades and the time since each drop was wiped.
+const wetScene = new THREE.Scene(), wetSize = new THREE.Vector2();
+let wetTarget, sweepClock = 0;
+const wetUniforms = {
+  imageMap:{value:null}, depthMap:{value:null}, depthAvailable:{value:false},
+  aspect:{value:1}, rain:{value:0}, storm:{value:0}, sweep:{value:0},
+  seat:{value:false}, blades:{value:false}
+};
+wetScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2), new THREE.ShaderMaterial({
+  uniforms:wetUniforms,
+  vertexShader:`varying vec2 v;
+    void main(){v=uv; gl_Position=vec4(position.xy,0.,1.);}`,
+  fragmentShader:`
+    varying vec2 v;
+    uniform sampler2D imageMap, depthMap;
+    uniform float aspect,rain,storm,sweep;
+    uniform bool seat,blades,depthAvailable;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(71.3,159.7)))*4357.23);}
+    void wipe(vec2 q,inout float wet,inout float blade){
+      vec2 p=q/vec2(.43,.56);
+      float angle=.05+1.48*(.5-.5*cos(sweep*6.283185));
+      vec2 axis=vec2(-cos(angle),sin(angle));
+      float along=dot(p,axis), across=abs(p.x*axis.y-p.y*axis.x);
+      float strip=1.-smoothstep(.009,.016,across);
+      if(along>=0. && along<1.) blade=max(blade,strip*(along<.21?.78:1.));
+      if(length(p-axis*.23)<.025 || length(p)<.027) blade=1.;
+      float a=atan(p.y,-p.x), r=length(p);
+      if(a>.05 && a<1.53 && r>.21 && r<1.){
+        float pass=acos(clamp(1.-2.*(a-.05)/1.48,-1.,1.))/6.283185;
+        float age=min(fract(sweep-pass),fract(sweep+pass));
+        wet=min(wet,smoothstep(0.,mix(.8,.23,storm),age));
+      }
+    }
+    void main(){
+      vec3 base=texture2D(imageMap,v).rgb;
+      if(seat && depthAvailable && texture2D(depthMap,v).r<.916){
+        gl_FragColor=vec4(base,1.);return;
+      }
+      float wet=1., blade=0.;
+      if(blades){
+        wipe(v-vec2(.46,.357),wet,blade);
+        wipe(v-vec2(.92,.35),wet,blade);
+      }
+      vec2 p=v*vec2(aspect,1.);
+      float column=hash(vec2(floor(p.x*39.),2.));
+      vec2 grid=p*vec2(39.,25.)+vec2(0.,sweep*(.7+column*2.)+column*17.);
+      vec2 drop=fract(grid)-.5;
+      float seed=hash(floor(grid));
+      float bead=(1.-smoothstep(.09,.145,length(drop)))*step(.48,seed)*wet;
+      float film=rain*(.05*wet+storm*(.59+.36*wet));
+      vec2 uv=v+vec2(1./aspect,1.)*(drop*bead*.08*rain+film*.009*vec2(sin(80.*p.y+column+sweep),sin(67.*p.x+sweep)));
+      vec3 color=texture2D(imageMap,uv).rgb;
+      vec2 blur=vec2(1./aspect,1.)*film*.012;
+      for(int i=0;i<8;i++){
+        float a=float(i)*2.4;
+        color+=texture2D(imageMap,uv+blur*vec2(cos(a),sin(a))*sqrt(float(i)+1.)).rgb;
+      }
+      color/=9.;
+      color=mix(color,vec3(.55,.65,.73),film*.53+.105*rain*wet);
+      color+=rain*bead*(.11+drop.y*1.5);
+      gl_FragColor=vec4(mix(color,vec3(.038,.051,.065),blade),1.);
+    }`
+})));
+function renderWetRoad(dt) {
+  if (!wetDrive()) return false;
+  const seat=carView===1, storm=smooth(.08,.85,sAmt);
+  const blades=carView===2 || (seat && Math.cos(P.yaw-driving.yaw)>.75 && Math.abs(P.pitch)<.65);
+  if (!blades && !storm) return false;
+  renderer.getDrawingBufferSize(wetSize);
+  if (!wetTarget) {
+    wetTarget=new THREE.WebGLRenderTarget(wetSize.x,wetSize.y);
+    if (renderer.capabilities.isWebGL2 || renderer.extensions.has('WEBGL_depth_texture'))
+      wetTarget.depthTexture=new THREE.DepthTexture(wetSize.x,wetSize.y);
+    wetUniforms.imageMap.value=wetTarget.texture;
+    wetUniforms.depthMap.value=wetTarget.depthTexture || wetTarget.texture;
+    wetUniforms.depthAvailable.value=!!wetTarget.depthTexture;
+  }
+  wetTarget.setSize(wetSize.x,wetSize.y);
+  sweepClock=(sweepClock+dt*(.46+.21*wAmt+.79*storm))%100;
+  wetUniforms.aspect.value=cam.aspect;
+  wetUniforms.sweep.value=sweepClock;
+  wetUniforms.rain.value=wAmt;
+  wetUniforms.storm.value=storm;
+  wetUniforms.blades.value=blades;
+  wetUniforms.seat.value=seat;
+  renderer.setRenderTarget(wetTarget);
+  try { renderer.render(scene,cam); } finally { renderer.setRenderTarget(null); }
+  renderer.render(wetScene,realityHudCam);
+  return true;
+}
 function renderRealityView(now) {
   const car = carFeedActive() ? driving : null;
   const side = turnCameraActive() ? car.signal : 0;
@@ -13553,12 +13714,17 @@ function renderRealityView(now) {
     realityCam.lookAt(car.x + fx * 9, car.vis + .4, car.z + fz * 9);
   }
   const previousTarget = renderer.getRenderTarget();
+  const hadRain=rainMesh.visible;
   if (car.tablet) car.tablet.visible = false; // avoid filming the screen that displays this feed
   try {
     renderer.setRenderTarget(realityTarget);
+    if (!side) rainMesh.visible=false;
     renderer.render(scene, realityCam);
+    // A wet side camera shares the same image on the physical display and HUD.
+    realityMaterial.color.setScalar(side && downpour() ? .42 : 1);
   } finally {
     renderer.setRenderTarget(previousTarget);
+    rainMesh.visible=hadRain;
     if (car.tablet) car.tablet.visible = true;
   }
 }
@@ -13623,6 +13789,7 @@ function drawHud(c) {
   const reality = carFeedActive(), slow = !reality && (Math.abs(c.speed) < 2.8 || c.speed < -.2 || autoPark);
   if (slow !== hudBig) { hudBig = slow; hudEl.classList.toggle('big', slow); }
   hudEl.classList.toggle('reality', reality);
+  hudEl.classList.toggle('downpour', Boolean(downpour() && !realityActive()));
   parkCv.hidden = reality;
   const gear = c.speed < -.3 ? 'R' : Math.abs(c.speed) < .3 && !keys.KeyW ? 'P' : 'D';
   $('#hudGear').innerHTML = ['P', 'R', 'N', 'D'].map(g => g === gear ? `<b>${g}</b>` : g).join(' ');
@@ -13630,7 +13797,7 @@ function drawHud(c) {
   $('#hudBat').textContent = `${Math.ceil(c.bat ?? 100)}%`; $('#hudBatBar').style.width = `${Math.ceil(c.bat ?? 100)}%`;
   $('#bSignalLeft').classList.toggle('on', c.signal < 0);
   $('#bSignalRight').classList.toggle('on', c.signal > 0);
-  $('#hudAp').textContent = c.signal ? (c.signal < 0 ? '← LEFT' : 'RIGHT →') + (c.m.tesla ? ' CAMERA' : '') : cruiseSpeed !== null ? `CRUISE ${Math.round(cruiseSpeed * 3.6)}`
+  $('#hudAp').textContent = c.signal ? (c.signal < 0 ? '← LEFT' : 'RIGHT →') + (turnCameraActive() ? ' CAMERA' : '') : cruiseSpeed !== null ? `CRUISE ${Math.round(cruiseSpeed * 3.6)}`
     : c.chargeKW ? `CHARGING · ${Math.round(c.chargeKW)} kW` : taxiRide && autopilot ? 'TAXI' : autopilot?.blocked ? 'AUTOPILOT · WAITING' : autopilot ? (autopilot.dest ? `NAV ${Math.round(Math.abs(autopilot.dest.x - c.x) + Math.abs(autopilot.dest.z - c.z))} m · ${autopilot.dest.name}` : `AUTOPILOT ${Math.round(autopilot.set * 3.6)}`) : autoPark ? 'AUTOPARK' : c.show > 0 ? 'LIGHT SHOW' : '';
   if (reality) return;
   // park assist lines
@@ -21703,7 +21870,24 @@ function updateRocketFlight(dt) {
       trip.height += step * (trip.velocity + .5 * acceleration * step);
       trip.velocity += step * acceleration;
     }
-    if (trip.t >= trip.duration) { trip.phase = 'warp'; trip.t = 0; trip.duration = trip.warp; }
+    if (trip.t >= trip.duration) {
+      trip.t = 0;
+      if (trip.ship === STARSHIP && trip.from.dim === 'o') {
+        trip.phase = 'recovery'; trip.duration = 19;
+        trip.releaseHeight = trip.height; trip.releaseSpeed = trip.velocity;
+        trip.catchHeight = trip.from.texas && !giantRocket() ? 8 : 0;
+        noise(.55, 'lowpass', 270, .85, .28);
+      } else { trip.phase = 'warp'; trip.duration = trip.warp; }
+    }
+  } else if (trip.phase === 'recovery') {
+    // Compressed return arc. Match the velocity at separation and brake
+    // to zero at the catch arms, then hold the camera for two seconds.
+    const seconds = trip.duration - 2, u = Math.min(1,trip.t/seconds);
+    const lift = trip.releaseHeight - trip.catchHeight, v = trip.releaseSpeed;
+    trip.height = trip.catchHeight + (1-u)**2 * (lift*(1+2*u) + v*seconds*u);
+    trip.velocity = (1-u) * (v*(1-3*u) - 6*lift*u/seconds);
+    if (!trip.burn && u>.74) { trip.burn=true; noise(3.6,'lowpass',165,.9,.4); }
+    if (trip.t >= trip.duration) { trip.phase='warp'; trip.t=0; trip.duration=trip.warp; }
   } else if (trip.phase === 'warp') {
     trip.height = 275;
     trip.elapsed = trip.days * Math.min(1, trip.t / trip.duration);
@@ -21740,19 +21924,31 @@ function refreshRocketHud() {
     `${trip.ship} · Warp · ${trip.to.name} · ${calendar}` :
     trip.phase === 'launch' ? `${trip.ship} · ${trip.from.station ? 'Undocking' : 'Liftoff'} · ${trip.to.name}` :
       `${trip.to.station ? 'Docking' : 'Landing'} · ${trip.to.name}`;
+  if (trip.phase === 'recovery') {
+    const status=trip.t<2 ? 'Stage separation' : trip.t>=trip.duration-2 ? (trip.catchHeight ? 'Tower catch' : 'Landed') :
+      trip.burn ? 'Landing burn' : trip.velocity>0 ? 'Boostback' : 'Descent';
+    $('#rocketStatus').textContent = 'Super Heavy · '+status;
+  }
   if (trip.phase !== 'warp') $('#rocketStatus').textContent += ` · ${Math.round(trip.height)} m · ${trip.velocity.toFixed(1)} m/s`;
-  $('#rocketProgress').value = trip.phase === 'launch' ? p * .12 : trip.phase === 'warp' ? .12 + p * .76 : .88 + p * .12;
+  $('#rocketProgress').value = trip.phase === 'launch' ? p * (trip.ship===STARSHIP && trip.from.dim==='o' ? .07 : .12)
+    : trip.phase === 'recovery' ? .07 + .05*p : trip.phase === 'warp' ? .12 + p * .76 : .88 + p * .12;
 }
 function rocketCamera() {
   // Fit the nose, engines and exhaust in either camera, including on phones.
   const warp=rocketTrip.phase==='warp';
-  const length=spaceRocket.userData.length;
+  const data=spaceRocket.userData;
+  const length=data.booster && !data.booster.visible ? data.length - STAGE_JOINT :
+    rocketTrip.phase==='recovery' ? THREE.MathUtils.lerp(data.length+Math.min(9,data.upper.position.y), STAGE_JOINT+1, smooth(1.8,4,rocketTrip.t)) : data.length;
   const mid=(length-5)/2, span=(length+6)*.86;
   const scale=spaceRocket.scale.y;
   const distance=span*scale*(warp ? Math.max(1,1/cam.aspect) : Math.max(1,.64/cam.aspect));
   const center=spaceRocket.position.clone();
   if (warp) center.x+=mid*scale; else center.y+=mid*scale;
   cam.position.set(rocketView ? -.34 : .58,rocketView ? .34 : .14,rocketView ? -.95 : .9);
+  if (rocketTrip.phase==='recovery') {
+    cam.position.x = -.58;
+    cam.position.y = .26;
+  }
   cam.position.setLength(distance).add(center);
   cam.lookAt(center);
 }
@@ -21793,6 +21989,7 @@ function greetEridian(m, surveyor = false) {
     'Eridian · “Hello, traveler! Have you seen the stars from here?”', 3600);
 }
 const ERIDIAN_STATIONS = [[-7, 17], [0, 20], [8, 17]];
+const STAGE_JOINT=10.4;
 function makeSpaceRocket(ship) {
   const g = new THREE.Group();
   const shell = (top, bottom, h, y, color, x = 0, z = 0) => {
@@ -21848,6 +22045,19 @@ function makeSpaceRocket(ship) {
     };
     metal(1.52, 1.59, 9.7, 5.3, steel);
     shell(1.62, 1.62, .32, 10.24, 0x303a46);
+    const booster = g.userData.booster = new THREE.Group();
+    const upper = g.userData.upper = new THREE.Group();
+    booster.name='Super Heavy'; upper.name='Starship second stage';
+    for (const piece of [...g.children]) booster.add(piece);
+    for (let i=0;i<4;i++) {
+      const fin=new THREE.Group(); fin.rotation.y=i*Math.PI/2+.785; booster.add(fin);
+      for(let j=-2;j<=2;j++) part(fin,0x394553,.085,.27,1.02,j*.21,9.4,1.87);
+      for(let j=0;j<3;j++) part(fin,0x505965,1,.26,.065,0,9.4,1.47+.43*j);
+    }
+    for (let i=0;i<6;i++) {
+      const a=i*Math.PI/3;
+      shell(.21,.36,.62,STAGE_JOINT+.16,0x2b3441,Math.cos(a)*.9,Math.sin(a)*.9);
+    }
     metal(1.53, 1.57, 5.75, 13.34, steel);
     metal(1.544, 1.584, 5.76, 13.34, mmat(0x242a33), Math.PI);
     metal(.94, 1.53, 1.55, 16.97, steel);
@@ -21858,8 +22068,10 @@ function makeSpaceRocket(ship) {
       tail.rotation.z = -side * .27;
       const canard = part(g, 0x6b7886, .92, 1.48, .14, side * 1.60, 16.70, -.40);
       canard.rotation.z = -side * .38;
-      part(g, 0x485261, .31, .43, .25, side * 1.31, 9.3, -.83);
+      part(booster, 0x485261, .31, .43, .25, side * 1.31, 9.3, -.83);
     }
+    for (const piece of [...g.children]) upper.add(piece);
+    g.add(booster,upper);
   } else if (ship === NEW_GLENN) {
     shell(1.35, 1.42, 10.7, 5.96, 0xf0f4f4);
     shell(1.38, 1.39, .32, 10.15, 0x253551);
@@ -21883,9 +22095,15 @@ function makeSpaceRocket(ship) {
     }
   }
   shell(1.03, 1.18, .88, .53, 0x252c35);
+  if (g.userData.booster) g.userData.booster.add(g.children[g.children.length-1]);
   g.userData.length=new THREE.Box3().setFromObject(g).max.y;
   const flame = new THREE.Mesh(new THREE.ConeGeometry(.62, 4.8, 10), new THREE.MeshBasicMaterial({color: 0x9ae4ff}));
   flame.rotation.z = Math.PI; flame.position.y = -2.2; g.add(flame);
+  if (g.userData.upper) {
+    const plume=g.userData.upperFlame=flame.clone();
+    plume.position.y+=STAGE_JOINT;
+    g.userData.upper.add(plume);
+  }
   g.userData.flame = flame; scene.add(g);
   return g;
 }
@@ -22006,6 +22224,36 @@ function updateRocketScene(now) {
     if (ring) ring.rotation.y = now / 2000;
     spaceRocket.userData.flame.visible = !!rocketTrip;
     spaceRocket.userData.flame.scale.y = 1.2 + .18 * Math.sin(now / 45);
+    if (ship===STARSHIP) {
+      const {booster,upper,upperFlame,flame}=spaceRocket.userData;
+      const recovery=rocketTrip?.phase==='recovery';
+      const solo=rocketTrip ? !recovery && !(rocketTrip.phase==='launch' && p.dim==='o') : p.dim!=='o';
+      booster.visible=!solo;
+      upper.position.set(0,solo ? -STAGE_JOINT : 0,0);
+      upper.rotation.z=0;
+      upperFlame.visible=!!rocketTrip && (solo || recovery);
+      upperFlame.scale.y=flame.scale.y;
+      if (recovery) {
+        const t=rocketTrip.t;
+        // Keep climbing independently while the camera tracks the returning booster.
+        const rise=rocketTrip.releaseHeight+rocketTrip.releaseSpeed*t+3*t*t-rocketTrip.height;
+        upper.position.set(-.65*t*t,rise*spaceRocket.userData.length/height,0);
+        upper.rotation.z=Math.min(.68,.055*t);
+        upperFlame.scale.y*=smooth(0,1.4,t);
+        upperFlame.position.y=STAGE_JOINT-2.4*upperFlame.scale.y;
+        flame.visible=!!rocketTrip.burn && t<rocketTrip.duration-2;
+        flame.scale.y*=1-.75*smooth(15,17,t);
+        flame.position.y=-2.4*flame.scale.y;
+        const arc=Math.sin(Math.PI*Math.min(1,t/(rocketTrip.duration-2)));
+        spaceRocket.position.x-=5*scale*arc*arc;
+        booster.rotation.z=.18*Math.sin(2*Math.PI*t/17)*arc;
+        flame.rotation.z=Math.PI+booster.rotation.z;
+      } else {
+        booster.rotation.z=0; flame.rotation.z=Math.PI;
+        flame.position.y=-2.2; upperFlame.position.y=STAGE_JOINT-2.2;
+        flame.visible=!!rocketTrip && !solo;
+      }
+    }
   } else if (spaceRocket) spaceRocket.visible = false;
   if (rocketScenePort !== offWorld) {
     if (rocketScenery) {
@@ -22304,7 +22552,7 @@ function loop(now) {
       cabinCamera.position.set(resting ? -2.6 : x, resting ? 1.12 : 1.65, resting ? 7.75 : z);
       cabinCamera.rotation.set(resting ? .45 : pitch, resting ? -Math.PI / 2 : yaw, 0);
       renderer.render(cabinScenes.get(rocketCabin.ship), cabinCamera);
-    } else renderer.render(scene, cam);
+    } else if (!renderWetRoad(dt)) renderer.render(scene, cam);
   } finally { if (frontBody) frontBody.visible = visible; }
   if (playing && driving) renderTopView();
 }
