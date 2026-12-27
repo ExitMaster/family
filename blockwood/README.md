@@ -824,6 +824,9 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
 - **Toy-figure people**: pedestrians, taxi passengers and your friends in a room are chunky toy figures — short
   legs on a hip piece, a flat torso that's wider at the bottom, arms with round hands, and a round head with a face and
   a hairpiece. Town pedestrians can die from combat, traffic, fire, or lava.
+- **Turn into a car**. Players, pedestrians, villagers and clones leave a drivable Tesla Model Y L
+  in a random color when they die. Players can still respawn. If there's no safe parking nearby,
+  the game tries to put a car item in the local player's backpack instead.
 - **Seoul road names**: every road is named after a real Seoul road (테헤란로, 강남대로, 세종대로…), with blue
   street-name signs at the crossings, and the info line shows your road address, like 📍 도산대로 33.
 - **Rainbow Road**: while Autopilot drives, your lane ahead glows with a flowing rainbow, on the road and on the

@@ -3014,6 +3014,7 @@ function killMob(m) {
   burst(Math.floor(m.x), Math.floor(m.y), Math.floor(m.z), 0, new THREE.Color(KINDS[m.kind].col));
   noise(.25, 'lowpass', 700, .7, .6, [m.x, m.y, m.z]);
   removeMob(i);
+  if (m.kind === 'villager' || m.kind === 'clone') personToCar(m, m.yaw);
   if (m.kind === 'clone' && clonesWanted > 0) clonesWanted--;
   if (m.pet) { const j = petKinds.indexOf(m.kind); if (j >= 0) petKinds.splice(j, 1); toast(`Your pet ${m.kind} died`, 2500); saveDirty = true; }
   if (KINDS[m.kind].split && m.y > -10) for (const o of [-.3, .3]) addMob(KINDS[m.kind].split, m.x + o, m.y + .2, m.z - o);
@@ -3523,16 +3524,19 @@ function hurtPlayer(dmg, fx, fz) {
 }
 let deadAt = 0;
 function die() {
+  if (dead) return;
+  const at = {x: P.x, y: P.y, z: P.z};
   if (rocketTrip || rocketCabin || !rocketNav.hidden) stopRocketFlight();
   if (mount) dismount();
   if (driving) exitCar();
   if (passenger) leaveSeat();
   if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
+  const transformed = personToCar(at, P.yaw);
   dead = true; deadAt = performance.now(); mine.on = false; held = null;
   for (const k in keys) keys[k] = false;
   deadEl.hidden = false;
   const killer = mp.on ? killedBy() : null; lastHit = null;
-  $('#dead h1').textContent = killer ? `Slain by ${killer}` : 'You died!';
+  $('#dead h1').textContent = killer ? `Slain by ${killer}` : transformed ? 'You turned into a car!' : 'You died!';
   if (killer) quiet(mp.fb.push(R('/chat'), {n: mp.name, m: `was slain by ${killer}`, t: mp.fb.serverTimestamp()}));
   if (locked) document.exitPointerLock();
   tone(320, 60, 1.1, .4, 'sawtooth');
@@ -9798,6 +9802,19 @@ function vehiclePortalAt(c, oldX, oldZ) {
   }
   return null;
 }
+// Only the owner of a person creates the car. Room guests see the shared parked car.
+function personToCar({x, y, z}, heading) {
+  const yaw = Math.round(heading / (Math.PI / 2)) * (Math.PI / 2);
+  const color = Math.floor(Math.random() * 14);
+  const car = vehicleLanding({yaw, mi: 0, color, fromPerson: true}, x, y, z);
+  if (!car) {
+    // In the void or a tight room there may be nowhere safe to park.
+    give(CAR, 1);
+    return null;
+  }
+  burst(Math.floor(car.x), Math.floor(car.y), Math.floor(car.z), 0, new THREE.Color(0xffdf65));
+  return car;
+}
 function vehicleLanding(info, x, y, z) {
   const {yaw, mi} = info, m = modelOf(mi);
   for (let r = 0; r <= 9; r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
@@ -9819,6 +9836,14 @@ function vehicleLanding(info, x, y, z) {
         return true;
       });
       if (!clear || cars.some(c => Math.abs(c.y - yy) < 2 && Math.hypot(c.x - xx, c.z - zz) < (c.m.L + m.L) / 2)) continue;
+      if (info.fromPerson) {
+        const spot = {x: xx, y: yy, z: zz, yaw, m};
+        if (trafficHit(spot) || airportCars.some(o => carsOverlap(spot, o)) ||
+            points.some(([px, pz]) => {
+              const b = getBlock(Math.floor(px), yy, Math.floor(pz));
+              return IS_LAVA[b] || isFire(b);
+            })) continue;
+      }
       const c = addCar(xx, yy, zz, yaw, info.color, false, info.id, mi, info.plate);
       c.bat = info.bat ?? 100; saveDirty = true;
       return c;
@@ -13455,7 +13480,10 @@ function hurtPed(p, damage) {
   if (p.remote || p.death || damage !== Infinity && (p.hurtUntil || 0) > performance.now()) return;
   p.hp = Math.max(0, p.hp - damage);
   p.hurtUntil = performance.now() + 450;
-  if (p.hp === 0) { p.death = .001; p.sp = 0; pedPubT = 0; }
+  if (p.hp === 0) {
+    p.death = .001; p.sp = 0; pedPubT = 0; p.g.visible = false;
+    personToCar(p.g.position, p.g.rotation.y);
+  }
   else p.hop = .01;
 }
 // In a room, the same player who drives the traffic near a group walks the pedestrians too, and shares them under
@@ -13477,8 +13505,7 @@ function updatePeds(dt) {
   for (const p of peds) {
     if (p.death) {
       p.death += dt;
-      p.g.rotation.z = Math.min(Math.PI / 2, p.death * 4);
-      p.g.visible = p.death <= 1.3 && (!p.remote || p.d === here());
+      p.g.visible = false;
       continue;
     }
     if (p.garage) continue;
