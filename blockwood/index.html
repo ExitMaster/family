@@ -2250,7 +2250,7 @@ function updateInfo() {
 }
 
 /* ---------- save / load ---------- */
-const SAVE_KEY = 'blockwood.save.v1';
+const SAVE_KEY = 'blockwood.save.v2', OLD_SAVE_KEY = 'blockwood.save.v1';
 let lastSave = 0, lastBigWorld = null;
 const playerPosition = () => [P.x, P.y, P.z, P.yaw, P.pitch];
 const bigWorldPosition = () => ({p: playerPosition(), fly: P.fly, spawn: spawnPt?.slice() || null});
@@ -2269,7 +2269,16 @@ function persist() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(serialize())); } catch (e) {}
 }
 function loadSaved() {
-  try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; }
+  try {
+    const current = localStorage.getItem(SAVE_KEY);
+    if (current) return JSON.parse(current);
+    // Leave the original save intact. Carry only player data and the map seed
+    // into the fresh world, so old builds and unsafe spawn points stay behind.
+    const old = JSON.parse(localStorage.getItem(OLD_SAVE_KEY));
+    if (!Number.isFinite(old?.seed)) return null;
+    const {seed, invs, hotbar, mode, sel, rd, snd, hp, food, schoolDoneToday} = old;
+    return {seed, invs, hotbar, mode, sel, rd, snd, hp, food, schoolDoneToday};
+  } catch (e) { return null; }
 }
 function naturalSpawn() {
   for (let i = 0; i < 2000; i++) {
@@ -5483,7 +5492,7 @@ function archerThink(m, K, dt) {
 /* ---------- who monsters go after ---------- */
 // Monsters chase whoever is closest: you, or a friend in your multiplayer room (only players in Survival who are alive).
 // A monster lives in one player's game, so when it hits a friend that game sends the hit (or the arrow, or the
-// creeper blast) to the friend's game through rooms/{CODE}/blockwood/fx/{uid}, and the friend's game applies it.
+// creeper blast) to the friend's game through rooms/{CODE}/blockwood/worlds/2/fx/{uid}, and the friend's game applies it.
 function foeNear(m, range, dyMax) {
   let best = null, bd = range;
   if (mode === 's' && !dead && !insideCarCabin() && Math.abs(P.y - m.y) < dyMax) { const d = Math.hypot(P.x - m.x, P.z - m.z); if (d < bd) { bd = d; best = P; } }
@@ -5554,7 +5563,12 @@ async function firebase() {
   mp.uid = cred.user.uid;
   return mp.fb = Object.assign({db: dbMod.getDatabase(app)}, dbMod);
 }
-const R = path => mp.fb.ref(mp.fb.db, mp.base + path);
+// Keep the seed, host and kick list on the original room. World 2 starts
+// clean without deleting world 1 or mixing live events from older clients.
+// This is a one-time reset, independent of the game's release number.
+const ROOM_WORLD = '/worlds/2';
+const roomRef = path => mp.fb.ref(mp.fb.db, mp.base + path);
+const R = path => roomRef(ROOM_WORLD + path);
 const quiet = p => { if (p && p.catch) p.catch(() => {}); };
 
 async function mpJoinRoom() {
@@ -5576,15 +5590,15 @@ async function mpJoinRoom() {
   let meta, created = false;
   mp.subs.push(fb.onValue(fb.ref(fb.db, '.info/serverTimeOffset'), s => { mp.off = s.val() || 0; }));
   try {
-    const res = await fb.runTransaction(R('/meta'), cur => { created = !cur; return !cur ? {seed: SEED, made: Date.now(), owner: mp.uid} : cur.owner ? cur : Object.assign(cur, {owner: mp.uid}); });
+    const res = await fb.runTransaction(roomRef('/meta'), cur => { created = !cur; return !cur ? {seed: SEED, made: Date.now(), owner: mp.uid} : cur.owner ? cur : Object.assign(cur, {owner: mp.uid}); });
     meta = res.snapshot.val();
-    const k = (await fb.get(R('/kicked/' + mp.uid))).val();
+    const k = (await fb.get(roomRef('/kicked/' + mp.uid))).val();
     if (k && Date.now() + (mp.off || 0) - k.t < KICK_MS) {
       mpJoin.disabled = false;
       mpStatus.textContent = `${String(k.by || 'The host').slice(0, 12)} kicked you out of this room. Try again in ${Math.ceil((KICK_MS - (Date.now() + (mp.off || 0) - k.t)) / 60000)} minutes.`;
       return;
     }
-    if (k) quiet(fb.remove(R('/kicked/' + mp.uid)));
+    if (k) quiet(fb.remove(roomRef('/kicked/' + mp.uid)));
   } catch (e) { mpJoin.disabled = false; mpStatus.textContent = 'The room did not answer: ' + e.message; return; }
   mp.owner = meta.owner;
   mp.on = true;
@@ -5611,9 +5625,9 @@ async function mpJoinRoom() {
   const onEdit = s => mpApplyEdit(s.key, s.val());
   mp.subs.push(fb.onChildAdded(R('/edits'), onEdit), fb.onChildChanged(R('/edits'), onEdit),
     fb.onValue(R('/players'), s => mpPlayers(s.val() || {})), fb.onValue(R('/sky'), s => mpSky(s.val())),
-    fb.onValue(R('/traffic'), s => mpTraffic(s.val() || {})), fb.onValue(R('/peds'), s => mpPeds(s.val() || {})), fb.onValue(R('/meta/spawn'), s => mpRoomSpawn(s.val())),
-    fb.onValue(R('/meta/owner'), s => { mp.owner = s.val(); renderFriendButtons(); }),
-    fb.onValue(R('/kicked/' + mp.uid), s => { const v = s.val(); if (v && mp.on && serverNow() - v.t < KICK_MS) beKicked(v); }),
+    fb.onValue(R('/traffic'), s => mpTraffic(s.val() || {})), fb.onValue(R('/peds'), s => mpPeds(s.val() || {})), fb.onValue(R('/spawn'), s => mpRoomSpawn(s.val())),
+    fb.onValue(roomRef('/meta/owner'), s => { mp.owner = s.val(); renderFriendButtons(); }),
+    fb.onValue(roomRef('/kicked/' + mp.uid), s => { const v = s.val(); if (v && mp.on && serverNow() - v.t < KICK_MS) beKicked(v); }),
     fb.onValue(R('/mobs'), s => mpGhosts(s.val() || {})), fb.onValue(R('/cars'), s => mpCars(s.val() || {})), fb.onValue(R('/signs'), s => mpSigns(s.val())), fb.onValue(R('/borrow'), s => mpBorrows(s.val() || {})), fb.onChildAdded(R('/hits/' + mp.uid), mpOnHit), fb.onChildAdded(R('/fx/' + mp.uid), mpOnFx), fb.onValue(R('/trades'), s => mpTrades(s.val())), fb.onValue(R('/chests'), s => mpChests(s.val())),
     fb.onValue(R('/dreams'), s => { for (const [k, v] of Object.entries(s.val() || {})) if (Number.isInteger(v) && (v === -1 || isBlock(v))) dreamPortals.set(k, v); }),
     fb.onChildAdded(fb.query(R('/chat'), fb.limitToLast(12)), s => { const v = s.val(); if (v && typeof v.m === 'string' && !(v.t < mp.joinedAt - 120000)) showChat(String(v.n || '?'), v.m); }));
@@ -6058,7 +6072,7 @@ function mpOnHit(s) {
 /* ---------- weather: rain, snow and thunderstorms ---------- */
 // Clear spells and wet spells take turns. Where the ground is snowy it snows instead of raining, and roofs keep you dry.
 // Storms are dark enough for monsters to come out in the daytime. In a multiplayer room the room keeps one sky for
-// everyone: the time of day and the weather live at rooms/{CODE}/blockwood/sky, so friends always see the same thing.
+// everyone: the time of day and the weather live at rooms/{CODE}/blockwood/worlds/2/sky, so friends always see the same thing.
 const W_NAME = {clear: 'Clear skies', rain: 'Rain', storm: 'Thunderstorm'};
 let weatherOverride = 0, regionalWeather = 'clear';
 let weather = 'clear', wLeft = 240 + Math.random() * 300, wAmt = 0, sAmt = 0, flash = 0, boltT = 4, snowy = false;
@@ -6382,7 +6396,7 @@ CMDS.tornado = a => {
 // Click a friend (left or right click, or tap) to ask them to trade. They press Y or the Trade button to say yes. You each
 // put things from your backpack on the table (in Creative, a stack of 64 of anything), and when you both press Trade the
 // two piles swap. What you put on the table leaves your backpack until the trade ends, so nothing gets copied; closing
-// the window calls the trade off and gives it back. The table lives at rooms/{CODE}/blockwood/trades/{uidA_uidB}.
+// the window calls the trade off and gives it back. The table lives at rooms/{CODE}/blockwood/worlds/2/trades/{uidA_uidB}.
 let tradeF = null, tradeAsk = null;
 const tradeAskEl = $('#tradeAsk'), declined = new Set();
 const tradeId = o => [mp.uid, o].sort().join('_');
@@ -6693,7 +6707,7 @@ function hostName() {
 function kickPlayer(id) {
   if (!isHost()) { const h = hostName(); return h ? `Only the host (${h}) can kick players` : 'Only the host can kick players'; }
   const a = avatars.get(id); if (!a) return 'They already left';
-  quiet(mp.fb.set(R('/kicked/' + id), {by: mp.name, n: a.name, t: mp.fb.serverTimestamp()}));
+  quiet(mp.fb.set(roomRef('/kicked/' + id), {by: mp.name, n: a.name, t: mp.fb.serverTimestamp()}));
   quiet(mp.fb.remove(R('/players/' + id))); quiet(mp.fb.remove(R('/mobs/' + id)));
   quiet(mp.fb.push(R('/chat'), {n: mp.name, m: `kicked ${a.name} out of the room`, t: mp.fb.serverTimestamp()}));
   return null;
@@ -6715,10 +6729,10 @@ CMDS.kick = a => {
 CMDS.unkick = async a => {
   if (!mp.on) return 'Unkicking works in a multiplayer room';
   if (!isHost()) return 'Only the host can do that';
-  const all = (await mp.fb.get(R('/kicked'))).val() || {}, q = (a || '').toLowerCase();
+  const all = (await mp.fb.get(roomRef('/kicked'))).val() || {}, q = (a || '').toLowerCase();
   const hit = Object.entries(all).filter(([, v]) => v && (!q || String(v.n || '').toLowerCase().startsWith(q)));
   if (!hit.length) return q ? `${a} isn't kicked out` : 'Nobody is kicked out';
-  for (const [id] of hit) quiet(mp.fb.remove(R('/kicked/' + id)));
+  for (const [id] of hit) quiet(mp.fb.remove(roomRef('/kicked/' + id)));
   return 'They can come back now: ' + hit.map(([, v]) => v.n).join(', ');
 };
 
@@ -7100,7 +7114,7 @@ CMDS.unsummon = a => {
 /* ---------- chests ---------- */
 // Right-click a chest to open it: 54 slots of storage. Click things in your backpack to put them in, click things in the
 // chest to take them out (in Creative, clicking any block puts 64 of it in). Breaking a chest gives you what was inside.
-// Chests are saved with your world; in a multiplayer room they live at rooms/{CODE}/blockwood/chests, shared by everyone.
+// Chests are saved with your world; in a multiplayer room they live at rooms/{CODE}/blockwood/worlds/2/chests, shared by everyone.
 const CHEST_N = 54;
 const chestCapacity = key => key.startsWith('rv_trunk_') ? 6 : CHEST_N;
 let chests = new Map(), chestF = null;
@@ -12887,7 +12901,7 @@ function autoParkStep(c, dt) {
 
 
 /* ---------- the room's spawn point ---------- */
-// "/set room spawn point" (anyone in the room) makes where you're standing the room's spawn point, saved in /meta/spawn:
+// "/set room spawn point" (anyone in the room) makes where you're standing the room's spawn point, saved in the active world:
 // friends start there when they join, come back there when they respawn, and /spawn takes them there.
 function goRoomSpawn() {
   const sp = mp.spawn;
@@ -12911,7 +12925,7 @@ CMDS.set = a => {
   if (!mp.on) return 'Join a multiplayer room first, then /set room spawn point sets where friends start';
   if (dim === 'w') return "The room's spawn point can't be in a dream world";
   const sp = {x: +P.x.toFixed(2), y: +(P.y + .05).toFixed(2), z: +P.z.toFixed(2), d: here(), by: mp.name};
-  quiet(mp.fb.set(R('/meta/spawn'), sp));
+  quiet(mp.fb.set(R('/spawn'), sp));
   return `Room spawn point set to ${Math.floor(sp.x)} ${Math.floor(sp.y)} ${Math.floor(sp.z)}. Friends start here and come back here when they respawn`;
 };
 

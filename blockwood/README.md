@@ -849,7 +849,18 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
 
 Play in the same world with your family, like Jetpack Jump. In the pause menu, type **your name**
 and a **room code** (3 to 6 letters or numbers, like `FAM1`) and press **Join**. Everyone who
-joins with the same code is in the same world:
+joins with the same code and world generation is in the same world.
+
+**Personal and multiplayer world reset (v46.5).** Refresh the game on each device.
+Personal worlds keep their seed, money, backpacks and player settings. The game starts you at
+a safe spawn and saves new progress in `blockwood.save.v2`, leaving `blockwood.save.v1` intact.
+For multiplayer, rejoin with the same code.
+Existing rooms keep their seed, host and kick list. The original terrain, apartments and parking garages
+regenerate. Old builds, damage, signs, shared chest contents, portal links and custom room spawns
+stay in the previous world. New edits persist between visits. Players still running an older version stay in the previous world until they refresh.
+
+The active multiplayer world uses `rooms/{CODE}/blockwood/worlds/2`. The old world data remains
+at its original paths. Keep this world number fixed across ordinary releases.
 
 - **Room spawn point**: anyone in the room can type `/set room spawn point` to make where they're
   standing the room's spawn point. Friends start there when they join, come back there when
@@ -910,6 +921,6 @@ family Firebase database under `rooms/{CODE}/blockwood`, so no rule changes are 
 Opening the game starts in the Big World. If you last played in another world, you return to your last Big World
 spot or spawn point. Your changes and parked vehicles stay in their own worlds.
 
-Everything is kept in `localStorage` under `blockwood.save.v1`: the seed, every block you
+Personal worlds are saved in `localStorage` under `blockwood.save.v2`. This includes the seed, every block you
 changed, your position, fly mode, time of day, game mode, both inventories, health, food, spawn point, view distance and sound setting. It saves every few
 seconds while you build and whenever you pause or leave the page.
