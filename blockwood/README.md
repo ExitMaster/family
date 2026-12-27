@@ -195,7 +195,10 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   glass, bricks, stone bricks, wool, snow, coal ore, iron ore, TNT and bedrock.
 - **Obsidian**: dark purple blocks deep underground, near the bedrock. Mine it with an iron
   pickaxe, or trade for it (the Builder swaps 10 cobblestone for 10 obsidian).
-- **Minecarts**. Lay Rail and Powered rail on a flat solid floor. Rails connect around corners.
+- **Minecarts**. Lay Rail or Powered rail on solid blocks. Build a staircase one block up
+  per step and put a rail on every step. Rails automatically tilt, and redstone power travels
+  up and down slopes. Keep bends on level ground and leave two blocks clear above ramps.
+  Carts gain speed downhill. Use powered rails or hold **W** to climb.
   Place a Redstone block beside or underneath a Powered rail to light it and up to eight more
   connected powered rails in each direction. Regular rails coast and unpowered gold rails slow you down.
   Right-click a rail with a Minecart, face down the line, then right-click the cart to board.
@@ -203,6 +206,10 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   pick it up without removing the track. In Survival, five iron ingots make a cart. A cobblestone,
   coal and a torch make two redstone blocks. Six iron ingots and a stick make 16 rails.
   Four gold ingots, a stick and a redstone block make eight powered rails.
+- **Underground mines**. In Korea, type `/tp mine` or explore the spiral stairs in roadside
+  stone huts. Some lead to timbered mines with exposed ore, lamps, a minecart loop that climbs
+  four blocks, and a spare cart on a loading track. Every powered rail has redstone directly
+  underneath. Type `/tp mine exit` to return to the nearest mine entrance.
 - **The Nether**: build an obsidian frame 4 wide and 5 tall (the corners can be left out), light
   the inside with **flint and steel** (1 iron ingot + 1 cobblestone, or from the Blacksmith) and
   walk into the purple portal. The Nether is a huge red cavern of netherrack with glowstone hanging
