@@ -1111,6 +1111,51 @@ homesteadBlock(BUNKER_SIGN, 'Storm shelter marker', () => (x, y, r) => {
     x < 2 || x > 13 || y < 2 || y > 13 ? [27, 43, 45] : [184, 95, 32], r, 6);
 });
 LIGHT[BUNKER_SIGN] = 1;
+// A parked cart and its rail share one voxel, including in saved and shared worlds.
+const RAIL = 420, POWER_RAIL = 421, REDSTONE = 422, MINECART = 423, POWER_CART = 424;
+const isCart = b => b === MINECART || b === POWER_CART;
+const railType = b => isCart(b) ? b - 3 : b;
+const isRail = b => b === RAIL || b === POWER_RAIL || isCart(b);
+const railDirs = [[-1,0],[1,0],[0,-1],[0,1]];
+const railTiles = [0,1,2].map(state => {
+  const tiles = {};
+  for (const mask of [3,12,5,6,9,10,7,11,13,14,15]) tiles[mask] = tileOf(() => (x,z,r) => {
+    const bend = (mask & 3) && (mask & 12) && (mask & 3) !== 3 && (mask & 12) !== 12;
+    const metal = state ? [255,193,49] : [196,215,228];
+    const wood = [121, 70, 41], wire = state === 2 ? [255,47,26] : [92,21,21];
+    let track = false, tie = false, cable = false;
+    if (bend) {
+      const a = mask & 1 ? x+.5 : 15.5-x, b = mask & 4 ? z+.5 : 15.5-z;
+      const d = Math.hypot(a,b);
+      track = Math.abs(Math.abs(d-8)-4) < 1;
+      tie = d > 1 && d < 15 && Math.cos(Math.atan2(b,a)*16) > -.35;
+      cable = Math.abs(d-8) < 1;
+    } else {
+      for (const [u,v,bit] of [[z,x,x<8?1:2],[x,z,z<8?4:8]]) if (mask & bit) {
+        track ||= u === 3 || u === 4 || u === 11 || u === 12;
+        tie ||= u > 0 && u < 15 && v%4 < 2;
+        cable ||= u === 7 || u === 8;
+      }
+    }
+    return track ? J(metal,r,16) : state && cable ? wire : tie ? J(wood,r,17) : [0,0,0,0];
+  });
+  return tiles;
+});
+def(RAIL, 'Rail', railTiles[0][12]);
+def(POWER_RAIL, 'Powered rail', railTiles[2][12]);
+homesteadBlock(REDSTONE, 'Redstone block', () => (x,y,r) =>
+  J(x === 0 || y === 0 || x === 15 || y === 15 ? [119,7,24] : (x+y)%7 === 0 ? [255,87,54] : [210,20,37],r,23));
+LIGHT[REDSTONE] = 1;
+const cartIcon = tileOf(() => (x,y) => {
+  if (y >= 11 && y <= 13 && (Math.abs(x-4)<2 || Math.abs(x-11)<2)) return [42,47,57];
+  if (y < 3 || y > 10 || x < (y-3)*.4 || x > 15-(y-3)*.4) return [0,0,0,0];
+  return y === 3 ? [224,235,245] : y === 7 ? [240,159,45] : y === 10 ? [50,57,72] : [105,123,147];
+});
+for (const b of [MINECART,POWER_CART]) def(b,'Minecart',cartIcon);
+for (const b of [RAIL,POWER_RAIL,MINECART,POWER_CART]) {
+  TRANSP[b] = 1; SOLID[b] = AOS[b] = 0;
+}
+
 const HABITAT_CORE = 419;
 homesteadBlock(HABITAT_CORE, 'Eridian atmosphere core', metalT([206, 148, 68]));
 LIGHT[HABITAT_CORE] = 1;
@@ -1485,6 +1530,8 @@ function setBlock(x, y, z, b, publish = true) {
   c.data[i] = b;
   if (isCrop(b)) c.crops.set(i, 0);
   else if (isCrop(old)) c.crops.delete(i);
+  if (railType(old) !== railType(b) && (railType(old) === POWER_RAIL || railType(b) === POWER_RAIL))
+    for (let a = -1; a <= 1; a++) for (let d = -1; d <= 1; d++) markDirty(cx+a,cz+d);
   if (LIGHT[old] || LIGHT[b]) {
     if (LIGHT[b]) c.torches.add(i); else c.torches.delete(i);
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) markDirty(cx + dx, cz + dz);
@@ -1508,6 +1555,7 @@ function setBlock(x, y, z, b, publish = true) {
       const otherY = y + (door.upper ? -1 : 1), other = doorPart(getBlock(x, otherY, z));
       if (other?.base === door.base && other.upper !== door.upper) setBlock(x, otherY, z, AIR);
     }
+    if (SOLID[old] && !SOLID[b] && isRail(getBlock(x,y+1,z))) setBlock(x,y+1,z,AIR);
     if (SOLID[old] && !SOLID[b] && doorPart(getBlock(x, y + 1, z))?.upper === false) setBlock(x, y + 1, z, AIR);
     if (SOLID[old] && !SOLID[b] && getBlock(x, y + 1, z) === FIRE) setBlock(x, y + 1, z, AIR);
     if (SOLID[old] && !SOLID[b]) for (const [tx, tz] of attachedWallTorches(x, y, z)) setBlock(tx, y, tz, AIR);
@@ -1580,6 +1628,7 @@ function buildChunk(c) {
     for (let y = 0; y < H; y++) {
       const pi = col + y, b = pad[pi];
       if (!b) continue;
+      if (isRail(b)) { emitRail(o,pi,ox+x,y,oz+z,b); continue; }
       if (isTorch(b)) { emitTorch(o, ox + x, y, oz + z, wallTorchSupport(b)); continue; }
       if (isFire(b)) { emitFire(o, ox + x, y, oz + z, b === WILDFIRE); continue; }
       if (isCrop(b)) { emitCrop(o, ox + x, y, oz + z, b, litAt(pi), near); continue; }
@@ -1863,6 +1912,7 @@ function moveAxis(a, d) {
   if (collides()) P[a] -= d;
 }
 function physics(dt) {
+  if (cartRide) return rideCart(dt);
   const fl = Math.floor;
   const port = planetPort(), orbiting = !!port?.station;
   const inB = getBlock(fl(P.x), fl(P.y + .4), fl(P.z)), inWater = LIQUID[inB] === 1, inLava = IS_LAVA[inB] || IS_LAVA[getBlock(fl(P.x), fl(P.y + .05), fl(P.z))];
@@ -1936,6 +1986,136 @@ function rayHitsDoor(o, d, x, y, z, door, maxD) {
   }
   return true;
 }
+/* ---------- Redstone railway ---------- */
+function railMask(x,y,z) {
+  let mask = 0;
+  railDirs.forEach(([dx,dz],i) => { if (isRail(getBlock(x+dx,y,z+dz))) mask |= 1<<i; });
+  return mask;
+}
+function railPowered(x,y,z) {
+  const queue = [[x,z,0]], seen = new Set([x+','+z]);
+  for (const [a,b,d] of queue) {
+    if (getBlock(a,y-1,b) === REDSTONE) return true;
+    for (const [dx,dz] of railDirs) {
+      const u = a+dx, v = b+dz, block = getBlock(u,y,v);
+      if (block === REDSTONE) return true;
+      if (d >= 8 || railType(block) !== POWER_RAIL) continue;
+      const key = u+','+v;
+      if (!seen.has(key)) { seen.add(key); queue.push([u,v,d+1]); }
+    }
+  }
+  return false;
+}
+// Same open steel tub, amber band and wheels for a parked cart and a rider.
+const cartParts = [
+  [0x303b4d,.88,.13,.94,0,.26,0], [0x596477,.73,.04,.78,0,.34,0]
+];
+for (const sign of [-1,1]) {
+  for (const [col,h,y,w] of [[0x728398,.40,.52,.89],[0xe99a2c,.065,.56,.91],[0xc8d5de,.07,.75,.94]]) {
+    cartParts.push([col,.08,h,w,sign*(w-.08)/2,y,0],[col,w-.16,h,.08,0,y,sign*(w-.08)/2]);
+  }
+  for (const end of [-1,1]) cartParts.push([0x222935,.15,.23,.24,sign*.31,.17,end*.3],
+    [0x9badbd,.04,.11,.12,sign*.39,.17,end*.3]);
+}
+function cartGroup() {
+  const g = new THREE.Group();
+  for (const args of cartParts) part(g,...args);
+  return g;
+}
+function emitRail(g,pi,x,y,z,b) {
+  let mask = railMask(x,y,z);
+  if (!mask || mask === 4 || mask === 8) mask = 12;
+  if (mask === 1 || mask === 2) mask = 3;
+  const state = railType(b) === RAIL ? 0 : railPowered(x,y,z) ? 2 : 1;
+  const sl = litAt(pi+1);
+  function face(F,tile,w,h,d,cx,cy,cz,color,lit) {
+    const uv = TUV[tile], i = g.p.length/3;
+    F.c.forEach(([a,b,c],k) => {
+      g.p.push(x+cx+(a-.5)*w,y+cy+(b-.5)*h,z+cz+(c-.5)*d);
+      g.c.push(color.r*F.shade,color.g*F.shade,color.b*F.shade);
+      g.l.push(sl,lit);
+      g.u.push(uv[k===0||k===3?0:1],uv[k<2?2:3]);
+    });
+    g.i.push(i,i+1,i+2,i,i+2,i+3);
+  }
+  face(FACES[2],railTiles[state][mask],1,0,1,.5,.046,.5,new THREE.Color(0xffffff),state===2?1:0);
+  if (isCart(b)) for (const [col,w,h,d,a,e,c] of cartParts) {
+    const tint = new THREE.Color(col);
+    for (const f of FACES) face(f,BLOCKS[B2.iron_block].t[0],w,h,d,.5+a,e,.5+c,tint,.35);
+  }
+}
+let cartRide = null;
+function useRail(t) {
+  const {x,y,z,b} = t;
+  if (getBlock(x,y,z) !== b) return;
+  if (!isCart(b)) {
+    if (inv[sel]?.id !== MINECART) return;
+    if (SOLID[getBlock(x,y+1,z)]) return toast('Clear the space above the rail');
+    if (setBlock(x,y,z,b+3) && mode === 's') use1(sel);
+    toast('Right-click the minecart to ride');
+    return;
+  }
+  if (mount || SOLID[getBlock(x,y+1,z)]) return toast('You need room to board');
+  setBlock(x,y,z,railType(b));
+  cartRide = {x,y,z,dir:-1,next:-1,t:0,speed:0,g:cartGroup()};
+  scene.add(cartRide.g); P.fly = false; held = null; mine.on = false;
+  P.vx = P.vy = P.vz = 0; st.fallY = null;
+  $('#bExit').hidden = false;
+  rideCart(0);
+  toast('W push · S brake · Shift exit · Redstone boosts powered rails',4000);
+}
+function parkCart(stepOff = true) {
+  const c = cartRide;
+  if (!c) return;
+  cartRide = null; scene.remove(c.g); $('#bExit').hidden = true;
+  const b = getBlock(c.x,c.y,c.z);
+  if (b === RAIL || b === POWER_RAIL) {
+    setBlock(c.x,c.y,c.z,b+3);
+    // Step onto an open platform beside the cart, never over a drop.
+    if (stepOff) for (const [dx,dz] of railDirs) {
+      const x = c.x+dx, z = c.z+dz;
+      if (getBlock(x,c.y,z) !== AIR || getBlock(x,c.y+1,z) !== AIR || !SOLID[getBlock(x,c.y-1,z)]) continue;
+      P.x = x+.5; P.z = z+.5; break;
+    }
+  }
+  else if (mode === 's') give(MINECART,1);
+  P.vx = P.vy = P.vz = 0; st.fallY = null;
+}
+function rideCart(dt) {
+  const c = cartRide, {x,y,z} = c;
+  if (dt > 0 && Math.hypot(P.x-x-.5,P.y-y,P.z-z-.5) > 2) return parkCart(false);
+  const b = getBlock(x,y,z);
+  if (b !== RAIL && b !== POWER_RAIL || SOLID[getBlock(x,y+1,z)]) return parkCart();
+  const power = b === POWER_RAIL && railPowered(x,y,z);
+  const brake = keys.KeyS || keys.ArrowDown || joy.y < -.25;
+  const push = keys.KeyW || keys.ArrowUp || joy.y > .25;
+  const accel = brake ? -20 : power ? 9 : push ? 4 : b === POWER_RAIL ? -10 : -.65;
+  c.speed = Math.max(0, Math.min(10, c.speed + (push && !power && c.speed>=4 && !brake ? 0 : accel)*dt));
+  if (c.t === 0) {
+    let score = -Infinity;
+    c.next = -1;
+    railDirs.forEach(([dx,dz],i) => {
+      if ((i^1) === c.dir) return;
+      const value = -dx*Math.sin(P.yaw)-dz*Math.cos(P.yaw) + (i === c.dir ? 2 : 0);
+      if (value > score && isRail(getBlock(x+dx,y,z+dz))) { score = value; c.next = i; }
+    });
+  }
+  const [dx,dz] = railDirs[c.next] || [0,0];
+  const next = getBlock(x+dx,y,z+dz);
+  if (c.next < 0 || isCart(next) || !isRail(next) || SOLID[getBlock(x+dx,y+1,z+dz)]) {
+    c.speed = c.t = 0;
+    c.carry = 0;
+    if (brake) c.dir = -1;
+  } else { c.t += c.speed*dt + (c.carry || 0); c.carry = 0; }
+  if (c.t >= 1) {
+    c.x += dx; c.z += dz; c.dir = c.next; c.carry = c.t-1; c.t = 0; saveDirty = true;
+    noise(.045,'bandpass',780,2,.08);
+  }
+  P.x = c.x+.5+dx*c.t; P.y = y; P.z = c.z+.5+dz*c.t;
+  c.g.position.set(P.x,P.y,P.z);
+  if (c.next >= 0) c.g.rotation.y = Math.atan2(dx,dz);
+}
+
 function raycast(o, d, maxD) {
   let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
   const sx = Math.sign(d.x), sy = Math.sign(d.y), sz = Math.sign(d.z);
@@ -1948,6 +2128,7 @@ function raycast(o, d, maxD) {
     const b = getBlock(x, y, z);
     const door = doorPart(b);
     if (b !== AIR && !LIQUID[b] && b !== PORTAL && b !== ENDPORTAL &&
+        (!isRail(b) || isCart(b) || (d.y < 0 && (y+.05-o.y)/d.y <= Math.min(tmx,tmz,maxD))) &&
         (!door || rayHitsDoor(o, d, x, y, z, door, maxD))) return {x, y, z, px, py, pz, b};
     px = x; py = y; pz = z;
     if (tmx < tmy && tmx < tmz) { if (tmx > maxD) break; x += sx; tmx += tdx; }
@@ -1959,9 +2140,13 @@ function raycast(o, d, maxD) {
 let target = null;
 function updateTarget() {
   dirV.set(0, 0, -1).applyQuaternion(cam.quaternion);
-  target = rocketTrip || rocketCabin || riding || driving || passenger ? null : raycast(cam.position, dirV, 6);
+  target = cartRide || rocketTrip || rocketCabin || riding || driving || passenger ? null : raycast(cam.position, dirV, 6);
   highlight.visible = !!target && playing;
-  if (target) highlight.position.set(target.x + .5, target.y + .5, target.z + .5);
+  if (target) {
+    const h = isRail(target.b) && !isCart(target.b) ? .07 : 1;
+    highlight.scale.y = h;
+    highlight.position.set(target.x + .5, target.y + h/2, target.z + .5);
+  }
 }
 function act(button, repeat = false) {
   if (rocketTrip || rocketCabin || !rocketNav.hidden) return;
@@ -1971,6 +2156,12 @@ function act(button, repeat = false) {
     return;
   }
   if (dead || sleeping || riding || driving || passenger || subRide || flight || ktxRide || fhRide || voyage || ski || coach || signEditing) return;
+  if (cartRide) return;
+  if (button === 2 && isRail(target?.b) && (isCart(target.b) || inv[sel]?.id === MINECART)) {
+    if (!repeat) useRail(target);
+    return;
+  }
+  if (button === 2 && inv[sel]?.id === MINECART) { toast('Place the minecart on a rail'); return; }
   if ((button === 2 || button === 0 && TOUCH) && useCraneControls()) return;
   if (button === 2 && !repeat && useSpaceObject()) return;
   if (button === 2 && inv[sel] && inv[sel].id === BOW) { drawBow(); return; }
@@ -2058,6 +2249,8 @@ function act(button, repeat = false) {
     if (!s || !isBlock(s.id)) return;
     const {px, py, pz} = target;
     if (doorPart(getBlock(px, py, pz))) return;
+    if (isCart(s.id)) return;
+    if (isRail(s.id) && !SOLID[getBlock(px,py-1,pz)]) { toast('Rails need a solid floor'); return; }
     let b = s.id;
     const door = doorPart(b);
     if (door) {
@@ -2149,6 +2342,7 @@ function unloadFar() {
   }
 }
 function resetWorld() {
+  if (cartRide) { scene.remove(cartRide.g); cartRide = null; $('#bExit').hidden = true; }
   for (let i = peds.length - 1; i >= 0; i--) if (!peds[i].remote) { scene.remove(peds[i].g); peds.splice(i, 1); }
   pedPubT = 0;
   clearCreekCast();
@@ -2260,6 +2454,12 @@ const validPosition = (p, length) => Array.isArray(p) && p.length >= length && p
 function serialize() {
   const e = {};
   for (const [k, m] of edits) e[k] = [...m];
+  // Save a parked cart without stopping the live ride during autosaves.
+  if (cartRide) {
+    const {x,y,z} = cartRide, cx = Math.floor(x/CS), cz = Math.floor(z/CS);
+    const i = idxOf(x-cx*CS,y,z-cz*CS), cell = e[ck(cx,cz)]?.find(pair => pair[0] === i);
+    if (cell && (cell[1] === RAIL || cell[1] === POWER_RAIL)) cell[1] += 3;
+  }
   return {seed: SEED, eh: H, edits: e, p: playerPosition(), bigWorld: dim === 'o' ? bigWorldPosition() : lastBigWorld, fly: P.fly, tod, sel, rd: RD, snd: S.on, schoolDoneToday, clearedCities: [...clearedCities].map(city => [city.x, city.z]), atomicBlasts: [...atomicBlasts.values()].map(area => [area.x, area.y, area.z]),
     mode, invs: {c: packInv(invs.c), s: packInv(invs.s)}, hp: st.hp, food: st.food, spawn: spawnPt,
     planes: planeList(), cars: carList(), carsX: carStash, portalTraffic: trafficPortalArrivals, portalPeople, dim: here(), planesX: planeStash, dreams: Object.fromEntries(dreamPortals), end: endState, ob: obN, garages: [...garagesDone].slice(-3000), sumGarages, w: [weather, Math.round(wLeft)], seasonAge, weatherHold: Math.max(0, weatherOverride - performance.now() / 1000), pets: petKinds, clones: clonesWanted, signs: Object.fromEntries(signs || []), chests: Object.fromEntries([...chests].map(([k, a]) => [k, packChest(a)]).filter(e => e[1]))};
@@ -2539,6 +2739,7 @@ addEventListener('keydown', e => {
     if (e.code !== 'Escape') e.preventDefault();
     return;
   }
+  if (cartRide && (e.code.startsWith('Shift') || e.code === 'KeyX')) { parkCart(); return; }
   if (mount && e.code.startsWith('Shift') && !e.repeat) { dismount(); return; }
   if (driving) {
     if (driving.rig && (e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
@@ -2648,6 +2849,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; held = null; mine.on = false; });
 function toggleFly() {
+  if (cartRide) return;
   if (mode === 's') { toast('Flying is for Creative mode'); return; }
   P.fly = !P.fly; if (!P.fly) P.vy = 0;
   toast(P.fly ? 'Flying' : 'Walking');
@@ -3255,7 +3457,7 @@ const SHAPES = [['curve', 'curved slope'], ['pillar', 'round pillar'], ['ball', 
 const SHAPE_MATS = [['stone', 'Stone', STONE], ['quartz', 'Quartz', B2.quartz], ['wood', 'Wooden', PLANKS], ['brick', 'Brick', BRICK], ['sandstone', 'Sandstone', B2.sandstone], ['slate', 'Slate', B2.slate]];
 { let id = 31;
   for (const [mk, mn, m] of SHAPE_MATS) SHAPES.forEach(([sk, sn], s) => { const t = BLOCKS[m].t; def(id, `${mn} ${sn}`, t[0], t[1], t[2]); B2[mk + '_' + sk] = id; SHAPE[id] = s + 1; SHAPE_MAT[id] = m; TRANSP[id] = 1; AOS[id] = 0; id++; }); }
-const PALETTE = [...BLOCKS.keys()].filter(i => BLOCKS[i] && i !== FRIDGE_TOP && i !== WILDFIRE && !IS_FLOW[i] &&
+const PALETTE = [...BLOCKS.keys()].filter(i => BLOCKS[i] && i !== POWER_CART && i !== FRIDGE_TOP && i !== WILDFIRE && !IS_FLOW[i] &&
   !wallTorchSupport(i) && !isCrop(i) && (!doorPart(i) || i === doorPart(i).base)).concat(Object.keys(ITEMS).map(Number));
 function outline(c) {
   const g = c.getContext('2d'), im = g.getImageData(0, 0, 16, 16), d = im.data, a = i => d[i * 4 + 3];
@@ -3278,6 +3480,7 @@ function iconURL(id) {
     rects(g, '#a0262a', [[5, 7, 10, 1]]); rects(g, '#f2f2ee', [[1, 5, 4, 3]]);
     outline(c); url = c.toDataURL();
   }
+  else if (isRail(id)) url = tileCanvas(BLOCKS[id].t[0]).toDataURL();
   else if (isBlock(id)) url = blockIcon(id);
   else { const c = document.createElement('canvas'); c.width = c.height = 16; ITEMS[id].draw(c.getContext('2d')); outline(c); url = c.toDataURL(); }
   return iconCache[id] = url;
@@ -3530,6 +3733,7 @@ function hurtPlayer(dmg, fx, fz) {
 let deadAt = 0;
 function die() {
   if (dead) return;
+  parkCart();
   const at = {x: P.x, y: P.y, z: P.z};
   if (rocketTrip || rocketCabin || !rocketNav.hidden) stopRocketFlight();
   if (mount) dismount();
@@ -3622,6 +3826,15 @@ function breakTime(b) {
 }
 function breakBlock(x, y, z) {
   const b = getBlock(x, y, z);
+  if (isCart(b)) {
+    if (setBlock(x,y,z,railType(b)) && mode === 's') give(MINECART,1);
+    return;
+  }
+  const above = getBlock(x,y+1,z);
+  if (mode === 's' && SOLID[b] && isRail(above)) {
+    give(railType(above),1);
+    if (isCart(above)) give(MINECART,1);
+  }
   const torchDrops = mode === 's' && SOLID[b] ? attachedWallTorches(x, y, z).length : 0;
   if (!setBlock(x, y, z, AIR)) return;
   burst(x, y, z, b); blockSfx('break', b, x, y, z);
@@ -4775,6 +4988,10 @@ item(PEARL, 'Ender pearl', g => { rects(g, '#1f6a5e', [[5, 4, 6, 8], [4, 5, 8, 6
 PALETTE.push(GOLDI, FLINT, PEARL);
 RECIPES.push([FLINT, 1, [[IRONI, 1], [COBBLE, 1]]], [MAGMA_BLOCK, 1, [[NETHERRACK, 2], [GLOW, 1]]]);
 RECIPES.push(
+  [REDSTONE, 2, [[COBBLE, 1], [COALI, 1], [TORCH, 1]]],
+  [RAIL, 16, [[IRONI, 6], [STICK, 1]]],
+  [POWER_RAIL, 8, [[GOLDI, 4], [STICK, 1], [REDSTONE, 1]]],
+  [MINECART, 1, [[IRONI, 5]]],
   [GOLDI, 1, [[B2.gold_ore, 1], [COALI, 1]]],
   [GPICK, 1, [[GOLDI, 3], [STICK, 2]]],
   [DIAMOND, 1, [[B2.diamond_ore, 1]]],
@@ -4840,6 +5057,7 @@ function portalCheck(dt) {
 // swap the loaded world for the other dimension; each dimension keeps its own parked airplanes
 function switchDim(to) {
   if (to === dim) return;
+  parkCart();
   if (dim === 'o') lastBigWorld = bigWorldPosition();
   planeStash[dim] = planeList();
   if (driving) exitCar();
@@ -5650,6 +5868,7 @@ async function mpJoinRoom() {
     mpStatus.textContent = 'Could not connect. Check the internet, or open the game at unimai.net/blockwood/ (the copy inside Claude can\'t go online).';
     return;
   }
+  parkCart();
   persist(); // your own world is safe in this browser while you visit the room
   Object.assign(mp, {room, name, base: `rooms/${room}/blockwood`, joinedAt: Date.now(), color: SHIRTS[Math.abs(hashStr(mp.uid)) % SHIRTS.length]});
   let meta, created = false;
@@ -5703,6 +5922,7 @@ async function mpJoinRoom() {
 }
 function mpLeave() {
   if (!mp.on) return;
+  parkCart();
   if (driving && driving.borrow) exitCar();
   if (passenger) leaveSeat();
   if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
@@ -5725,7 +5945,7 @@ mpJoin.addEventListener('click', () => mp.on ? mpLeave() : mpJoinRoom());
 for (const el of [mpName, mpRoom]) el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') mpJoin.click(); });
 
 function hashStr(t) { let h = 0; for (const ch of t || '') h = Math.imul(h, 31) + ch.codePointAt(0) | 0; return h; }
-const mpMe = () => ({tx: job && job.kind === 'taxi' && driving ? (job.real ? 2 : 1) : 0, n: mp.name, c: mp.color, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(2), pitch: +P.pitch.toFixed(2), d: here(), s: mode === 's' && !dead ? 1 : 0, v: pvp ? 1 : 0, k: dead ? (ghost ? 2 : 1) : 0, r: mount ? +rideOff().toFixed(2) : 0, cb: driving && driving.borrow ? driving.borrow.owner : 0, cv: driving ? [driving.color, +driving.yaw.toFixed(2), +driving.steer.toFixed(2), +driving.speed.toFixed(1), driving.brake ? 1 : 0, +driving.y.toFixed(2), driving.id, driving.mi, doorMask(driving), driving.lightsOff ? 1 : 0, ...(driving.rig ? [driving.x, driving.z, ...driving.bends, rvLiving ? 1 : 0] : []), driving.signal, driving.plateCode] : 0, rc: passenger && !passenger.t && !passenger.heli ? [passenger.owner, passenger.id, passenger.seat] : 0, hv: pilotHelicopter(), rh: passenger?.heli ? [passenger.owner, passenger.id] : 0, hs: passenger?.seatRequest ? [passenger.seatRequest.seat, passenger.seatRequest.at] : 0, t: mp.fb.serverTimestamp()});
+const mpMe = () => ({mc: cartRide ? 1 : 0, tx: job && job.kind === 'taxi' && driving ? (job.real ? 2 : 1) : 0, n: mp.name, c: mp.color, x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(2), pitch: +P.pitch.toFixed(2), d: here(), s: mode === 's' && !dead ? 1 : 0, v: pvp ? 1 : 0, k: dead ? (ghost ? 2 : 1) : 0, r: mount ? +rideOff().toFixed(2) : 0, cb: driving && driving.borrow ? driving.borrow.owner : 0, cv: driving ? [driving.color, +driving.yaw.toFixed(2), +driving.steer.toFixed(2), +driving.speed.toFixed(1), driving.brake ? 1 : 0, +driving.y.toFixed(2), driving.id, driving.mi, doorMask(driving), driving.lightsOff ? 1 : 0, ...(driving.rig ? [driving.x, driving.z, ...driving.bends, rvLiving ? 1 : 0] : []), driving.signal, driving.plateCode] : 0, rc: passenger && !passenger.t && !passenger.heli ? [passenger.owner, passenger.id, passenger.seat] : 0, hv: pilotHelicopter(), rh: passenger?.heli ? [passenger.owner, passenger.id] : 0, hs: passenger?.seatRequest ? [passenger.seatRequest.seat, passenger.seatRequest.at] : 0, t: mp.fb.serverTimestamp()});
 // every block change in a shared world goes to the room (called from setBlock)
 function mpSendEdit(x, y, z, b) { quiet(mp.fb.set(R(`/edits/${here()}_${x}_${y}_${z}`), b)); }
 function mpApplyEdit(key, v) {
@@ -5800,13 +6020,16 @@ function mpTick(dt) {
     for (const knee of a.knees) knee.rotation.x=0;
     avatarState(a, p.k || 0);
     friendCar(a, p, dt);
+    if (a.cart) a.cart.visible = !!p.mc;
     if (a.car || seatFriendInHeli(a) || seatFriend(a, p)) continue;
+    if (p.mc && !a.cart) { a.cart = cartGroup(); a.g.add(a.cart); }
+    if (p.mc) { a.legs[0].rotation.x = a.legs[1].rotation.x = -1.2; continue; }
     if (p.r > 0) { a.g.position.y += p.r - .55; a.legs[0].rotation.set(-1.2, 0, .3); a.legs[1].rotation.set(-1.2, 0, -.3); }
     else { a.legs[0].rotation.z = a.legs[1].rotation.z = 0; }
   }
   if ((mp.sendT -= dt) > 0) return;
   mp.sendT = .15;
-  const me = mpMe(), sig = [me.x, me.y, me.z, me.yaw, me.pitch, me.d, me.s, me.v, me.k, me.r, me.cv, me.rc, me.hv, me.rh, me.hs].join();
+  const me = mpMe(), sig = [me.x, me.y, me.z, me.yaw, me.pitch, me.d, me.s, me.v, me.k, me.r, me.mc, me.cv, me.rc, me.hv, me.rh, me.hs].join();
   mpPublishCars();
   const heartbeat = (me.hv || me.rh) && Date.now() - (mp.heliPing || 0) > 4000;
   if (sig !== mp.last || heartbeat) {
@@ -7347,6 +7570,7 @@ CMDS.kill = () => {
 // The pause menu has "Go to spawn point" and an X Y Z box (Y can be left empty to land on the ground there).
 // In chat: /spawn (or /home), and /tp X Z or /tp X Y Z.
 function goTo(x, y, z) {
+  parkCart();
   if (!Number.isFinite(x) || !Number.isFinite(z)) return 'Type numbers for X and Z';
   if (riding) exitPlane(); if (driving) exitCar(); if (passenger) leaveSeat(); if (subRide) leaveTrain(true); if (fRide) leaveFTrain(true); if (fhRide) leaveFH(true); if (voyage) endVoyage(true); if (ski) endSki(true); if (flight) endFlight(true); if (ktxRide) leaveKTX(true); if (coach) { scene.remove(coach.g); coach = null; }
   const fx = Math.floor(Math.max(-1e6, Math.min(1e6, x))), fz = Math.floor(Math.max(-1e6, Math.min(1e6, z)));
@@ -7809,7 +8033,7 @@ function rideMob(m, K, dt) {
   if (v > 2 && P.onGround && (m.clop = (m.clop || 0) - dt * v) <= 0) { m.clop = 3; noise(.06, 'bandpass', 900, 3, .25, [m.x, m.y, m.z]); }
   m.g.position.set(m.x, m.y, m.z); m.g.rotation.y = m.ry;
 }
-$('#bExit').addEventListener('click', () => { if (mount) dismount(); });
+$('#bExit').addEventListener('click', () => { if (cartRide) parkCart(); else if (mount) dismount(); });
 
 /* ---------- clones of you ---------- */
 // /clone makes a copy of you (/clone 5 makes five, up to 10). Clones follow you everywhere, jump when you jump, and
