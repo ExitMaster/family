@@ -448,7 +448,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Car plates</dt><dd>Stop in your own car. Use /plate 48모3982, /plate swap or /plate reset.</dd>
       <dt>Car trunk</dt><dd>Right-click the back of your parked car to store items in six slots. Empty it before picking up the car.</dd>
       <dt>Motorhome</dt><dd>Right-click a friend’s motorhome to take one of three passenger seats. When parked, the driver presses <kbd>Ctrl</kbd>+<kbd>S</kbd> or taps Cabin. Walk up to the cooktop, refrigerator, storage, bunks, or tent kit and press <kbd>E</kbd> or tap Use. Right-click the rear hatch from outside to open the trunk.</dd>
-      <dt>Minecarts</dt><dd>Try <b>/tp mine</b> in Korea. Right-click a cart to ride, <kbd>W</kbd> to push, <kbd>S</kbd> to brake and <kbd>Shift</kbd> to exit. Place rails on block steps for slopes.</dd>
+      <dt>Minecarts</dt><dd>Try <b>/tp mine</b> in Korea. Jump to sections 1–40 with <b>/tp mine 20</b>. Return with <b>/tp mine exit</b>. Right-click a cart to ride, <kbd>W</kbd> to push, <kbd>S</kbd> to brake and <kbd>Shift</kbd> to exit. Place rails on block steps for slopes.</dd>
       <dt>Underground parking</dt><dd>Maple Xe towers have three underground floors. Stop on the blue car lift and press <kbd>E</kbd> or tap Lift to pick a level. Use <code>/tp parking</code> to find a garage with a wide motorhome ramp.</dd>
       <dt>Driver assist</dt><dd><kbd>U</kbd> toggles Tesla Autopilot or cruise control in other cars. With cruise control, you steer and braking cancels it. Use <code>/nav X Z</code> for Tesla routes on Korean town roads.</dd>
       <dt>Time trials</dt><dd><code>/race singapore</code> or <code>/race sydney</code>. Drive through the glowing gates and try for gold.</dd>
@@ -1157,6 +1157,12 @@ for (const b of [RAIL,POWER_RAIL,MINECART,POWER_CART]) {
   TRANSP[b] = 1; SOLID[b] = AOS[b] = 0;
 }
 
+const MINE_LIFT = 425;
+homesteadBlock(MINE_LIFT,'Mine lift',() => (x,y,r) => {
+  const chevron = Math.abs(x-7.5)+y;
+  return J(x<2 || x>13 || y<2 || y>13 ? [40,53,66] : chevron>=9 && chevron<=11 ? [255,215,81] : [22,119,130],r,10);
+});
+LIGHT[MINE_LIFT] = 1;
 const HABITAT_CORE = 419;
 homesteadBlock(HABITAT_CORE, 'Eridian atmosphere core', metalT([206, 148, 68]));
 LIGHT[HABITAT_CORE] = 1;
@@ -1409,6 +1415,7 @@ let dim = 'o'; // 'o' overworld, 'n' the Nether, 'e' the End, 'b' the OneBlock w
 const ATLAS_KEY = -1e12, ATLAS_STRIDE = 131072;
 const ck = (cx, cz, d = dim) => /^s\d{1,2}$/.test(d)
   ? 2e12 + Number(d.slice(1)) * 2e10 + (cx + 65536) * ATLAS_STRIDE + cz + 65536
+  : d === 'm' ? 3e12 + (cx + 65536) * ATLAS_STRIDE + cz + 65536
   : d === 'o' && cx * CS >= ATLAS_X
   ? ATLAS_KEY + cx * ATLAS_STRIDE + cz + ATLAS_STRIDE / 2
   : (cx + 4096) * 8192 + (cz + 4096) + (d === 'a' ? -1e8 : d === 'n' ? 1e8 : d === 'e' ? 2e8 : d === 'b' ? 3e8 : d === 'w' ? 4e8 + dreamMat * 1e8 : d[0] === 'w' ? 4e8 + d.slice(1) * 1e8 : 0);
@@ -1418,6 +1425,7 @@ const idxOf = (x, y, z) => y + H * (x + CS * z);
 
 function genData(cx, cz) {
   if (planetPort()) return genPlanet(cx, cz, planetPort());
+  if (dim === 'm') return genDeepMine(cx,cz);
   if (dim === 'n') return genNether(cx, cz);
   if (dim === 'e') return genEnd(cx, cz);
   if (dim === 'b') return genOneBlock(cx, cz);
@@ -2220,6 +2228,10 @@ function act(button, repeat = false) {
   }
   if (dead || sleeping || riding || driving || passenger || subRide || flight || ktxRide || fhRide || voyage || ski || coach || signEditing) return;
   if (cartRide) return;
+  if (button === 2 && target?.b === MINE_LIFT) {
+    if (!repeat) toast(travelMine(dim==='m'),4000);
+    return;
+  }
   if (button === 2 && isRail(target?.b) && (isCart(target.b) || inv[sel]?.id === MINECART)) {
     if (!repeat) useRail(target);
     return;
@@ -2437,6 +2449,12 @@ function updateSky() {
     scene.background = sky.setHex(rocketTrip?.phase === 'warp' ? 0x080c18 : space.sky);
     return;
   }
+  if (dim === 'm') {
+    sky.setHex(0x211d20); dayU.value = 0; minU.value = .36; skyLight = .65; dayAmt = 0;
+    lightA.intensity = .64; lightD.intensity = .34; matWater.color.setScalar(.72);
+    scene.background = sky;
+    return;
+  }
   if (dim === 'a') { // ASMR mode: a soft pastel sky, always calm and bright
     sky.copy(ASMR_SKY); dayU.value = 1; minU.value = .72; skyLight = 1; dayAmt = 1; matWater.color.setScalar(1);
     lightA.intensity = .7; lightD.intensity = .45;
@@ -2588,7 +2606,7 @@ function applySave(s, startInBigWorld = true) {
   P.vx = P.vy = P.vz = 0; P.fly = false;
   if (s && typeof s.seed === 'number') {
     const dream = typeof s.dim === 'string' && /^w\d{1,3}$/.test(s.dim) && isBlock(+s.dim.slice(1));
-    const savedDim = dream ? 'w' : (['n', 'e', 'b', 'a'].includes(s.dim) || planetPort(s.dim)) ? s.dim : 'o';
+    const savedDim = dream ? 'w' : (['n', 'e', 'b', 'a', 'm'].includes(s.dim) || planetPort(s.dim)) ? s.dim : 'o';
     if (dream) dreamMat = +s.dim.slice(1);
     if (!startInBigWorld) dim = savedDim;
     const savedCarWorld = dream ? s.dim : savedDim;
@@ -2598,7 +2616,7 @@ function applySave(s, startInBigWorld = true) {
     sumGarages.length = 0; if (Array.isArray(s.sumGarages)) s.sumGarages.forEach(g => { if (g && ['x', 'z'].includes(g.axis) && [g.line, g.along, g.s, g.F].every(Number.isFinite)) sumGarages.push({axis: g.axis, line: g.line, along: g.along, s: g.s, F: g.F, kind: 'garage'}); });
     garagesDone.clear(); if (Array.isArray(s.garages)) s.garages.forEach(k => { if (typeof k === 'string') garagesDone.add(k); });
     if (Array.isArray(s.planesX)) planeStash[savedDim === 'n' ? 'o' : 'n'] = savedPlanes(s.planesX);
-    else if (s.planesX && typeof s.planesX === 'object') for (const k of ['o', 'n', 'e', 'b', 'a', 'w', ...SPACE_PORTS.slice(1).map(p => p.dim)]) planeStash[k] = savedPlanes(s.planesX[k]);
+    else if (s.planesX && typeof s.planesX === 'object') for (const k of ['o', 'n', 'e', 'b', 'a', 'w', 'm', ...SPACE_PORTS.slice(1).map(p => p.dim)]) planeStash[k] = savedPlanes(s.planesX[k]);
     if (s.end && typeof s.end === 'object') endState = {dead: !!s.end.dead, hp: Math.max(1, Math.min(DRAGON_HP, +s.end.hp || DRAGON_HP)),
       cr: Array.isArray(s.end.cr) && s.end.cr.length === 8 ? s.end.cr.map(Boolean) : Array(8).fill(true)};
     SEED = s.seed;
@@ -2623,7 +2641,7 @@ function applySave(s, startInBigWorld = true) {
     delete planeStash[dim];
     clearCars(); carStash = {};
     const okC = a => Array.isArray(a) ? a.filter(v => Array.isArray(v) && v.length >= 5 && validCarRecord(v, 8)) : [];
-    if (s.carsX && typeof s.carsX === 'object') for (const [k, v] of Object.entries(s.carsX)) if ((/^([oneba]|w\d{1,3})$/.test(k) || planetPort(k))) carStash[k] = okC(v);
+    if (s.carsX && typeof s.carsX === 'object') for (const [k, v] of Object.entries(s.carsX)) if ((/^([onebam]|w\d{1,3})$/.test(k) || planetPort(k))) carStash[k] = okC(v);
     carStash[savedCarWorld] = okC(s.cars);
     (carStash[here()] || []).forEach(restoreCar);
     delete carStash[here()];
@@ -3524,7 +3542,7 @@ const SHAPES = [['curve', 'curved slope'], ['pillar', 'round pillar'], ['ball', 
 const SHAPE_MATS = [['stone', 'Stone', STONE], ['quartz', 'Quartz', B2.quartz], ['wood', 'Wooden', PLANKS], ['brick', 'Brick', BRICK], ['sandstone', 'Sandstone', B2.sandstone], ['slate', 'Slate', B2.slate]];
 { let id = 31;
   for (const [mk, mn, m] of SHAPE_MATS) SHAPES.forEach(([sk, sn], s) => { const t = BLOCKS[m].t; def(id, `${mn} ${sn}`, t[0], t[1], t[2]); B2[mk + '_' + sk] = id; SHAPE[id] = s + 1; SHAPE_MAT[id] = m; TRANSP[id] = 1; AOS[id] = 0; id++; }); }
-const PALETTE = [...BLOCKS.keys()].filter(i => BLOCKS[i] && i !== POWER_CART && i !== FRIDGE_TOP && i !== WILDFIRE && !IS_FLOW[i] &&
+const PALETTE = [...BLOCKS.keys()].filter(i => BLOCKS[i] && i !== MINE_LIFT && i !== POWER_CART && i !== FRIDGE_TOP && i !== WILDFIRE && !IS_FLOW[i] &&
   !wallTorchSupport(i) && !isCrop(i) && (!doorPart(i) || i === doorPart(i).base)).concat(Object.keys(ITEMS).map(Number));
 function outline(c) {
   const g = c.getContext('2d'), im = g.getImageData(0, 0, 16, 16), d = im.data, a = i => d[i * 4 + 3];
@@ -4255,6 +4273,7 @@ function useBed(x, y, z) {
     toast('The hospital restored your health!', 2600);
     return;
   }
+  if (dim === 'm') { toast('Use /tp mine exit to sleep on the surface.'); return; }
   const hotel = hotelBedAt(x, y, z);
   if (hotel) { useHotelBed(hotel, x, y, z); return; }
   const keepSpawn = spawnPt;
@@ -6023,7 +6042,7 @@ function mpApplyEdit(key, v) {
     if (area) markAtomicBlast(area);
     return;
   }
-  const m = /^([oneba]|w\d{1,3}|s\d{1,2})_(-?\d+)_(\d+)_(-?\d+)$/.exec(key);
+  const m = /^([onebam]|w\d{1,3}|s\d{1,2})_(-?\d+)_(\d+)_(-?\d+)$/.exec(key);
   if (!m || !Number.isInteger(v) || v < 0 || v >= NB || (v && v !== RETIRED_BLAST_ID && !BLOCKS[v])) return;
   const d = m[1], x = +m[2], y = +m[3], z = +m[4];
   if (y >= H) return;
@@ -6254,7 +6273,7 @@ function golemThink(m, K, dt) {
 /* ---------- find your friends ---------- */
 // markers show where everyone in your room is (an arrow at the screen edge when they're off-screen),
 // /find says which way to go, and /tp or the pause-menu buttons jump you straight to them
-const DIM_NAME = {o: 'the Overworld', n: 'the Nether', e: 'the End', b: 'OneBlock', a: 'ASMR mode'};
+const DIM_NAME = {m: 'the deep mine', o: 'the Overworld', n: 'the Nether', e: 'the End', b: 'OneBlock', a: 'ASMR mode'};
 const marksEl = $('#friendMarks'), mpFriends = $('#mpFriends'), fv = new THREE.Vector3();
 function compass(dx, dz) {
   const a = (Math.atan2(dx, -dz) * 180 / Math.PI + 360 + 22.5) % 360; // north is -z, like where you face at the start
@@ -7564,7 +7583,7 @@ function chestBroken(x, y, z) {
   toast(lost ? 'Your backpack is full: some things from the chest were lost' : 'You picked up everything in the chest', 2200);
 }
 function mpChests(all) {
-  chests = new Map(Object.entries(all || {}).filter(([k]) => /^(?:rv_(?:(?:fridge|trunk)_)?\d+|([oneba]|w\d{1,3}|s\d{1,2})_-?\d+_\d+_-?\d+)$/.test(k)).map(([k, v]) => [k, unpackChest(v, chestCapacity(k))]));
+  chests = new Map(Object.entries(all || {}).filter(([k]) => /^(?:rv_(?:(?:fridge|trunk)_)?\d+|([onebam]|w\d{1,3}|s\d{1,2})_-?\d+_\d+_-?\d+)$/.test(k)).map(([k, v]) => [k, unpackChest(v, chestCapacity(k))]));
   if (chestF) { chestF.items = (chests.get(chestF.key) || Array(chestCapacity(chestF.key)).fill(null)).slice(); if (invOpen) renderInv(); }
 }
 
@@ -8441,6 +8460,10 @@ DIM_NAME.w = 'a dream world';
 // your dream portals, so friends who join see everything you built. "Share my world" picks a fresh code and does it
 // in one go. It's a copy: what happens in the room doesn't change the world saved in your browser.
 function editName(k, i) { // chunk key + index -> the room's name for that block, like o_12_40_-3 or w216_8_30_8
+  if (k >= 3e12) {
+    const offset = k-3e12, cx = Math.floor(offset/ATLAS_STRIDE)-65536, cz = offset%ATLAS_STRIDE-65536;
+    return `m_${cx*CS+Math.floor(i/H)%CS}_${i%H}_${cz*CS+Math.floor(i/(H*CS))}`;
+  }
   if (k < ATLAS_KEY / 2) {
     const offset = k - ATLAS_KEY, cx = Math.floor(offset / ATLAS_STRIDE), cz = offset % ATLAS_STRIDE - ATLAS_STRIDE / 2;
     return `o_${cx * CS + Math.floor(i / H) % CS}_${i % H}_${cz * CS + Math.floor(i / (H * CS))}`;
@@ -8451,7 +8474,7 @@ function editName(k, i) { // chunk key + index -> the room's name for that block
   return `${d}_${cx * CS + Math.floor(i / H) % CS}_${i % H}_${cz * CS + Math.floor(i / (H * CS))}`;
 }
 function snapshotWorld() {
-  const e = {}, c = {}, dr = {}, ok = k => /^([oneba]|w\d{1,3}|s\d{1,2})_-?\d+_\d+_-?\d+$/.test(k);
+  const e = {}, c = {}, dr = {}, ok = k => /^([onebam]|w\d{1,3}|s\d{1,2})_-?\d+_\d+_-?\d+$/.test(k);
   for (const [k, m] of edits) for (const [i, b] of m) e[editName(k, i)] = b;
   for (const city of clearedCities) e[`o_${city.x}_0_${city.z}`] = RETIRED_BLAST_ID;
   for (const area of atomicBlasts.values()) e[area.key] = RETIRED_BLAST_ID;
@@ -8596,7 +8619,7 @@ const ADMIN = {
     if (t === undefined) return 'Type /time day, /time noon, /time sunset, /time night or /time midnight';
     setTod(t); return `It's ${w} now`;
   },
-  setspawn: () => { spawnPt = [P.x, P.y, P.z]; saveDirty = true; return `Your spawn point is here now (${[P.x, P.y, P.z].map(Math.floor).join(' ')})`; },
+  setspawn: () => { if (dim === 'm') return 'Set your spawn point on the surface.'; spawnPt = [P.x, P.y, P.z]; saveDirty = true; return `Your spawn point is here now (${[P.x, P.y, P.z].map(Math.floor).join(' ')})`; },
   speed: a => { const v = parseFloat(a); if (!(v >= 1 && v <= 10)) return 'Type /speed 1 (normal) up to /speed 10 (super fast)'; speedMul = v; updateInfo(); return v === 1 ? 'Normal speed' : `Speed × ${v}!`; },
   jump: a => { const v = parseFloat(a); if (!(v >= 1 && v <= 5)) return 'Type /jump 1 (normal) up to /jump 5 (super high, and no fall damage)'; jumpMul = v; updateInfo(); return v === 1 ? 'Normal jumps' : `Jumps × ${v}! You won't get hurt landing`; },
   top: () => {
@@ -13421,6 +13444,106 @@ function buildMine(g,inC,set) {
     }
   }
 }
+// Each street entrance has its own lower level. Use aligned cells so a chunk
+// can generate its part of the railway without scanning the rest of the mine.
+const MINE_WIDTH = 576, MINE_DEPTH = 512, MINE_ROWS = 40, MINE_GAP = 12;
+const MINE_LAST = (MINE_ROWS-1)*MINE_GAP;
+function mineOrigin(g) {
+  const col = Math.floor(g.along/GSLOT), row = 2*((g.line-ROAD_O)/ROAD_G) + (g.axis === 'z' ? 1 : 0);
+  return [col*MINE_WIDTH+48, row*MINE_DEPTH+20];
+}
+function mineAbove() {
+  const col = Math.floor(P.x/MINE_WIDTH), row = Math.floor(P.z/MINE_DEPTH);
+  return garageSpec(row & 1 ? 'z' : 'x', ROAD_O+Math.floor(row/2)*ROAD_G,col);
+}
+function mineRow(z) {
+  return Math.max(0,Math.min(MINE_ROWS-1,Math.round(z/MINE_GAP)));
+}
+// Forty 500-block runs, 39 turns spanning 12 blocks each, and the return
+// down the west side with two 32-block extensions: 21,000 blocks in a loop.
+function mineLine(x,z) {
+  if (z<0 || z>MINE_LAST) return false;
+  if (x===-32) return true;
+  if (z%MINE_GAP===0) return x<501 && x>=(z===0 || z===MINE_LAST ? -32 : 0);
+  return x===(Math.floor(z/MINE_GAP)%2 ? 0 : 500);
+}
+function mineLevel(x,row) {
+  if (x<0 || x>=500) return 10;
+  const t = x%50, high = 3+(row+Math.floor(x/50))%4;
+  return 10+Math.max(0,Math.min(t-24,high,44-t));
+}
+function genDeepMine(cx,cz) {
+  const d = new Uint16Array(CS*CS*H);
+  const ox = cx*CS, oz = cz*CS;
+  const left = Math.floor(ox/MINE_WIDTH)*MINE_WIDTH+48, front = Math.floor(oz/MINE_DEPTH)*MINE_DEPTH+20;
+  const ores = [IRON,B2.gold_ore,B2.copper_ore,B2.lapis_ore,B2.emerald_ore,B2.diamond_ore];
+  for (let v=0; v<CS; v++) for (let u=0; u<CS; u++) {
+    const x = ox+u-left, z = oz+v-front, base = idxOf(u,0,v);
+    const row = mineRow(z), dz = z-row*MINE_GAP, side = Math.abs(dz), t = x%50;
+    const level = mineLevel(x,row), ore = ores[(row+Math.floor(Math.max(0,x)/50))%ores.length];
+    d.fill(STONE,base+1,base+26);
+    d[base] = d[base+26] = BEDROCK;
+    // Loading bays open off the main passage every 50 blocks. Each has
+    // ten rails of its own, out of the way of carts on the main line.
+    const bay = x>=0 && x<500 && t>=6 && t<=21;
+    const siding = bay && dz===4 && t>=9 && t<19;
+    const track = mineLine(x,z);
+    const bendX = Math.floor(z/MINE_GAP)%2 ? 0 : 500;
+    const vertical = z>=0 && z<=MINE_LAST && (Math.abs(x+32)<=3 || Math.abs(x-bendX)<=3);
+    const corridor = side<=3 && x>=((!row || row===MINE_ROWS-1) ? -35 : -3) && x<=503;
+    const open = corridor || vertical || (bay && side<=5);
+    for (let h=0; h<=8; h++) {
+      const r = hash3(ox+u,level+h,oz+v,282);
+      d[base+level+h] = r<.065 ? ore : r<.105 ? COAL : r<.43 ? B2.slate : STONE;
+    }
+    if (!open) continue;
+    const roof = bay ? 7 : 5, y = base+level;
+    d.fill(AIR,y,y+roof);
+    d[y-1] = track || siding ? REDSTONE : side<=1 || vertical ? PLANKS : B2.gravel;
+    if (track || siding) d[y] = (x===3 && z===0 || siding && t===10) ? POWER_CART : POWER_RAIL;
+    const beam = corridor && x>=4 && x<498 && (t===5 || t===20 || t===27 || t===35 || t===45);
+    if (beam) {
+      if (side===(bay ? 5 : 3)) d.fill(LOG,y,y+roof);
+      d[y+roof-1] = side===0 ? B2.lamp : PLANKS;
+    }
+    if (bay && (t===9 || t===17) && side===3) d[y+4] = B2.lamp;
+    if (bay && t===13) {
+      d[y+roof-1] = side===0 || side===4 ? B2.lamp : LOG;
+      if (side===5) d.fill(LOG,y,y+roof);
+    }
+    if (bay && dz===-5 && t>=9 && t<=17) {
+      const height = 1+Math.floor(hash2(ox+u,oz+v,581)*4);
+      d.fill(ore,y,y+height);
+    }
+    if (vertical && z%6===0) d[y+4] = B2.lamp;
+    if (x===1 && dz===-3) d[y] = MINE_LIFT;
+  }
+  const changes = edits.get(ck(cx,cz));
+  if (changes) for (const [i,b] of changes) d[i] = b;
+  return d;
+}
+function travelMine(exit,section=1) {
+  if (section<1 || section>MINE_ROWS) return 'Choose a mine section from 1 to 40.';
+  const mine = dim==='m' ? mineAbove() : nearestMine();
+  if (!hasMine(mine)) {
+    if (dim==='m' && exit) return CMDS.spawn();
+    return 'Look for mines in Korea in the big world.';
+  }
+  if (exit) {
+    switchDim('o');
+    const [x,z] = gCell(mine,0,4), [tx,tz] = gCell(mine,0,6);
+    goTo(x,mine.F+1,z);
+    P.yaw = Math.atan2(x-tx,z-tz); P.pitch = 0;
+  } else {
+    const [x,z] = mineOrigin(mine);
+    switchDim('m');
+    goTo(x+1,10,z+(section-1)*MINE_GAP-1);
+    P.yaw = Math.atan2(-2,-1); P.pitch = -.49;
+  }
+  P.fly = false; refreshMeta(); updateInfo();
+  return exit ? 'Back at the mine entrance.' : 'Deep mine · Section '+section+'/40 · /tp mine exit for the surface';
+}
+
 function nearestMine() {
   if (dim !== 'o' || P.x >= ATLAS_X || zoneAt(P.x,P.z) !== 'kr') return null;
   let best = null, distance = Infinity;
@@ -13474,7 +13597,7 @@ function buildCave(g, inC, lay, set, at, fillUnder) {
   }
   const put = (du, off, y, b) => { const [x, z] = gCell(g, du, off); if (inC(x, z)) set(x, y, z, b); };
   put(-3, 17, Y + 1, BED); put(3, 17, Y + 1, CHEST); put(3, 16, Y + 1, B2.crafting_table); put(3, 15, Y + 1, B2.furnace);
-  if (hasMine(g)) buildMine(g,inC,set);
+  if (hasMine(g)) { buildMine(g,inC,set); put(-2,18,Y+1,MINE_LIFT); }
   put(-3, 11, Y + 1, B2.bookshelf); put(-3, 12, Y + 1, B2.bookshelf); put(-3, 11, Y + 2, B2.bookshelf); put(-3, 12, Y + 2, B2.bookshelf);
 }
 
@@ -13524,7 +13647,7 @@ function setSign(k, s) {
 }
 function mpSigns(all) {
   signs = new Map();
-  for (const [k, v] of Object.entries(all || {})) { const s = okSign(v); if (s && /^([oneba]|w\d{1,3}|s\d{1,2})_-?\d+_\d+_-?\d+$/.test(k)) signs.set(k, s); }
+  for (const [k, v] of Object.entries(all || {})) { const s = okSign(v); if (s && /^([onebam]|w\d{1,3}|s\d{1,2})_-?\d+_\d+_-?\d+$/.test(k)) signs.set(k, s); }
   refreshSigns();
 }
 const signRay = new THREE.Raycaster();
@@ -15446,6 +15569,7 @@ function roadAddr(axis, line, along, across) {
 }
 // where you are, for the info line: the road (and number), the highway, or the subway station
 function addrLine() {
+  if (dim==='m') return ' · Deep mine · Section '+(1+mineRow(P.z-Math.floor(P.z/MINE_DEPTH)*MINE_DEPTH-20))+'/40 · /tp mine exit';
   const planet = planetPort();
   if (planet?.station) return ` · ISS · Microgravity · ${inStationAir(planet) ? 'Cabin air' : 'Vacuum'}` + (mode === 's' ? ` · Suit air ${Math.ceil(suitAir / SUIT_CAPACITY * 100)}%` : '');
   if (planet) return ` · ${planet.name} · ${worldGravity()}g · ${atmosphereProfile().air}` + (mode === 's' ? ` · Suit air ${Math.ceil(suitAir / SUIT_CAPACITY * 100)}%` : '');
@@ -21201,15 +21325,10 @@ function updateBuildJob(dt) {
 CMDS.build = startCraneLift;
 CMDS.tpConstruction = CMDS.tp;
 CMDS.tp = arg => {
-  if (/^(mine|mine exit|mineshaft|광산)$/i.test((arg || '').trim())) {
-    const mine = nearestMine();
-    if (!mine) return 'Look for mines in Korea in the big world.';
-    const exit = arg.trim().toLowerCase() === 'mine exit';
-    const [x,z] = exit ? gCell(mine,0,4) : gCell(mine,-3,21);
-    const [tx,tz] = exit ? gCell(mine,0,6) : gCell(mine,-4,23);
-    goTo(x,exit ? mine.F+1 : 4,z);
-    P.fly = false; P.yaw = Math.atan2(x-tx,z-tz); P.pitch = exit ? 0 : -.49;
-    return exit ? 'Back at the mine entrance.' : 'Right-click the cart to ride. Shift to exit. /tp mine exit for the surface.';
+  const destination = /^(?:mine|mineshaft|광산)(?: +(exit|[0-9]+))?$/i.exec((arg || '').trim());
+  if (destination) {
+    const stop = destination[1]?.toLowerCase();
+    return travelMine(stop==='exit',stop && stop!=='exit' ? Number(stop) : 1);
   }
   if (!/^(construction|build site|공사장)$/i.test((arg || '').trim())) return CMDS.tpConstruction(arg);
   const g = job?.kind === 'build' && dim === 'o' ? job.site : nextConstruction();
@@ -23093,7 +23212,7 @@ function summonEridianDome() {
     if (DOME_BLOCKS.some(([dx, dy, dz]) => {
       const b = getBlock(x + dx, y + dy, z + dz);
       return dy > 0 ? b !== AIR : !SOLID[b] && !SOLID[getBlock(x + dx, y - 1, z + dz)] ||
-        b === CHEST || b === FRIDGE || b === HABITAT_CORE || b === B2.elevator;
+        b === MINE_LIFT || b === CHEST || b === FRIDGE || b === HABITAT_CORE || b === B2.elevator;
     })) continue;
     const changes = {};
     for (const [dx, dy, dz, b] of DOME_BLOCKS) {

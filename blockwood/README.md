@@ -206,10 +206,13 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   pick it up without removing the track. In Survival, five iron ingots make a cart. A cobblestone,
   coal and a torch make two redstone blocks. Six iron ingots and a stick make 16 rails.
   Four gold ingots, a stick and a redstone block make eight powered rails.
-- **Underground mines**. In Korea, type `/tp mine` or explore the spiral stairs in roadside
-  stone huts. Some lead to timbered mines with exposed ore, lamps, a minecart loop that climbs
-  four blocks, and a spare cart on a loading track. Every powered rail has redstone directly
-  underneath. Type `/tp mine exit` to return to the nearest mine entrance.
+- **Underground mines**. In Korea, type `/tp mine` or take the teal lift in a roadside mine
+  below the spiral stairs. The original 50-rail mine remains upstairs. Each deep level has
+  **25,000 rails** (500 times the original track length). Right-click the first cart to ride
+  the 21,000-rail loop through 40 sections of slopes and ore galleries. The other 4,000 rails
+  are on 400 loading tracks, each with a spare cart. Every rail has redstone underneath.
+  Jump to a section with `/tp mine 20` (1–40). Right-click the teal lift or type
+  `/tp mine exit` to return to the surface.
 - **The Nether**: build an obsidian frame 4 wide and 5 tall (the corners can be left out), light
   the inside with **flint and steel** (1 iron ingot + 1 cobblestone, or from the Blacksmith) and
   walk into the purple portal. The Nether is a huge red cavern of netherrack with glowstone hanging
