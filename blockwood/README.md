@@ -200,6 +200,9 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   walk into the purple portal. The Nether is a huge red cavern of netherrack with glowstone hanging
   from the ceiling and gold ore in the walls. One step there is 8 steps in the Overworld, and a
   portal home appears where you arrive; walk back in to return. Beds explode down there!
+- **Nether visitors**. Walk into a purple portal with pedestrians or villagers within three
+  blocks to take them along. If they walk in first, follow through the same portal to meet
+  them on the other side. Bring them close to the portal again for the return trip.
 - **The End and the Ender Dragon**: craft an **eye of ender** (1 ender pearl + 1 glowstone, or
   buy one from the Librarian) and right click the ground with it. An End portal opens right
   there: jump in. You arrive on a little obsidian platform next to a floating island of end
