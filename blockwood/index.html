@@ -448,6 +448,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Car plates</dt><dd>Stop in your own car. Use /plate 48모3982, /plate swap or /plate reset.</dd>
       <dt>Car trunk</dt><dd>Right-click the back of your parked car to store items in six slots. Empty it before picking up the car.</dd>
       <dt>Motorhome</dt><dd>Right-click a friend’s motorhome to take one of three passenger seats. When parked, the driver presses <kbd>Ctrl</kbd>+<kbd>S</kbd> or taps Cabin. Walk up to the cooktop, refrigerator, storage, bunks, or tent kit and press <kbd>E</kbd> or tap Use. Right-click the rear hatch from outside to open the trunk.</dd>
+      <dt>Fireworks</dt><dd>Face open sky and type <b>/fireworks</b> for a show. Use <b>/give fireworks 16</b> and right-click with a rocket to launch one.</dd>
       <dt>Minecarts</dt><dd>Try <b>/tp mine</b> in Korea. Jump to sections 1–40 with <b>/tp mine 20</b>. Return with <b>/tp mine exit</b>. Right-click a cart to ride, <kbd>W</kbd> to push, <kbd>S</kbd> to brake and <kbd>Shift</kbd> to exit. Place rails on block steps for slopes.</dd>
       <dt>Underground parking</dt><dd>Maple Xe towers have three underground floors. Stop on the blue car lift and press <kbd>E</kbd> or tap Lift to pick a level. Use <code>/tp parking</code> to find a garage with a wide motorhome ramp.</dd>
       <dt>Driver assist</dt><dd><kbd>U</kbd> toggles Tesla Autopilot or cruise control in other cars. With cruise control, you steer and braking cancels it. Use <code>/nav X Z</code> for Tesla routes on Korean town roads.</dd>
@@ -2228,6 +2229,10 @@ function act(button, repeat = false) {
   }
   if (dead || sleeping || riding || driving || passenger || subRide || flight || ktxRide || fhRide || voyage || ski || coach || signEditing) return;
   if (cartRide) return;
+  if (button === 2 && inv[sel]?.id === FIREWORK) {
+    if (!repeat) useFirework();
+    return;
+  }
   if (button === 2 && target?.b === MINE_LIFT) {
     if (!repeat) toast(travelMine(dim==='m'),4000);
     return;
@@ -2417,6 +2422,7 @@ function unloadFar() {
   }
 }
 function resetWorld() {
+  clearFireworks();
   if (cartRide) { scene.remove(cartRide.g); cartRide = null; $('#bExit').hidden = true; }
   for (let i = peds.length - 1; i >= 0; i--) if (!peds[i].remote) { scene.remove(peds[i].g); peds.splice(i, 1); }
   pedPubT = 0;
@@ -5900,6 +5906,8 @@ function mpOnFx(s) {
   if (ok(v.h) && v.h.length === 3) { if (v.by !== undefined) hurtByFriend(v); else hurtByMob(Math.max(0, Math.min(20, v.h[0])), v.h[1], v.h[2]); }
   else if (ok(v.a) && v.a.length === 7) shootArrow(v.a[0], v.a[1], v.a[2], v.a[3], v.a[4], v.a[5], Math.max(0, Math.min(20, v.a[6])), true);
   else if (ok(v.b) && v.b.length === 3) blast(v.b[0], v.b[1], v.b[2], false, true);
+  else if (ok(v.fw) && v.fw.length===8 && v.d===here() && Number.isSafeInteger(v.fw[6]) &&
+      Math.hypot(v.fw[0]-P.x,v.fw[1]-P.y,v.fw[2]-P.z)<180 && Math.hypot(...v.fw.slice(3,6))<=37) fireworkFlight(...v.fw);
   else if (v.life === 1) gotLife(typeof v.by === 'string' ? v.by.slice(0, 12) : 'A friend');
   else if (Number.isFinite(v.pay) && v.pay > 0 && v.pay <= 1e10) gotMoney(Math.floor(v.pay), typeof v.by === 'string' ? v.by.slice(0, 12) : null);
   else if (Array.isArray(v.hail)) gotHail(v);
@@ -19352,36 +19360,144 @@ PARK_GROUND.wonder = (u, v, put) => {
 };
 FLM.push({k: 'wonderland', al: [], ko: '블록우드 원더랜드', en: 'Blockwood Wonderland', x: WL.x0 + 100, z: WL.z0 + 100, hu: 100, hv: 100, col(u, v, put) { parkCol('wonder', u + 100, v + 100, put); }});
 const wonderNear = r => dim !== 'n' && dim !== 'e' && Math.abs(P.x - (WL.x0 + 100)) < r && Math.abs(P.z - (WL.z0 + 100)) < r;
-// fireworks over the castle: at night by themselves, or now with /fireworks
-const fwBursts = [];
-let fwT = 0, fwShow = 0;
-function updateFireworks(dt) {
-  if (fwShow > 0) fwShow -= dt;
-  const on = dim === 'o' && wonderNear(900) && (dayAmt < .3 || fwShow > 0);
-  if (on && (fwT -= dt) <= 0) {
-    fwT = .35 + Math.random() * .9;
-    const n = 140, pos = new Float32Array(n * 3), vel = [], c = [0xff4d6d, 0xffd23f, 0x4dd0ff, 0x7cff6b, 0xd77bff, 0xffffff, 0xff8c1a][Math.floor(Math.random() * 7)];
-    const cx = WL.x0 + 100.5 + (Math.random() - .5) * 80, cy = CITY_Y + 75 + Math.random() * 40, cz = WL.z0 + 60.5 + (Math.random() - .5) * 40, sp = 16 + Math.random() * 12;
-    for (let i = 0; i < n; i++) { const a = Math.random() * 2 * Math.PI, b = Math.acos(2 * Math.random() - 1); vel.push([sp * Math.sin(b) * Math.cos(a), sp * Math.cos(b), sp * Math.sin(b) * Math.sin(a)]); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({color: c, size: 2.6, transparent: true, fog: false, depthWrite: false}));
-    pts.frustumCulled = false; scene.add(pts);
-    fwBursts.push({pts, vel, c: [cx, cy, cz], t: 0});
-    const d = Math.hypot(P.x - cx, P.y - cy, P.z - cz), vol = Math.max(.02, .5 - d / 1500);
-    setTimeout(() => noise(.9, 'lowpass', 240, 1, vol), Math.min(2500, d / .34)); // the boom comes after the flash
+// A seeded burst gives nearby players the same colours, patterns and trails.
+const FIREWORK = 458;
+item(FIREWORK, 'Firework rocket', g => {
+  rects(g,'#bc762e',[[7,9,2,7]]);
+  rects(g,'#ce254e',[[7,0,2,1],[6,1,4,1],[5,2,6,1],[4,3,8,2],[5,5,6,7]]);
+  rects(g,'#fff1d0',[[5,5,6,1],[5,9,2,2],[7,8,2,2],[9,7,2,2]]);
+  rects(g,'#ffc64a',[[4,12,2,2],[10,12,2,2],[12,10],[3,10]]);
+});
+PALETTE.push(FIREWORK);
+RECIPES.push([FIREWORK, 4, [[GUNPOWDER,1],[STICK,1],[WOOL,1]]]);
+const fwBursts = [], fwColors = [0xff326d,0xffbd32,0x30d8ff,0x63ff98,0xcb72ff,0xff7733];
+let fwT = 0, fwShow = 0, fwLocal = null, fwMap;
+function clearFireworks() {
+  fwLocal = null; fwShow = fwT = 0;
+  while (fwBursts.length) removeFirework(fwBursts.length-1);
+}
+function removeFirework(i) {
+  const {pts} = fwBursts.splice(i,1)[0];
+  scene.remove(pts); pts.geometry.dispose(); pts.material.dispose();
+}
+function fireworkTexture() {
+  if (fwMap) return fwMap;
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const ctx = c.getContext('2d'), glow = ctx.createRadialGradient(16,16,0,16,16,16);
+  for (const [r,a] of [[0,1],[.23,1],[.4,.65],[.65,.2],[1,0]]) glow.addColorStop(r,'rgba(255,255,255,'+a+')');
+  ctx.fillStyle = glow; ctx.fillRect(0,0,32,32);
+  return fwMap = new THREE.CanvasTexture(c);
+}
+function fireworkFlight(x,y,z,dx,dy,dz,seed,angle) {
+  if (fwBursts.length>=18) return false;
+  const random = rng(Math.imul(seed,0x9e3779b1)), shape = seed%3, count = reduceMotion ? 64 : 156, tail = reduceMotion ? 1 : 6;
+  const pos = new THREE.BufferAttribute(new Float32Array(count*tail*3),3);
+  const colors = new THREE.BufferAttribute(new Float32Array(count*tail*3),3);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position',pos); geo.setAttribute('color',colors); geo.setDrawRange(0,0);
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({
+    map:fireworkTexture(),vertexColors:true,size:1.25,transparent:true,fog:false,depthWrite:false,
+    blending:dayAmt<.45 ? THREE.AdditiveBlending : THREE.NormalBlending
+  }));
+  pts.frustumCulled = false;
+  const sparks = [], hue = Math.floor(random()*fwColors.length);
+  for (let i=0;i<count;i++) {
+    const a = 2*Math.PI*i/count, h = random()*2-1;
+    const speed = 13+random()*4, r = speed*Math.sqrt(1-h*h);
+    let vx=r*Math.cos(a), vy=speed*h, vz=r*Math.sin(a);
+    if (shape===1 || shape===2) {
+      // A ring or a five-point star facing the launcher.
+      const radius = shape===1 ? (i%2 ? 17 : 11) : 12+5*Math.cos(5*a);
+      const u = radius*Math.sin(a);
+      vx = u*Math.cos(angle); vy = radius*Math.cos(a); vz = -u*Math.sin(angle);
+    }
+    const col = new THREE.Color(i%9===0 ? 0xfff0af : fwColors[(hue+(i%2)*2)%fwColors.length]);
+    sparks.push({vx,vy,vz,col,life:1.55+random()*.7});
   }
-  for (let k = fwBursts.length - 1; k >= 0; k--) {
-    const B = fwBursts[k]; B.t += dt;
-    if (B.t > 2.4 || dim !== 'o') { scene.remove(B.pts); B.pts.geometry.dispose(); B.pts.material.dispose(); fwBursts.splice(k, 1); continue; }
-    const a = B.pts.geometry.attributes.position, f = 1 - Math.exp(-2.2 * B.t);
-    B.vel.forEach((v, i) => { a.array[i * 3] = B.c[0] + v[0] * f / 2.2; a.array[i * 3 + 1] = B.c[1] + v[1] * f / 2.2 - 3 * B.t * B.t; a.array[i * 3 + 2] = B.c[2] + v[2] * f / 2.2; });
-    a.needsUpdate = true; B.pts.material.opacity = Math.max(0, 1 - (B.t / 2.4) ** 2);
+  fwBursts.push({pts,pos,colors,sparks,tail,x,y,z,dx,dy,dz,t:-1.25,boom:false});
+  scene.add(pts);
+  tone(460,1560,.94,.075,'sine',[x,y,z]);
+  return true;
+}
+function launchFirework(x,y,z,yaw,pitch,seed) {
+  const dx = -Math.sin(yaw)*Math.cos(pitch)*36, dz = -Math.cos(yaw)*Math.cos(pitch)*36, dy = Math.sin(pitch)*36;
+  // Sample the rising arc. A blocked launch never consumes an item.
+  for (let i=1;i<=48;i++) {
+    const u = i/48;
+    if (SOLID[getBlock(Math.floor(x+dx*u),Math.floor(y+dy*u+6*u*(1-u)),Math.floor(z+dz*u))]) return false;
+  }
+  const args = [x,y,z,dx,dy,dz,seed,yaw];
+  if (!fireworkFlight(...args)) return false;
+  mpFx({fw:args,d:here()},x,z,160);
+  return true;
+}
+function useFirework() {
+  const pitch = Math.max(.48,Math.min(1.5,P.pitch));
+  if (!launchFirework(P.x,P.y+EYE,P.z,P.yaw,pitch,Math.floor(Math.random()*1e9))) {
+    toast('Aim at open sky and try again.'); return;
+  }
+  if (mode==='s') use1(sel);
+}
+function updateFireworks(dt) {
+  if (fwShow>0) fwShow -= dt;
+  if (dim==='o' && wonderNear(900) && (dayAmt<.3 || fwShow>0) && (fwT-=dt)<=0) {
+    fwT = .35+Math.random()*.9;
+    fireworkFlight(WL.x0+100.5,CITY_Y+12,WL.z0+60.5,(Math.random()-.5)*80,63+Math.random()*40,(Math.random()-.5)*40,Math.floor(Math.random()*1e9),0);
+  }
+  if (fwLocal && (fwLocal.wait-=dt)<=0) {
+    const f = fwLocal, i = f.i++;
+    const offset = [0,-.33,.33,0,.25,-.25][i%6]*Math.min(1,cam.aspect*.66);
+    const pitch = f.pitch + (i%3===0 ? .2 : cam.aspect<.8 && i%3===1 ? -.14 : 0);
+    const fired = launchFirework(f.x,f.y,f.z,f.yaw+offset,pitch,f.seed+i);
+    if (fired) f.sent++;
+    f.wait = i<9 ? .62 : .22;
+    if (f.i===15 || (!f.sent && f.i===3)) {
+      if (!f.sent) toast('Find open sky for the show.');
+      fwLocal = null;
+    }
+  }
+  for (let k=fwBursts.length-1;k>=0;k--) {
+    const f=fwBursts[k], {pts,pos,colors,x,y,z,dx,dy,dz,tail}=f;
+    const t = f.t += dt;
+    if (t>2.25) { removeFirework(k); continue; }
+    if (t<0) {
+      const n = reduceMotion ? 2 : 26;
+      const head = 1+t/1.25;
+      pts.material.size = .62*Math.min(1,head*2.4);
+      pts.geometry.setDrawRange(0,n);
+      for (let i=0;i<n;i++) {
+        const u = Math.max(0,head-i*.009), a = Math.min(1,Math.max(0,(u-.05)*10))*(1-i/n)**2;
+        pos.setXYZ(i,x+dx*u,y+dy*u+6*u*(1-u),z+dz*u);
+        colors.setXYZ(i,a,.72*a,.27*a);
+      }
+    } else {
+      const distance = Math.hypot(x+dx-P.x,y+dy-P.y,z+dz-P.z);
+      if (!f.boom && t>=distance/340) {
+        f.boom=true;
+        noise(.78,'lowpass',310,1,.65/(1+distance/85),null,85);
+      }
+      pts.geometry.setDrawRange(0,pos.count);
+      pts.material.size = Math.max(.68,Math.min(3.2,Math.hypot(dx,dy,dz)*.022));
+      pts.material.opacity = Math.min(1,2.25-t,.04+t*5);
+      f.sparks.forEach(({vx,vy,vz,col,life},i)=>{
+        for (let j=0;j<tail;j++) {
+          const age=Math.max(0,t-j*.025), spread=(1-Math.exp(-1.35*age))/1.35;
+          const a=Math.min(1,Math.max(0,(life-t)*1.6))*(1-j/tail)**2, index=i*tail+j;
+          pos.setXYZ(index,x+dx+vx*spread,y+dy+vy*spread-2.4*age*age,z+dz+vz*spread);
+          colors.setXYZ(index,col.r*a,col.g*a,col.b*a);
+        }
+      });
+    }
+    pos.needsUpdate = colors.needsUpdate = true;
   }
 }
 CMDS.fireworks = CMDS['불꽃놀이'] = CMDS['폭죽'] = () => {
-  if (!(dim === 'o' && wonderNear(900))) return lang === 'en' ? '🎆 The fireworks are at Blockwood Wonderland in Japan: /tp wonderland' : '🎆 불꽃놀이는 일본 블록우드 원더랜드에서 해요: /tp 원더랜드';
-  fwShow = 30; fwT = 0;
-  return lang === 'en' ? '🎆 Fireworks over the Wonder Castle!' : '🎆 원더 캐슬 위로 불꽃놀이!';
+  if (dim==='o' && wonderNear(900)) {
+    fwShow = 30; fwT = 0;
+    return lang === 'en' ? '🎆 Fireworks over the Wonder Castle!' : '🎆 원더 캐슬 위로 불꽃놀이!';
+  }
+  if (!fwLocal) fwLocal = {x:P.x,y:P.y+EYE,z:P.z,yaw:P.yaw,pitch:Math.min(1.25,Math.max(.42,P.pitch)),i:0,wait:0,sent:0,seed:Math.floor(Math.random()*1e8)*3};
+  return lang==='en' ? '🎆 Look up for the fireworks!' : '🎆 하늘을 보세요! 불꽃놀이가 시작돼요!';
 };
 CMDS.wonderland = CMDS['원더랜드'] = () => {
   if (parkRide) parkRide = null;

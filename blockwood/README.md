@@ -195,6 +195,12 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   glass, bricks, stone bricks, wool, snow, coal ore, iron ore, TNT and bedrock.
 - **Obsidian**: dark purple blocks deep underground, near the bedrock. Mine it with an iron
   pickaxe, or trade for it (the Builder swaps 10 cobblestone for 10 obsidian).
+- **Fireworks**. Face open sky and type `/fireworks` to start a 15-rocket show with golden trails,
+  rings, stars and colorful bursts. Near Wonderland the command starts the castle show instead.
+  For single launches, select **Firework rocket** in Creative or type `/give fireworks 16`,
+  then aim up and right-click. In Survival, one gunpowder, one stick and one wool craft four
+  rockets. A blocked launch keeps your rocket. Nearby friends in the same room and world can
+  see your launches. Fireworks don't damage blocks or people.
 - **Minecarts**. Lay Rail or Powered rail on solid blocks. Build a staircase one block up
   per step and put a rail on every step. Rails automatically tilt, and redstone power travels
   up and down slopes. Keep bends on level ground and leave two blocks clear above ramps.
