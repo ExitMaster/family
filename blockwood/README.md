@@ -203,8 +203,9 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   see your launches. Fireworks don't damage blocks or people.
 - **Long coasters**. In the big world, type `/coaster` to ride Sky Comet
   (13,744 rails, climbing to Y 465) or `/coaster 2` to ride Tidal Dragon
-  (19,248 rails, with underwater glass tunnels). Both start and finish on
-  the same pier in the Korea Strait. Use `/tp coaster` or `/tp coaster 2`
+  (19,248 rails, with underwater glass tunnels). Both rides pass through glass
+  tunnels on climbs and drops. They start and finish on the same pier
+  in the Korea Strait. Use `/tp coaster` or `/tp coaster 2`
   to visit the pier and right-click a cart. Hold S to brake. Press Shift
   or tap Exit to return to the pier early.
 - **Minecarts**. Lay Rail or Powered rail on solid blocks. Build a staircase one block up
