@@ -297,7 +297,10 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   unicorns (rare), snails, ladybugs, owls, eagles, crows, butterflies, dragonflies, fairies and
   dragonlings (both rare, and both can be pets) on the grass; camels, cheetahs, kangaroos,
   tortoises, lizards, armadillos, ostriches and crabs on sand; moose, reindeer, arctic foxes and
-  penguins in the snow; sharks (they chase swimmers) and whales in deep water, and octopuses,
+  penguins in the snow; sharks and whales in deep water. Sharks hunt smaller swimming animals,
+  spare pets and whales, and chase nearby players in Survival. Wild whales are twice as
+  long and travel in threes. Face deep open water and type `/summon whale pod` to see them.
+  Other sea animals include octopuses,
   jellyfish, seals, pufferfish and clownfish. At night: goblins, orcs, trolls, imps and flying
   wraiths, with mummies and scorpions in the desert and yetis in the snow. And deep in caves,
   watch out for chests with teeth: mimics. Lions, tigers, bears, bison, boars, geese, hippos,
