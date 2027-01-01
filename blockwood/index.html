@@ -449,6 +449,7 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Car trunk</dt><dd>Right-click the back of your parked car to store items in six slots. Empty it before picking up the car.</dd>
       <dt>Motorhome</dt><dd>Right-click a friend’s motorhome to take one of three passenger seats. When parked, the driver presses <kbd>Ctrl</kbd>+<kbd>S</kbd> or taps Cabin. Walk up to the cooktop, refrigerator, storage, bunks, or tent kit and press <kbd>E</kbd> or tap Use. Right-click the rear hatch from outside to open the trunk.</dd>
       <dt>Fireworks</dt><dd>Face open sky and type <b>/fireworks</b> for a show. Use <b>/give fireworks 16</b> and right-click with a rocket to launch one.</dd>
+      <dt>Long coasters</dt><dd>Ride Sky Comet with <b>/coaster</b> or Tidal Dragon with <b>/coaster 2</b>. Press <kbd>Shift</kbd> to return to the pier.</dd>
       <dt>Minecarts</dt><dd>Try <b>/tp mine</b> in Korea. Jump to sections 1–40 with <b>/tp mine 20</b>. Return with <b>/tp mine exit</b>. Right-click a cart to ride, <kbd>W</kbd> to push, <kbd>S</kbd> to brake and <kbd>Shift</kbd> to exit. Place rails on block steps for slopes.</dd>
       <dt>Underground parking</dt><dd>Maple Xe towers have three underground floors. Stop on the blue car lift and press <kbd>E</kbd> or tap Lift to pick a level. Use <code>/tp parking</code> to find a garage with a wide motorhome ramp.</dd>
       <dt>Driver assist</dt><dd><kbd>U</kbd> toggles Tesla Autopilot or cruise control in other cars. With cruise control, you steer and braking cancels it. Use <code>/nav X Z</code> for Tesla routes on Korean town roads.</dd>
@@ -1499,6 +1500,7 @@ function genData(cx, cz) {
   buildRocketPad(cx, cz, d, SPACE_PORTS[0]);
   // Riverbanks, plazas and villages can clear blocks above street level. Lay the elevated deck after them.
   if (korea) buildHighways(cx, cz, d, put);
+  buildLongCoasters(ox,oz,put);
   for (const city of clearedCities) clearCityFromChunk(d, cx, cz, city);
   for (const area of atomicBlasts.values()) clearAtomicChunk(d, cx, cz, area);
   const e = edits.get(ck(cx, cz));
@@ -2088,6 +2090,121 @@ function emitRail(g,pi,x,y,z,b) {
     for (const f of FACES) face(f,BLOCKS[B2.iron_block].t[0],w,h,d,.5+a,e,.5+c,tint,.35);
   }
 }
+// Two continuous circuits over the Korea Strait. Generate just the columns in
+// the current chunk. The two platforms face each other across the same pier.
+const COASTER_X = 45952, COASTER_Z = 12600, COASTER_Y = 38;
+const COASTER_RUN = 1280, COASTER_GAP = 48, COASTER_RETURN = 40;
+const longCoasters = [
+  {name:'Sky Comet', side:-1, rows:10, trim:B2.red_wool, edge:B2.orange_wool, glass:B2.orange_glass},
+  {name:'Tidal Dragon', side:1, rows:14, trim:B2.blue_wool, edge:B2.cyan_wool, glass:B2.blue_glass}
+];
+for (const r of longCoasters) {
+  r.z = COASTER_Z + r.side*6;
+  r.last = (r.rows-1)*COASTER_GAP;
+  r.length = r.rows*COASTER_RUN + 2*(r.last+COASTER_RETURN);
+  r.heights = Array.from({length:r.rows},(_,row)=>{
+    const heights = Array.from({length:COASTER_RUN+1},(_,x)=>coasterElevation(r,row,x));
+    // One rail cannot slope toward both neighbours. Flatten single-block valleys.
+    for (let x=1;x<COASTER_RUN;x++) {
+      if (heights[x]<heights[x-1] && heights[x]<heights[x+1]) heights[x]++;
+    }
+    return heights;
+  });
+}
+function coasterElevation(r,row,x) {
+  if (x<=14 || x>=COASTER_RUN-14) return COASTER_Y;
+  // Each crest is a pair of 1:1 slopes with a level summit. Vary the
+  // spacing and height between runs, leaving flat stretches at the turns.
+  const ocean = r.side>0;
+  const floor = ocean ? Math.max(18,COASTER_Y-Math.min(x-14,COASTER_RUN-14-x)) : COASTER_Y;
+  const peaks = ocean ? [
+    [[170,124],[440,94],[800,254],[1130,107]],
+    [[260,211],[620,101],[850,126],[1120,131]],
+    [[120,98],[348,139],[720,160],[949,74],[1150,110]]
+  ] : [
+    [[450,465],[1060,209]],
+    [[145,158],[575,323],[968,138],[1150,139]],
+    [[251,253],[645,157],[951,314]],
+    [[191,190],[465,146],[894,392]]
+  ];
+  let y = floor;
+  for (const [center,top] of peaks[row%peaks.length]) y = Math.max(y,top-Math.max(0,Math.abs(x-center)-6));
+  return Math.min(y,COASTER_Y+Math.min(x-14,COASTER_RUN-14-x));
+}
+function buildLongCoasters(ox,oz,put) {
+  if (ox+CS<=COASTER_X-COASTER_RETURN-4 || ox>COASTER_X+COASTER_RUN+4 ||
+      oz+CS<=longCoasters[0].z-longCoasters[0].last-4 || oz>longCoasters[1].z+longCoasters[1].last+4) return;
+  for (let v=0;v<CS;v++) {
+    const wz = oz+v, r = longCoasters[wz<COASTER_Z ? 0 : 1], z = (wz-r.z)*r.side;
+    const row = Math.min(r.rows-1,Math.max(0,Math.round(z/COASTER_GAP)));
+    const side = Math.abs(z-row*COASTER_GAP);
+    for (let u=0;u<CS;u++) {
+      const x = ox+u-COASTER_X;
+      const set = (h,b) => put(u,h,v,b);
+      const station = x>=-10 && x<=11 && z>=-6 && z<=4;
+      if (station) {
+        set(COASTER_Y-1, z===-1 || z===1 ? B2.yellow_wool : Math.abs(x)%5===0 ? B2.quartz : PLANKS);
+        if (z===4 || x===-10 && z<-1) set(COASTER_Y,GLASS);
+        if (x>=-8 && x<=7) {
+          if ((z===3 || z===-4) && (x===-8 || x===7)) {
+            for (let h=0;h<5;h++) set(COASTER_Y+h,h===3 ? B2.lamp : r.trim);
+          }
+          if (z>=-4 && z<=3) set(COASTER_Y+5, z===3 || z===-4 ? r.trim : x%4===0 ? B2.lamp : r.glass);
+        }
+        if (x%8===0 && z%4===0) for (let h=10;h<COASTER_Y-1;h++) set(h,B2.iron_block);
+      }
+      const across = (row===0 || row===r.rows-1 ? x>=-COASTER_RETURN : x>=0) && x<=COASTER_RUN;
+      const turn = Math.floor(z/COASTER_GAP)%2 ? 0 : COASTER_RUN;
+      const vertical = z>=0 && z<=r.last && (x===-COASTER_RETURN || x===turn);
+      const track = across && !side || vertical;
+      if (!track && !(across && side<=3 && x>11 && x<COASTER_RUN-6)) continue;
+      const y = r.heights[row][x] ?? COASTER_Y;
+      const column = vertical ? z : x;
+      if (track) {
+        if (column%16===0 && !station) {
+          for (let h=11;h<y-1;h++) set(h,h%32===0 ? B2.lamp : h%8===0 ? r.edge : r.trim);
+        }
+        set(y-2,r.trim);
+        set(y-1,REDSTONE);
+        set(y,x===0 && z===0 ? POWER_CART : POWER_RAIL);
+      }
+      if (station || !across || x<12 || x>=COASTER_RUN-6) continue;
+      // A sealed glass tube carries the blue track below sea level.
+      const tube = y<=32, gate = x%32===16;
+      if (tube) {
+        for (let h=y-1;h<=y+5;h++) {
+          if (track && h<=y) continue;
+          if (side===3 || h===y+5 || h===y-1) set(h,gate ? r.edge : GLASS);
+          else set(h,AIR);
+        }
+      }
+      if (side===1) set(y-1, x%8===0 ? B2.lamp : r.edge);
+      if (gate) {
+        if (side===3) for (let h=-1;h<=5;h++) set(y+h,h===2 ? B2.lamp : r.trim);
+        set(y+5,side===0 ? B2.lamp : side===2 ? r.edge : r.trim);
+      }
+    }
+  }
+}
+function coasterPlatform(r) {
+  P.x = COASTER_X-1.5; P.y = COASTER_Y; P.z = r.z+.5-1*r.side;
+  P.yaw = Math.atan2(-2,-r.side); P.pitch = -.48;
+  P.fly = false; P.vx = P.vy = P.vz = 0; st.fallY = null;
+}
+function visitCoaster(arg,board) {
+  if (dim!=='o') return 'Return to the big world to ride a coaster.';
+  if (dead || sleeping || rocketTrip || rocketCabin) return 'Finish your current trip first.';
+  const r = longCoasters[/^(2|tidal dragon|blue)$/i.test(arg.trim()) ? 1 : 0];
+  if (mount) dismount();
+  parkRide = null;
+  goTo(COASTER_X-2,COASTER_Y,r.z-r.side);
+  coasterPlatform(r);
+  const b = getBlock(COASTER_X,COASTER_Y,r.z);
+  if (b!==POWER_CART) return 'The station cart is missing. Place a cart on the starting powered rail.';
+  if (board) useRail({x:COASTER_X,y:COASTER_Y,z:r.z,b});
+  return r.name+' · '+r.length.toLocaleString('en-US')+' rails · '+(board ? 'Shift to return' : 'Right-click the cart to ride');
+}
+
 let cartRide = null;
 function useRail(t) {
   const {x,y,z,b} = t;
@@ -2100,18 +2217,25 @@ function useRail(t) {
     return;
   }
   if (mount || !railClear(x,y,z)) return toast('You need room to board');
-  setBlock(x,y,z,railType(b));
-  cartRide = {x,y,z,dir:-1,next:-1,t:0,speed:0,g:cartGroup()};
+  const coaster = dim==='o' && x===COASTER_X && y===COASTER_Y && longCoasters.find(r=>r.z===z);
+  // The station dispatches a cart for each rider without editing shared rails.
+  if (!coaster) setBlock(x,y,z,railType(b));
+  else { P.yaw = -Math.PI/2; P.pitch = -.12; }
+  cartRide = {x,y,z,dir:coaster ? 1 : -1,next:-1,t:0,speed:0,g:cartGroup(),coaster,travelled:0};
   scene.add(cartRide.g); P.fly = false; held = null; mine.on = false;
   P.vx = P.vy = P.vz = 0; st.fallY = null;
   $('#bExit').hidden = false;
   rideCart(0);
-  toast('W push · S brake · Shift exit · Redstone boosts powered rails',4000);
+  toast(coaster ? coaster.name+' · S brake · Shift to return to the station' : 'W push · S brake · Shift exit · Redstone boosts powered rails',4000);
 }
 function parkCart(stepOff = true) {
   const c = cartRide;
   if (!c) return;
   cartRide = null; scene.remove(c.g); $('#bExit').hidden = true;
+  if (c.coaster) {
+    if (stepOff) coasterPlatform(c.coaster);
+    return;
+  }
   const b = getBlock(c.x,c.y,c.z);
   if (b === RAIL || b === POWER_RAIL) {
     setBlock(c.x,c.y,c.z,b+3);
@@ -2126,9 +2250,15 @@ function parkCart(stepOff = true) {
   P.vx = P.vy = P.vz = 0; st.fallY = null;
 }
 function rideCart(dt) {
+  // Short physics steps keep fast downhill runs from skipping rail cells.
+  const steps = cartRide.coaster ? Math.max(1,Math.ceil(dt*64)) : 1;
+  for (let i=0;i<steps && cartRide;i++) stepCart(dt/steps);
+}
+function stepCart(dt) {
   const c = cartRide, {x,y,z} = c;
   if (dt > 0 && Math.hypot(P.x-x-.5,P.y-y,P.z-z-.5) > 2) return parkCart(false);
-  const b = getBlock(x,y,z), rise = railRise(x,y,z);
+  const station = c.coaster && x===COASTER_X && z===c.coaster.z && y===COASTER_Y;
+  const b = station ? railType(getBlock(x,y,z)) : getBlock(x,y,z), rise = railRise(x,y,z);
   if (b !== RAIL && b !== POWER_RAIL || !railClear(x,y,z,rise)) return parkCart();
   const power = b === POWER_RAIL && railPowered(x,y,z);
   const brake = keys.KeyS || keys.ArrowDown || joy.y < -.25;
@@ -2146,13 +2276,19 @@ function rideCart(dt) {
   const [dx,dz] = railDirs[c.next] || [0,0];
   const start = y + (rise >= 0 ? .5 : 0);
   let height = start, pitch = 0;
+  if (n && c.coaster && n.x===COASTER_X && n.z===c.coaster.z && n.y===COASTER_Y) {
+    parkCart(); toast(c.coaster.name+' complete!'); return;
+  }
   if (!n || isCart(n.block) || !railClear(n.x,n.y,n.z,n.rise)) {
     c.speed = c.t = c.carry = 0;
     if (brake) c.dir = -1;
   } else {
     const end = n.y + (n.rise >= 0 ? .5 : 0), grade = end-start;
     const motor = power ? 9 : push ? (c.speed < 4 ? 6 : 0) : b === POWER_RAIL ? -10 : -.65;
-    c.speed = Math.max(0, Math.min(10, c.speed + (brake ? -20 : motor - grade*4)*dt));
+    if (c.coaster && power) {
+      const limit = grade<0 ? 54 : grade>0 ? 20 : 33;
+      c.speed = Math.max(0,c.speed+Math.max(-48*dt,Math.min((grade<0 ? 24 : 12)*dt,(brake ? 0 : limit)-c.speed)));
+    } else c.speed = Math.max(0, Math.min(10, c.speed + (brake ? -20 : motor - grade*4)*dt));
     // Follow both half-tiles through a crest or valley instead of clipping the step.
     const edge = Math.max(y,n.y);
     const first = Math.hypot(.5,edge-start), second = Math.hypot(.5,end-edge);
@@ -2163,7 +2299,8 @@ function rideCart(dt) {
     if (t >= 1) {
       c.x = n.x; c.y = n.y; c.z = n.z; c.dir = c.next; c.carry = c.t-first-second;
       c.t = 0; height = end; saveDirty = true;
-      noise(.045,'bandpass',780,2,.08);
+      if (c.coaster) c.travelled++;
+      if (!c.coaster || c.travelled%4===0) noise(.045,'bandpass',780,2,.08);
     }
     P.x = c.x+.5+dx*(c.t ? t : 0); P.z = c.z+.5+dz*(c.t ? t : 0);
   }
@@ -2176,7 +2313,8 @@ function rideCart(dt) {
     if (c.speed && !reduceMotion) {
       const turn = Math.atan2(-dx,-dz)-P.yaw;
       P.yaw += Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*6);
-      P.pitch += (pitch*.72-.12-P.pitch)*Math.min(1,dt*5);
+      const aim = c.coaster ? pitch-.08 : pitch*.72-.12;
+      P.pitch += (aim-P.pitch)*Math.min(1,dt*5);
     }
   }
 }
@@ -2542,7 +2680,7 @@ function serialize() {
   const e = {};
   for (const [k, m] of edits) e[k] = [...m];
   // Save a parked cart without stopping the live ride during autosaves.
-  if (cartRide) {
+  if (cartRide && !cartRide.coaster) {
     const {x,y,z} = cartRide, cx = Math.floor(x/CS), cz = Math.floor(z/CS);
     const i = idxOf(x-cx*CS,y,z-cz*CS), cell = e[ck(cx,cz)]?.find(pair => pair[0] === i);
     const b = getBlock(x,y,z);
@@ -15577,6 +15715,10 @@ function roadAddr(axis, line, along, across) {
 }
 // where you are, for the info line: the road (and number), the highway, or the subway station
 function addrLine() {
+  if (cartRide?.coaster) {
+    const c = cartRide;
+    return ' · '+c.coaster.name+' · '+Math.floor(100*c.travelled/c.coaster.length)+'% · '+Math.round(c.speed*3.6)+' km/h · Shift to exit';
+  }
   if (dim==='m') return ' · Deep mine · Section '+(1+mineRow(P.z-Math.floor(P.z/MINE_DEPTH)*MINE_DEPTH-20))+'/40 · /tp mine exit';
   const planet = planetPort();
   if (planet?.station) return ` · ISS · Microgravity · ${inStationAir(planet) ? 'Cabin air' : 'Vacuum'}` + (mode === 's' ? ` · Suit air ${Math.ceil(suitAir / SUIT_CAPACITY * 100)}%` : '');
@@ -21439,8 +21581,11 @@ function updateBuildJob(dt) {
   buildJobLabel(j); updateInfo();
 }
 CMDS.build = startCraneLift;
+CMDS.coaster = (arg='') => visitCoaster(arg,true);
 CMDS.tpConstruction = CMDS.tp;
 CMDS.tp = arg => {
+  const ride = /^(?:roller ?coaster|coaster|롤러코스터)(?: +(1|2|sky comet|tidal dragon|blue|red))?$/i.exec((arg || '').trim());
+  if (ride) return visitCoaster(ride[1] || '',false);
   const destination = /^(?:mine|mineshaft|광산)(?: +(exit|[0-9]+))?$/i.exec((arg || '').trim());
   if (destination) {
     const stop = destination[1]?.toLowerCase();
