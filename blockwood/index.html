@@ -2329,7 +2329,7 @@ function rayHitsRail(o,d,x,y,z,limit) {
   return t >= 0 && t <= limit && Math.abs(o.x+t*d.x-x-.5) <= .5 && Math.abs(o.z+t*d.z-z-.5) <= .5;
 }
 
-function raycast(o, d, maxD) {
+function raycast(o, d, maxD, waterOnly = false) {
   let x = Math.floor(o.x), y = Math.floor(o.y), z = Math.floor(o.z);
   const sx = Math.sign(d.x), sy = Math.sign(d.y), sz = Math.sign(d.z);
   const tdx = sx ? Math.abs(1 / d.x) : Infinity, tdy = sy ? Math.abs(1 / d.y) : Infinity, tdz = sz ? Math.abs(1 / d.z) : Infinity;
@@ -2339,6 +2339,7 @@ function raycast(o, d, maxD) {
   let px = x, py = y, pz = z;
   for (let i = 0; i < 64; i++) {
     const b = getBlock(x, y, z);
+    if (waterOnly && !IS_WATER[b]) return {x,y,z,b};
     const door = doorPart(b);
     if (b !== AIR && !LIQUID[b] && b !== PORTAL && b !== ENDPORTAL &&
         (!isRail(b) || isCart(b) || rayHitsRail(o,d,x,y,z,maxD)) &&
@@ -3390,10 +3391,11 @@ function updateMobs(dt) {
   const fl = Math.floor;
   for (let i = mobs.length - 1; i >= 0; i--) {
     const m = mobs[i], K = KINDS[m.kind], dx = m.x - P.x, dz = m.z - P.z;
+    if (m.eaten) continue;
     if (m.ridden) { if (m === mount) { rideMob(m, K, dt); continue; } m.ridden = false; }
     if (dx * dx + dz * dz > 90 * 90 || m.y < -10 || (m.wild && !m.pet && wildlifeArea(m.x, m.z) !== m.wild)) { removeMob(i); continue; }
     if (m.kind === 'eridian' && !updateEridianAir(m, dt)) { removeMob(i); continue; }
-    if (K.swim) { if (!m.eaten) swim(m, K, dt); continue; }
+    if (K.swim) { swim(m, K, dt); continue; }
     if (K.fly) { flyMob(m, K, dt); continue; }
     m.t -= dt; m.flee -= dt; m.hurry = 0;
     if (K.villager && entersPortal(m) && queueTraveller(m, m)) { removeMob(i); continue; }
@@ -4395,7 +4397,7 @@ function swim(m, K, dt) {
   if (getBlock(fl(m.x), fl(m.y + .12), fl(m.z)) === WATERB) {
     m.dry = 0;
     if (m.pod) { m.yaw = m.pod.yaw; m.ty = 0; }
-    else if (K.bite && swimHunt(m, K, dt)) { /* pursuing a swimmer or prey */ }
+    else if (m.kind === 'shark' && swimHunt(m, dt)) { /* pursuing a swimmer or prey */ }
     else if (m.t <= 0) { m.yaw = Math.random() * 6.283; m.ty = (Math.random() - .5) * .8; m.t = 1 + Math.random() * 3; }
     const sp = K.speed * (m.flee > 0 ? 2.2 : 1), k = Math.min(1, 3 * dt);
     m.vx += (-Math.sin(m.yaw) * sp - m.vx) * k; m.vz += (-Math.cos(m.yaw) * sp - m.vz) * k; m.vy += ((m.ty || 0) - m.vy) * k;
@@ -8107,7 +8109,7 @@ def2('dragonling', {name: 'Dragonling', col: 0x4a9a4a, fly: true, hw: .3, h: .8,
   return [wing(g, 0x6aba6a, -.15, .5, .5, .4), wing(g, 0x6aba6a, .15, .5, .5, .4)];
 }, say(at) { noise(.3, 'bandpass', 900, 2, .3, at); tone(300, 600, .2, .1, 'sawtooth', at); }});
 // water
-def2('shark', {name: 'Shark', speed: 2.6, hp: 20, bite: 4, sp: 'deepwater', w: .4, ...mobS({c: 0x7a8a9a, bw: .5, bh: .5, bd: 1.6, tw: .1, th: .5, td: .3}, g => {
+def2('shark', {name: 'Shark', speed: 2.6, hp: 20, sp: 'deepwater', w: .4, ...mobS({c: 0x7a8a9a, bw: .5, bh: .5, bd: 1.6, tw: .1, th: .5, td: .3}, g => {
   part(g, 0x7a8a9a, .08, .35, .3, 0, .62, .05); part(g, 0xd8e0e8, .4, .1, 1.2, 0, .04, 0); part(g, 0xf4f4f4, .3, .04, .02, 0, .14, -.81); })});
 def2('whale', {name: 'Whale', speed: 1.2, hp: 80, sp: 'deepwater', w: .15, vf: 80, vt: 'sine', swim: true, hw: 1.6, h: 2.85, col: 0x405878, build(g) {
   part(g, 0x405878, 3.2, 2.3, 5.2, 0, 1.55, -1);
@@ -8290,44 +8292,48 @@ function steerWhalePods(dt) {
 }
 
 const sharkMeals = [];
-function sharkPrey(a) {
-  return KINDS[a.kind].swim && a.kind !== 'shark' && a.kind !== 'whale' && !a.pet && !a.eaten && !a.dry && a.y>=0;
+// The shark sees a 140-degree cone in front of its animated head. Trace
+// every crossed block so even a diagonal glass wall protects swimmers.
+function sharkSees(m, a, range) {
+  if (a === m || a.eaten || a.y < 0) return false;
+  if (a === P && (mode !== 's' || dead || godMode || st.inv > 0 || insideCarCabin())) return false;
+  const dx = a.x-m.x, dy = a.y-m.y, dz = a.z-m.z;
+  const d = Math.hypot(dx,dy,dz);
+  if (d > range || -dx*Math.sin(m.ry)-dz*Math.cos(m.ry) < .342*Math.hypot(dx,dz)) return false;
+  const scale = d || 1;
+  return !raycast({x:m.x,y:m.y+.12,z:m.z}, {x:dx/scale,y:dy/scale,z:dz/scale}, d, true);
 }
-function openWaterPath(m,a) {
-  const steps = Math.ceil(2*Math.hypot(a.x-m.x,a.y-m.y,a.z-m.z));
-  for (let i=1;i<=steps;i++) {
-    const t=i/steps;
-    if (getBlock(Math.floor(m.x+(a.x-m.x)*t),Math.floor(m.y+.12+(a.y-m.y)*t),Math.floor(m.z+(a.z-m.z)*t))!==WATERB) return false;
-  }
-  return true;
-}
-function swimHunt(m, K, dt) {
+function swimHunt(m, dt) {
   m.atk = (m.atk || 0) - dt;
-  const swimmer = mode==='s' && !dead && Math.hypot(P.x-m.x,P.z-m.z)<=12 &&
-    IS_WATER[getBlock(Math.floor(P.x),Math.floor(P.y+.5),Math.floor(P.z))];
-  if (!swimmer) {
-    if (m.atk>0) return false;
-    if ((m.scan = (m.scan || 0)-dt)<=0) {
-      m.scan = .35;
-      m.prey = null;
-      let range = 18;
-      for (const a of mobs) {
-        if (!sharkPrey(a)) continue;
-        const d = Math.hypot(a.x-m.x,a.y-m.y,a.z-m.z);
-        if (d<range && openWaterPath(m,a)) { range=d; m.prey=a; }
-      }
+  if (m.atk > 0) return false;
+  if ((m.scan = (m.scan || 0)-dt)<=0) {
+    m.scan = .25;
+    m.prey = sharkSees(m,P,18) ? P : null;
+    let range = m.prey ? Math.hypot(P.x-m.x,P.y-m.y,P.z-m.z) : 18;
+    for (const a of mobs) {
+      if (!sharkSees(m,a,range)) continue;
+      range = Math.hypot(a.x-m.x,a.y-m.y,a.z-m.z);
+      m.prey = a;
     }
-    if (!m.prey || !sharkPrey(m.prey) || !mobs.includes(m.prey)) return false;
   }
-  const a = swimmer ? P : m.prey;
-  const dx = a.x-m.x, dy = a.y+(swimmer ? .6 : 0)-m.y, dz = a.z-m.z;
-  m.yaw = Math.atan2(-dx,-dz); m.ty = Math.max(-1.5,Math.min(1.5,dy*1.5)); m.t = .3;
-  if (Math.hypot(dx,dy,dz)<(swimmer ? 1.8 : 1.3) && m.atk<=0) {
-    if (swimmer) { m.atk=1.2; hurtByMob(K.bite,m.x,m.z); }
-    else if (openWaterPath(m,a)) {
+  const a = m.prey;
+  if (!a || (a!==P && !mobs.includes(a)) || !sharkSees(m,a,18)) {
+    m.prey = null;
+    return false;
+  }
+  const dx = a.x-m.x, dy = a.y-m.y, dz = a.z-m.z;
+  if (dx || dz) m.yaw = Math.atan2(-dx,-dz);
+  m.ty = Math.max(-1.5,Math.min(1.5,dy*1.5)); m.t = .3;
+  if (Math.hypot(dx,dy,dz)<1.3) {
+    m.prey = null; m.atk = 6;
+    if (a === P) {
+      lastHit = null;
+      hurtByMob(st.hp,m.x,m.z);
+      if (dead) $('#dead h1').textContent = 'A shark ate you!';
+    } else {
+      if (a === mount) dismount();
       a.noDrop = a.eaten = true;
       sharkMeals.push(a);
-      m.prey = null; m.atk = 6;
     }
   }
   return true;

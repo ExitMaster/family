@@ -297,8 +297,9 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   unicorns (rare), snails, ladybugs, owls, eagles, crows, butterflies, dragonflies, fairies and
   dragonlings (both rare, and both can be pets) on the grass; camels, cheetahs, kangaroos,
   tortoises, lizards, armadillos, ostriches and crabs on sand; moose, reindeer, arctic foxes and
-  penguins in the snow; sharks and whales in deep water. Sharks hunt smaller swimming animals,
-  spare pets and whales, and chase nearby players in Survival. Wild whales are twice as
+  penguins in the snow; sharks and whales in deep water. Sharks chase the nearest creature they see
+  ahead through up to 18 blocks of water, including pets, whales and other sharks.
+  In Survival they can eat you in one bite. Get behind glass or out of the water. Wild whales are twice as
   long and travel in threes. Face deep open water and type `/summon whale pod` to see them.
   Other sea animals include octopuses,
   jellyfish, seals, pufferfish and clownfish. At night: goblins, orcs, trolls, imps and flying
