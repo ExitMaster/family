@@ -449,8 +449,8 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Car trunk</dt><dd>Right-click the back of your parked car to store items in six slots. Empty it before picking up the car.</dd>
       <dt>Motorhome</dt><dd>Right-click a friend’s motorhome to take one of three passenger seats. When parked, the driver presses <kbd>Ctrl</kbd>+<kbd>S</kbd> or taps Cabin. Walk up to the cooktop, refrigerator, storage, bunks, or tent kit and press <kbd>E</kbd> or tap Use. Right-click the rear hatch from outside to open the trunk.</dd>
       <dt>Fireworks</dt><dd>Face open sky and type <b>/fireworks</b> for a show. Use <b>/give fireworks 16</b> and right-click with a rocket to launch one.</dd>
-      <dt>Long coasters</dt><dd>Ride Sky Comet with <b>/coaster</b> or Tidal Dragon with <b>/coaster 2</b>. Press <kbd>Shift</kbd> to return to the pier.</dd>
-      <dt>Minecarts</dt><dd>Try <b>/tp mine</b> in Korea. Jump to sections 1–40 with <b>/tp mine 20</b>. Return with <b>/tp mine exit</b>. Right-click a cart to ride, <kbd>W</kbd> to push, <kbd>S</kbd> to brake and <kbd>Shift</kbd> to exit. Place rails on block steps for slopes.</dd>
+      <dt>Long coasters</dt><dd>Ride Sky Comet with <b>/coaster</b> or Tidal Dragon with <b>/coaster 2</b>. Hold <kbd>W</kbd> for 50% more speed. Press <kbd>Shift</kbd> to return to the pier.</dd>
+      <dt>Minecarts</dt><dd>Try <b>/tp mine</b> in Korea. Jump to sections 1–40 with <b>/tp mine 20</b>. Return with <b>/tp mine exit</b>. Right-click a cart to ride, hold <kbd>W</kbd> for 50% more speed, <kbd>S</kbd> to brake and <kbd>Shift</kbd> to exit. Place rails on block steps for slopes.</dd>
       <dt>Underground parking</dt><dd>Maple Xe towers have three underground floors. Stop on the blue car lift and press <kbd>E</kbd> or tap Lift to pick a level. Use <code>/tp parking</code> to find a garage with a wide motorhome ramp.</dd>
       <dt>Driver assist</dt><dd><kbd>U</kbd> toggles Tesla Autopilot or cruise control in other cars. With cruise control, you steer and braking cancels it. Use <code>/nav X Z</code> for Tesla routes on Korean town roads.</dd>
       <dt>Time trials</dt><dd><code>/race singapore</code> or <code>/race sydney</code>. Drive through the glowing gates and try for gold.</dd>
@@ -2228,7 +2228,7 @@ function useRail(t) {
   P.vx = P.vy = P.vz = 0; st.fallY = null;
   $('#bExit').hidden = false;
   rideCart(0);
-  toast(coaster ? coaster.name+' · S brake · Shift to return to the station' : 'W push · S brake · Shift exit · Redstone boosts powered rails',4000);
+  toast(coaster ? coaster.name+' · W +50% speed · S brake · Shift to return to the station' : 'W push +50% speed · S brake · Shift exit · Redstone boosts powered rails',4000);
 }
 function parkCart(stepOff = true) {
   const c = cartRide;
@@ -2253,18 +2253,19 @@ function parkCart(stepOff = true) {
 }
 function rideCart(dt) {
   // Short physics steps keep fast downhill runs from skipping rail cells.
-  const steps = cartRide.coaster ? Math.max(1,Math.ceil(dt*64)) : 1;
-  for (let i=0;i<steps && cartRide;i++) stepCart(dt/steps);
+  const push = keys.KeyW || keys.ArrowUp || joy.y > .25;
+  const brake = keys.KeyS || keys.ArrowDown || joy.y < -.25;
+  cartRide.boost = push && !brake ? 1.5 : 1;
+  const steps = Math.max(1,Math.ceil(dt*(cartRide.coaster ? 64 : 12)*cartRide.boost));
+  for (let i=0;i<steps && cartRide;i++) stepCart(dt/steps,push,brake);
 }
-function stepCart(dt) {
+function stepCart(dt,push,brake) {
   const c = cartRide, {x,y,z} = c;
   if (dt > 0 && Math.hypot(P.x-x-.5,P.y-y,P.z-z-.5) > 2) return parkCart(false);
   const station = c.coaster && x===COASTER_X && z===c.coaster.z && y===COASTER_Y;
   const b = station ? railType(getBlock(x,y,z)) : getBlock(x,y,z), rise = railRise(x,y,z);
   if (b !== RAIL && b !== POWER_RAIL || !railClear(x,y,z,rise)) return parkCart();
   const power = b === POWER_RAIL && railPowered(x,y,z);
-  const brake = keys.KeyS || keys.ArrowDown || joy.y < -.25;
-  const push = keys.KeyW || keys.ArrowUp || joy.y > .25;
   if (c.t === 0) {
     let score = -Infinity;
     c.next = -1;
@@ -2294,7 +2295,7 @@ function stepCart(dt) {
     // Follow both half-tiles through a crest or valley instead of clipping the step.
     const edge = Math.max(y,n.y);
     const first = Math.hypot(.5,edge-start), second = Math.hypot(.5,end-edge);
-    c.t += c.speed*dt + (c.carry || 0); c.carry = 0;
+    c.t += c.speed*c.boost*dt + (c.carry || 0); c.carry = 0;
     const t = c.t < first ? c.t/(2*first) : .5+(c.t-first)/(2*second);
     height = t < .5 ? start+(edge-start)*2*t : edge+(end-edge)*(2*t-1);
     pitch = Math.atan(2*((edge-start)*(1-t)+(end-edge)*t));
@@ -15719,7 +15720,7 @@ function roadAddr(axis, line, along, across) {
 function addrLine() {
   if (cartRide?.coaster) {
     const c = cartRide;
-    return ' · '+c.coaster.name+' · '+Math.floor(100*c.travelled/c.coaster.length)+'% · '+Math.round(c.speed*3.6)+' km/h · Shift to exit';
+    return ' · '+c.coaster.name+' · '+Math.floor(100*c.travelled/c.coaster.length)+'% · '+Math.round(c.speed*c.boost*3.6)+' km/h · Shift to exit';
   }
   if (dim==='m') return ' · Deep mine · Section '+(1+mineRow(P.z-Math.floor(P.z/MINE_DEPTH)*MINE_DEPTH-20))+'/40 · /tp mine exit';
   const planet = planetPort();

@@ -206,7 +206,7 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   (19,248 rails, with underwater glass tunnels). Both rides pass through glass
   tunnels on climbs and drops. They start and finish on the same pier
   in the Korea Strait. Use `/tp coaster` or `/tp coaster 2`
-  to visit the pier and right-click a cart. Hold S to brake. Press Shift
+  to visit the pier and right-click a cart. Hold W for 50% more speed. Hold S to brake. Press Shift
   or tap Exit to return to the pier early.
 - **Minecarts**. Lay Rail or Powered rail on solid blocks. Build a staircase one block up
   per step and put a rail on every step. Rails automatically tilt, and redstone power travels
@@ -215,7 +215,8 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   Place a Redstone block beside or underneath a Powered rail to light it and up to eight more
   connected powered rails in each direction. Regular rails coast and unpowered gold rails slow you down.
   Right-click a rail with a Minecart, face down the line, then right-click the cart to board.
-  Use **W** to push, **S** to brake, and **Shift**, **X** or **Exit** to park. Break a parked cart to
+  Hold **W**, Up or the forward joystick to push and ride 50% faster.
+  Use **S** to brake, and **Shift**, **X** or **Exit** to park. Break a parked cart to
   pick it up without removing the track. In Survival, five iron ingots make a cart. A cobblestone,
   coal and a torch make two redstone blocks. Six iron ingots and a stick make 16 rails.
   Four gold ingots, a stick and a redstone block make eight powered rails.
