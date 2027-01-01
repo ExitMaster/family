@@ -375,6 +375,17 @@ advance the mission clock during warp. Earth to either Tau Ceti landing site tak
   high, Shift gets off (touch: Exit button). Donkeys, zebras, camels, unicorns (fastest, highest
   jumps) and elephants can be ridden too. Hold an apple when you right-click to make one a pet
   instead. Friends in a room see you sitting up on it.
+- **Predators**. Wild wolves, foxes, arctic foxes, cats, dogs, lions, tigers, cheetahs,
+  Florida panthers, brown, black and polar bears, snakes, otters, owls, eagles, sharks,
+  seals, dolphins, squid, octopuses, spiders, cave spiders and scorpions hunt any
+  nearby creature they see, including Survival players. Hold a **bone** to keep them
+  from biting you and right-click one to tame it. Find bones in Creative or defeat
+  a skeleton in Survival. Tame predators follow you instead of hunting. Right-click
+  again to release one.
+- **Pet whales**. Hold raw fish, cooked fish or a bone and right-click a whale. In Survival this
+  uses one item. A heart marks your whale. It follows you in deep water and waits
+  when you go ashore. After a reload, swim in deep water to bring it back.
+  Right-click again to let it go. Sharks can still eat it.
 - **Pets**: right-click a pig, sheep, cow, chicken or rabbit to make it your pet. A heart floats over
   it and it follows you everywhere: it catches up if you run off, and comes with you through portals,
   into multiplayer rooms and after a reload (pets are saved with your world). Right-click it again to

@@ -450,6 +450,8 @@ body.ghost::after{content:"";position:fixed;inset:0;pointer-events:none;backgrou
       <dt>Motorhome</dt><dd>Right-click a friend’s motorhome to take one of three passenger seats. When parked, the driver presses <kbd>Ctrl</kbd>+<kbd>S</kbd> or taps Cabin. Walk up to the cooktop, refrigerator, storage, bunks, or tent kit and press <kbd>E</kbd> or tap Use. Right-click the rear hatch from outside to open the trunk.</dd>
       <dt>Fireworks</dt><dd>Face open sky and type <b>/fireworks</b> for a show. Use <b>/give fireworks 16</b> and right-click with a rocket to launch one.</dd>
       <dt>Long coasters</dt><dd>Ride Sky Comet with <b>/coaster</b> or Tidal Dragon with <b>/coaster 2</b>. Hold <kbd>W</kbd> for 50% more speed. Press <kbd>Shift</kbd> to return to the pier.</dd>
+      <dt>Predators</dt><dd>Hold a bone to stay safe and right-click a predator to tame it. Skeletons drop bones. Right-click again to release.</dd>
+      <dt>Pet whales</dt><dd>Hold raw or cooked fish and right-click a whale to tame it. It follows you in deep water. Right-click again to release it.</dd>
       <dt>Minecarts</dt><dd>Try <b>/tp mine</b> in Korea. Jump to sections 1–40 with <b>/tp mine 20</b>. Return with <b>/tp mine exit</b>. Right-click a cart to ride, hold <kbd>W</kbd> for 50% more speed, <kbd>S</kbd> to brake and <kbd>Shift</kbd> to exit. Place rails on block steps for slopes.</dd>
       <dt>Underground parking</dt><dd>Maple Xe towers have three underground floors. Stop on the blue car lift and press <kbd>E</kbd> or tap Lift to pick a level. Use <code>/tp parking</code> to find a garage with a wide motorhome ramp.</dd>
       <dt>Driver assist</dt><dd><kbd>U</kbd> toggles Tesla Autopilot or cruise control in other cars. With cruise control, you steer and braking cancels it. Use <code>/nav X Z</code> for Tesla routes on Korean town roads.</dd>
@@ -2425,8 +2427,17 @@ function act(button, repeat = false) {
     if (gv && gv.kind === 'villager') { talk(gv); return; }
     if (m && m.kind === 'piglin') { barter(m); return; }
     if (m && RIDE[m.kind] && !holdingTreat()) { mountUp(m); return; }
+    if (m && (m.kind === 'whale' || predators.has(m.kind))) {
+      if (repeat) return;
+      const fish = inv[sel]?.id === RFISH || inv[sel]?.id === CFISH;
+      if (!m.pet && inv[sel]?.id !== BONE && !(m.kind === 'whale' && fish))
+        return toast(m.kind === 'whale' ? 'Hold fish or a bone to tame this whale.' : 'Hold a bone and right-click to tame this predator.');
+      togglePet(m);
+      if (m.pet && mode === 's') use1(sel);
+      return;
+    }
     if (m && LAND.includes(m.kind)) { togglePet(m); return; }
-    if (!m && gv && LAND.includes(gv.kind)) { toast(`That ${gv.kind} lives in a friend's game`); return; }
+    if (!m && gv && (canBePet(gv.kind))) { toast(`That ${gv.kind} lives in a friend's game`); return; }
   }
   if (button === 2 && target?.b === COOKTOP) { openInv(ELECTRIC_COOKTOP); return; }
   if (button === 2 && doorPart(target?.b)) {
@@ -2746,7 +2757,7 @@ function applySave(s, startInBigWorld = true) {
   signs = new Map(s && s.signs && typeof s.signs === 'object' ? Object.entries(s.signs).map(([k, v]) => [k, okSign(v)]).filter(e => e[1]) : []); refreshSigns();
   chests = new Map(s && s.chests && typeof s.chests === 'object' ? Object.entries(s.chests).map(([k, v]) => [k, unpackChest(v, chestCapacity(k))]) : []);
   clonesWanted = s && s.clones > 0 ? Math.min(CLONE_MAX, s.clones | 0) : 0;
-  petKinds = s && Array.isArray(s.pets) ? s.pets.filter(k => LAND.includes(k)).slice(0, PET_MAX) : [];
+  petKinds = s && Array.isArray(s.pets) ? s.pets.filter(canBePet).slice(0, PET_MAX) : [];
   edits.clear(); dim = 'o'; planeStash = {}; endState = freshEnd(); obN = 0;
   lastBigWorld = null; spawnPt = null; dreamHome = null;
   seasonAge = Number.isFinite(s?.seasonAge) && s.seasonAge >= 0 ? s.seasonAge : 2 * SEASON_LENGTH;
@@ -3402,6 +3413,12 @@ function updateMobs(dt) {
     if (K.villager) villagerThink(m, dt);
     else if (m.kind === 'clone') cloneThink(m, K, dt);
     else if (K.golem) golemThink(m, K, dt);
+    else if (predators.has(m.kind)) {
+      if (m.pet) petThink(m,K,dt);
+      else if (!predatorHunt(m,dt) && m.t<=0) {
+        m.walk = Math.random()<.6; m.yaw = Math.random()*Math.PI*2; m.t = 1+Math.random()*3;
+      }
+    }
     else if (K.neutral) neutralThink(m, K, dt);
     else if (K.hostile) {
       if (mode !== 's' && !m.summoned && !(mp.on && foeNear(m, 60, 99))) { removeMob(i); continue; }
@@ -3434,8 +3451,8 @@ function updateMobs(dt) {
     m.g.position.set(m.x, m.y, m.z); m.g.rotation.y = m.ry;
   }
   // Remove meals after the loop so a bite cannot shift another mob's index.
-  for (const prey of sharkMeals) killMob(prey);
-  sharkMeals.length = 0;
+  for (const prey of predatorMeals) killMob(prey);
+  predatorMeals.length = 0;
 }
 function mobHit(maxD) {
   let best = null, bt = maxD;
@@ -4396,13 +4413,29 @@ function swim(m, K, dt) {
   m.t -= dt; m.flee -= dt;
   if (getBlock(fl(m.x), fl(m.y + .12), fl(m.z)) === WATERB) {
     m.dry = 0;
-    if (m.pod) { m.yaw = m.pod.yaw; m.ty = 0; }
-    else if (m.kind === 'shark' && swimHunt(m, dt)) { /* pursuing a swimmer or prey */ }
+    const whale = m.kind === 'whale';
+    let pace = K.speed;
+    if (m.pet) {
+      const dx = P.x-m.x, dz = P.z-m.z, distance = Math.hypot(dx,dz);
+      const follow = !dead && playerInWater();
+      if (follow && distance > .1) m.yaw = Math.atan2(-dx,-dz);
+      pace = follow ? Math.min(5, Math.max(0,distance-(whale ? 5 : 2))) : 0;
+      m.ty = follow ? Math.max(-2, Math.min(2,P.y-1-m.y)) : 0;
+    }
+    else if (m.pod) { m.yaw = m.pod.yaw; m.ty = 0; }
+    else if (predators.has(m.kind) && predatorHunt(m, dt)) { /* pursuing a swimmer or prey */ }
     else if (m.t <= 0) { m.yaw = Math.random() * 6.283; m.ty = (Math.random() - .5) * .8; m.t = 1 + Math.random() * 3; }
-    const sp = K.speed * (m.flee > 0 ? 2.2 : 1), k = Math.min(1, 3 * dt);
+    const sp = pace * (m.flee > 0 ? 2.2 : 1), k = Math.min(1, 3 * dt);
     m.vx += (-Math.sin(m.yaw) * sp - m.vx) * k; m.vz += (-Math.cos(m.yaw) * sp - m.vz) * k; m.vy += ((m.ty || 0) - m.vy) * k;
     const nx = m.x + m.vx * dt, ny = m.y + m.vy * dt, nz = m.z + m.vz * dt;
-    if (getBlock(fl(nx), fl(ny + .12), fl(nz)) === WATERB) { m.x = nx; m.y = ny; m.z = nz; }
+    // A whale near the surface can still move forward when it cannot rise.
+    if (m.pet) {
+      if (petWater(m.kind,nx,m.y,nz)) { m.x = nx; m.z = nz; }
+      else m.vx = m.vz = 0;
+      if (petWater(m.kind,m.x,ny,m.z)) m.y = ny;
+      else m.vy = 0;
+    }
+    else if (getBlock(fl(nx), fl(ny + .12), fl(nz)) === WATERB) { m.x = nx; m.y = ny; m.z = nz; }
     else { m.yaw += Math.PI; m.ty = -(m.ty || 0); m.vx = -m.vx; m.vz = -m.vz; m.vy = 0; }
   } else {
     // flopping on land
@@ -5813,7 +5846,14 @@ function toggleOneBlock() {
 $('#obBtn').addEventListener('click', toggleOneBlock);
 
 /* ---------- bows, arrows and skeletons ---------- */
-const BOW = 89, ARROW = 90;
+const BOW = 89, ARROW = 90, BONE = 459;
+item(BONE, 'Bone', g => {
+  rects(g,'#a39987',[[1,10,5,4],[3,13,3,2],[10,2,4,5],[13,3,2,3]]);
+  diag(g,'#e5d8b8',4,12,9,1,-1,3);
+  diag(g,'#fff9e5',4,11,8,1,-1,2);
+  rects(g,'#fff9e5',[[1,9,4,3],[3,11,3,3],[10,1,3,4],[12,3,3,3]]);
+});
+PALETTE.push(BONE);
 item(BOW, 'Bow', g => {
   diag(g, '#8a6234', 3, 2, 3, 1, 1); diag(g, '#8a6234', 6, 5, 4, 1, 1, 2); diag(g, '#8a6234', 10, 9, 3, 1, 1);
   rects(g, '#5a3a1a', [[3, 2, 2, 2], [12, 11, 2, 2]]); diag(g, '#e8e8e8', 3, 3, 10, 1, 1, 1); rects(g, '#e8e8e8', [[3, 3, 1, 10], [3, 12, 10, 1]]);
@@ -5991,7 +6031,7 @@ KINDS.skeleton = {hw: .3, h: 1.95, speed: 2.2, hp: 20, col: 0xdcdcd2, hostile: t
     g.add(arm);
   }
   return [leg(g, c, .11, .75, -.1, 0), leg(g, c, .11, .75, .1, 0)];
-}, say(at) { for (let k = 0; k < 3; k++) tone(1300, 900, .05, .07, 'square', at, k * .07); }, drop() { give(ARROW, 1 + Math.floor(Math.random() * 3)); if (Math.random() < .12) give(BOW, 1); }};
+}, say(at) { for (let k = 0; k < 3; k++) tone(1300, 900, .05, .07, 'square', at, k * .07); }, drop() { give(BONE,1); give(ARROW, 1 + Math.floor(Math.random() * 3)); if (Math.random() < .12) give(BOW, 1); }};
 // skeletons keep their distance and shoot
 function archerThink(m, K, dt) {
   const T = foeNear(m, 18, 10), dx = T ? T.x - m.x : 0, dz = T ? T.z - m.z : 0, d = Math.hypot(dx, dz);
@@ -7109,6 +7149,10 @@ CMDS.trade = a => {
 // Right-click a pig, sheep, cow, chicken or rabbit to make it your pet: a heart floats over it and it follows you
 // everywhere, even through portals and into multiplayer rooms, and it's saved with your world. Right-click it again to
 // let it go. Holding an apple makes every animal nearby follow you too (but only pets keep following without one).
+const predators = new Set(['wolf','fox','arcticfox','cat','dog','lion','tiger','cheetah','floridapanther',
+  'bear','blackbear','polarbear','snake','otter','owl','eagle','shark','seal','dolphin','squid','octopus',
+  'spider','cavespider','scorpion']);
+const canBePet = kind => kind === 'whale' || predators.has(kind) || LAND.includes(kind);
 const PET_MAX = 12;
 let petKinds = [], petT = 0;
 const heartMat = (() => {
@@ -7122,9 +7166,16 @@ const heartMat = (() => {
 })();
 function setPet(m, on) {
   m.pet = on;
+  if (predators.has(m.kind)) {
+    m.prey = null; m.angry = m.atk = m.scan = m.t = 0; m.foe = null;
+  }
+  if (m.kind === 'whale') {
+    if (on) m.pod = null;
+    m.t = 0;
+  }
   const old = m.g.getObjectByName('heart');
   if (old) m.g.remove(old);
-  if (on) { const h = new THREE.Sprite(heartMat); h.name = 'heart'; h.scale.setScalar(.38); h.position.y = KINDS[m.kind].h + .4; m.g.add(h); }
+  if (on) { const h = new THREE.Sprite(heartMat); h.name = 'heart'; h.scale.setScalar(m.kind === 'whale' ? 1 : .38); h.position.y = KINDS[m.kind].h + .4; m.g.add(h); }
 }
 const petName = k => k[0].toUpperCase() + k.slice(1);
 function togglePet(m) {
@@ -7140,7 +7191,7 @@ function togglePet(m) {
   burst(Math.floor(m.x), Math.floor(m.y + KINDS[m.kind].h), Math.floor(m.z), 0, new THREE.Color(0xff5a6a));
   [660, 880, 1100].forEach((f, i) => tone(f, f * 1.02, .12, .1, 'sine', null, i * .08));
   KINDS[m.kind].say([m.x, m.y + 1, m.z]);
-  toast(`${petName(m.kind)} is your pet! It follows you everywhere`, 3000);
+  toast(KINDS[m.kind].swim ? 'Your '+kindName(m.kind)+' follows you in water!' : `${petName(m.kind)} is your pet! It follows you everywhere`, 3000);
 }
 const holdingTreat = () => !!inv[sel] && inv[sel].id === APPLE;
 // called for animals: walk after you if it's your pet, or if you're holding an apple close by
@@ -7166,6 +7217,29 @@ function spotNear(r) {
   }
   return null;
 }
+function playerInWater() {
+  return IS_WATER[getBlock(Math.floor(P.x),Math.floor(P.y+.12),Math.floor(P.z))];
+}
+function petWater(kind,x,y,z) {
+  return kind === 'whale' ? whaleWater(x,y,z) : getBlock(Math.floor(x),Math.floor(y+.12),Math.floor(z))===WATERB;
+}
+function swimSpot(kind) {
+  if (!playerInWater()) return null;
+  for (let i=0;i<8;i++) {
+    const a = P.yaw + i*Math.PI/4;
+    const x = P.x-9*Math.sin(a), z = P.z-9*Math.cos(a);
+    if (kind !== 'whale') {
+      if (petWater(kind,x,P.y,z)) return [x,P.y,z];
+      continue;
+    }
+    if (mobs.some(m=>m.kind==='whale' && Math.hypot(x-m.x,z-m.z)<8)) continue;
+    for (let y=Math.floor(P.y);y>=Math.floor(P.y)-3;y--) {
+      if (whaleWater(x,y,z) && whaleWater(x-4,y,z) && whaleWater(x+4,y,z) &&
+          whaleWater(x,y,z-4) && whaleWater(x,y,z+4)) return [x,y,z];
+    }
+  }
+  return null;
+}
 // pets that got left behind (another dimension, a room, a teleport, a reload) catch up with you
 function updatePets(dt) {
   if ((petT -= dt) > 0) return;
@@ -7174,17 +7248,19 @@ function updatePets(dt) {
   for (const m of mobs) if (m.pet) {
     have[m.kind] = (have[m.kind] || 0) + 1;
     if (have[m.kind] > petKinds.filter(k => k === m.kind).length) { setPet(m, false); continue; }
-    if (Math.hypot(m.x - P.x, m.z - P.z) > 24 && P.onGround && !riding && !dead) {
-      const s = spotNear(2 + Math.random() * 2);
+    const aquatic = KINDS[m.kind].swim;
+    if (Math.hypot(m.x - P.x, m.z - P.z) > 24 && (aquatic || P.onGround) && !riding && !dead) {
+      const s = aquatic ? swimSpot(m.kind) : spotNear(2 + Math.random() * 2);
       if (s) { [m.x, m.y, m.z] = s; m.vx = m.vy = m.vz = 0; }
     }
   }
-  if (!P.onGround || riding || dead) return;
+  if (riding || dead) return;
   const need = {};
   for (const k of petKinds) need[k] = (need[k] || 0) + 1;
   for (const k in need) if (!noMore.has(k)) for (let n = have[k] || 0; n < need[k]; n++) {
-    const s = spotNear(2 + Math.random() * 2);
-    if (!s) return;
+    if (!KINDS[k].swim && !P.onGround) break;
+    const s = KINDS[k].swim ? swimSpot(k) : spotNear(2 + Math.random() * 2);
+    if (!s) break;
     addMob(k, s[0], s[1], s[2]); setPet(mobs[mobs.length - 1], true);
   }
 }
@@ -7473,7 +7549,8 @@ function flyMob(m, K, dt) {
   const fl = Math.floor;
   m.t -= dt; m.flee -= dt;
   if (m.home === undefined) m.home = m.y;
-  if (K.hostile && flyHunt(m, K, dt)) {
+  if (!m.pet && predators.has(m.kind) && predatorHunt(m,dt)) { /* diving for prey */ }
+  else if (K.hostile && flyHunt(m, K, dt)) {
     if (m.y < -10) return;
   } else if (m.pet) {
     const dx = P.x - m.x, dz = P.z - m.z, d = Math.hypot(dx, dz);
@@ -7499,7 +7576,7 @@ function wolfFight(m, K, dt) {
   m.atk = (m.atk || 0) - dt;
   let foe = null, fd = 10;
   for (const o of mobs) {
-    if (o === m || !KINDS[o.kind].hostile || o.y < -10) continue;
+    if (o === m || o.pet || !KINDS[o.kind].hostile || o.y < -10) continue;
     const d = Math.hypot(o.x - m.x, o.z - m.z);
     if (d < fd && Math.abs(o.y - m.y) < 4 && Math.hypot(o.x - P.x, o.z - P.z) < 16) { fd = d; foe = o; }
   }
@@ -8291,49 +8368,57 @@ function steerWhalePods(dt) {
   }
 }
 
-const sharkMeals = [];
-// The shark sees a 140-degree cone in front of its animated head. Trace
+const predatorMeals = [];
+// Each predator sees a 140-degree cone in front of its animated head. Trace
 // every crossed block so even a diagonal glass wall protects swimmers.
-function sharkSees(m, a, range) {
+function predatorSees(m, a, range) {
   if (a === m || a.eaten || a.y < 0) return false;
-  if (a === P && (mode !== 's' || dead || godMode || st.inv > 0 || insideCarCabin())) return false;
+  if (a === P && (mode !== 's' || dead || godMode || st.inv > 0 || insideCarCabin() || inv[sel]?.id === BONE)) return false;
   const dx = a.x-m.x, dy = a.y-m.y, dz = a.z-m.z;
   const d = Math.hypot(dx,dy,dz);
   if (d > range || -dx*Math.sin(m.ry)-dz*Math.cos(m.ry) < .342*Math.hypot(dx,dz)) return false;
   const scale = d || 1;
-  return !raycast({x:m.x,y:m.y+.12,z:m.z}, {x:dx/scale,y:dy/scale,z:dz/scale}, d, true);
+  const K = KINDS[m.kind], eye = K.swim ? .12 : Math.min(.8,K.h*.6);
+  return !raycast({x:m.x,y:m.y+eye,z:m.z}, {x:dx/scale,y:dy/scale,z:dz/scale}, d, K.swim);
 }
-function swimHunt(m, dt) {
+function predatorHunt(m, dt) {
   m.atk = (m.atk || 0) - dt;
   if (m.atk > 0) return false;
   if ((m.scan = (m.scan || 0)-dt)<=0) {
     m.scan = .25;
-    m.prey = sharkSees(m,P,18) ? P : null;
+    m.prey = predatorSees(m,P,18) ? P : null;
     let range = m.prey ? Math.hypot(P.x-m.x,P.y-m.y,P.z-m.z) : 18;
     for (const a of mobs) {
-      if (!sharkSees(m,a,range)) continue;
+      if (!predatorSees(m,a,range)) continue;
       range = Math.hypot(a.x-m.x,a.y-m.y,a.z-m.z);
       m.prey = a;
     }
   }
   const a = m.prey;
-  if (!a || (a!==P && !mobs.includes(a)) || !sharkSees(m,a,18)) {
+  if (!a || (a!==P && !mobs.includes(a)) || !predatorSees(m,a,18)) {
     m.prey = null;
     return false;
   }
   const dx = a.x-m.x, dy = a.y-m.y, dz = a.z-m.z;
   if (dx || dz) m.yaw = Math.atan2(-dx,-dz);
-  m.ty = Math.max(-1.5,Math.min(1.5,dy*1.5)); m.t = .3;
+  const K = KINDS[m.kind];
+  if (K.fly) { m.ty = a.y+.5; m.fsp = 1.6; }
+  else if (K.swim) m.ty = Math.max(-1.5,Math.min(1.5,dy*1.5));
+  else { m.walk = true; m.hurry = K.fast ? K.fast/K.speed : 2; }
+  m.t = .3;
   if (Math.hypot(dx,dy,dz)<1.3) {
     m.prey = null; m.atk = 6;
     if (a === P) {
       lastHit = null;
       hurtByMob(st.hp,m.x,m.z);
-      if (dead) $('#dead h1').textContent = 'A shark ate you!';
+      if (dead) {
+        const name = kindName(m.kind).toLowerCase();
+        $('#dead h1').textContent = (/^[aeiou]/.test(name) ? 'An ' : 'A ')+name+' ate you!';
+      }
     } else {
       if (a === mount) dismount();
       a.noDrop = a.eaten = true;
-      sharkMeals.push(a);
+      predatorMeals.push(a);
     }
   }
   return true;
